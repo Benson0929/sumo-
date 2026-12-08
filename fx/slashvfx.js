@@ -360,6 +360,8 @@ const F2_FX = (() => {
 //   之後：「霧裡像筆刷的太強烈，透明度調低、柔和一點、融在霧裡」→ 選「B 再淡加柔邊」：主體 1 → 0.45、柔邊 0.5（dev/f2_brush_soft_compare.jpg）
 if (F2_FX === 'mist') SLASH_BUILD.f2.opt = { preset: 'smoke', opacity: 8, mainAlpha: 0.45, smooth: 0.5, colorHDR: 1.6, edgeAlpha: 0.5, mainColor: F2_PURPLE, edgeColor: F2_PURPLE_LIGHT,
   sparkCount: 0, smokeRGB: [0.62, 0.40, 0.85], smokeAlpha: 0.3, density: 0.7 };
+// 2026-12-08 使用者：鬥士二的特效（月牙＋紫煙）整體縮小 → 在 現在／85%／75%／65% 裡選 65%（dev/f2_size_compare.jpg）；每招的大小比例不變
+SLASH_BUILD.f2.size = 0.65;
 if (F2_FX === 'liquid') SLASH_BUILD.f2.opt = { ...F2_GOLD_VARIANTS.B, mainColor: F2_PURPLE, edgeColor: F2_PURPLE, sparkFront: F2_PURPLE,
   metalDark: [0.20, 0.04, 0.33], metalLight: [0.85, 0.6, 1.0] };
 export const PRESETS = {
