@@ -344,6 +344,21 @@ export const F2_SLASH_GOLD = [0.45, 0.30, 0.03].map((d, k) => d + ([1.0, 0.88, 0
 //   試玩後：細 20%（粗 2.2 → 1.76）、主體完全不透明（mainAlpha 0.7 → 1；使用者在 0.85／1.0 裡選 1.0，dev/f2_slash_thin.jpg）
 SLASH_BUILD.f2 = { ...SLASH_BUILD.heavy, thick: SLASH_BUILD.heavy.thick * 0.8, opt: { ...SLASH_BUILD.heavy.opt, mainAlpha: 1, mainColor: F2_SLASH_GOLD, edgeColor: F2_SLASH_GOLD, sparkFront: F2_SLASH_GOLD },
   moves: { slam: { thick: 0.4 } } };   // 2026-12-08 使用者：跳＋L（Flip Kick）的刀光細 50%，試玩後再細 20%（0.5 → 0.4）
+// 2026-12-08 使用者：攻擊特效改紫色，先做「霧」「液體」兩種測試版比較（參考圖 dev/f2_purple_ref.jpg）
+//   網址加 ?f2fx=mist（紫霧）或 ?f2fx=liquid（紫色液體）；?f2fx=gold 回到金色。選過會記住（換角色、重新整理都還在）
+export const F2_PURPLE_DARK = [0.22, 0.04, 0.38], F2_PURPLE_LIGHT = [0.78, 0.45, 1.0];
+export const F2_PURPLE = F2_PURPLE_DARK.map((d, k) => d + (F2_PURPLE_LIGHT[k] - d) * 0.5);
+const F2_FX = (() => {
+  try {
+    const q = new URLSearchParams(location.search).get('f2fx');
+    if (q) localStorage.setItem('sumo_f2fx', q);
+    return q || localStorage.getItem('sumo_f2fx') || 'gold';
+  } catch { return 'gold'; }
+})();
+if (F2_FX === 'mist') SLASH_BUILD.f2.opt = { preset: 'smoke', opacity: 4, mainAlpha: 0.85, mainColor: F2_PURPLE, edgeColor: F2_PURPLE_LIGHT,
+  sparkCount: 0, smokeRGB: [0.62, 0.40, 0.85], smokeAlpha: 0.6, density: 1 };
+if (F2_FX === 'liquid') SLASH_BUILD.f2.opt = { ...F2_GOLD_VARIANTS.B, mainColor: F2_PURPLE, edgeColor: F2_PURPLE, sparkFront: F2_PURPLE,
+  metalDark: [0.20, 0.04, 0.33], metalLight: [0.85, 0.6, 1.0] };
 export const PRESETS = {
   // 白煙版（Slash VFX）
   smoke: {
@@ -543,7 +558,7 @@ export class SlashVfx {
     // 煙
     if (this.smoke) {
       this.smokeMat.uniforms.uTime.value = clock;
-      const lin = srgbToLin([P.smokeColor, 0, 0]).r;
+      const lin = srgbToLin([P.smokeColor, 0, 0]).r, sc = P.smokeRGB ? srgbToLin(P.smokeRGB) : { r: lin, g: lin, b: lin };   // smokeRGB：有顏色的煙（2026-12-08 紫色試做）
       const ts = t - P.smokeDelay;
       let n = 0;
       for (let i = 0; i < this.puffs.length; i++) {
@@ -558,7 +573,7 @@ export class SlashVfx {
           this._q.copy(this.sysQ).multiply(f.rot);
           const e = new THREE.Euler().setFromQuaternion(this._q, 'YXZ');
           unityTRS([p.x, p.y, p.z], [e.x, e.y, e.z].map(THREE.MathUtils.radToDeg), P.smokeSize, this._m);
-          this.smokeCol.setXYZW(i, lin, lin, lin, P.smokeAlpha * P.density * keys(P.smokeFade, a));
+          this.smokeCol.setXYZW(i, sc.r, sc.g, sc.b, P.smokeAlpha * P.density * keys(P.smokeFade, a));
         }
         this.smoke.setMatrixAt(i, this._m);
       }
