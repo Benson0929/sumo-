@@ -206,7 +206,7 @@ export function startClash(a, v) {
   spark(v.x, v.y + 1.2, v.z, 16, 0xffffff);
 }
 // 12 連擊的每一拳：連段動作不經過 startMove，刀光要自己叫（左拳 clashA、右拳 clashB；2026-12-07 使用者：每一拳也要有）
-function clashSlash(a, side) { slashFx(a, side < 0 ? 'clashA' : 'clashB', side < 0 ? MOVES.clashA : MOVES.clashB, 0); }
+function clashSlash(a, side) { slashFx(a, (a.kickCombo ? 'kick' : 'clash') + (side < 0 ? 'A' : 'B'), side < 0 ? MOVES.clashA : MOVES.clashB, 0); }   // 踢的連段：刀光改成立起來、從下往上掃
 // 演出中的每一步：被打的人定在原地（動作放慢），進攻方自動貼近；到面前後每按一下 A 或 D 就出一拳、算一下
 export function stepClash(dt) {
   const k = game.clash, a = k.a, v = k.v;
@@ -245,7 +245,7 @@ export function stepClash(dt) {
   // ---- 連段演出（有 Punch Combo 動作時）----
   //   前 11 下：一整段連續的連段動作，每按一下就往下一拳推進（按得快就打得快，按得慢就停在蓄勢）；拳頭到位的那一刻才算打到
   //   第 12 下：特寫終結技（Hook Punch）—— 先慢慢蓄力再一口氣灌出去，不完全跟著按鍵的時間
-  const H = rigAssets.comboHits, C2 = rigAssets.clips;
+  const H = (a.alt && a.alt.comboHits) || rigAssets.comboHits, C2 = rigAssets.clips;   // 有自己 12 連擊的角色（鬥士二：踢）用自己的命中時間
   if (H && H.length >= 2 && C2.combo && C2.clashR) {
     const idxOf = i => i < H.length ? i : H.length - 2 + ((i - H.length) % 2);          // 連段打完後，最後兩拳（左、右）一直循環
     const land = side => {
@@ -261,10 +261,10 @@ export function stepClash(dt) {
     if (key && inRange && k.presses < CLASH_NEED) k.presses++;
     if (k.fin) {                                                                         // 終結技：蓄力（慢）→ 灌出去（快）
       k.fin.t += dt;
-      const imp = rigAssets.impact.clashR ?? 0.6, u = k.fin.t;
+      const imp = (a.alt && a.alt.comboHits ? a.alt.finImpact : rigAssets.impact.clashR) ?? 0.6, u = k.fin.t;
       k.finT = Math.max(0, u < FIN_WIND ? imp - 0.5 + 0.32 * (u / FIN_WIND) : Math.min(imp, imp - 0.18 + 0.18 * (u - FIN_WIND) / FIN_SNAP));
       k.aim = { side: 1, w: u < FIN_WIND ? 0 : (u - FIN_WIND) / FIN_SNAP };
-      if (!k.fin.slash && u >= FIN_WIND) { k.fin.slash = true; slashFx(a, 'clashFin', MOVES.clashB, 0); }   // 最後一下的大刀光（clashFin）：在「灌出去」那一刻才出；原本在蓄力開始就出，0.42 秒蓄力完刀光已經淡掉了
+      if (!k.fin.slash && u >= FIN_WIND) { k.fin.slash = true; slashFx(a, a.kickCombo ? 'kickFin' : 'clashFin', MOVES.clashB, 0); }   // 最後一下的大刀光（clashFin）：在「灌出去」那一刻才出；原本在蓄力開始就出，0.42 秒蓄力完刀光已經淡掉了
       if (u >= FIN_WIND + FIN_SNAP) { land(1); a.finHold = 0.5; a.finKey = 'fin' + k.id; endClash(true, dirx, dirz); return; }
     } else if (k.anim) {
       const pend = k.presses - k.hits;

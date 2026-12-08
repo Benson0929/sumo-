@@ -8,7 +8,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { CLASH_STARTUP, CLIMB_DUR, FIN_SNAP, FIN_WIND, GAUGE_MAX, HANG_OFF, INTRO, MOVES, P, PARRY_MISS, PARRY_PEAK, PARRY_RISE, PARRY_WIN } from '../../game/params.js';
 import { S } from '../../game/state.js';
-import { CC_TO_MIXAMO, buildSlamClip, findImpact, findPunches, findRunSpeed, loadAnimPack, lockRoot, mirrorClip, retargetCC, rigAssets, rigidFace } from './rig.js';
+import { CC_TO_MIXAMO, FLIP_SRC, buildSlamClip, findImpact, findPunches, findRunSpeed, loadAnimPack, lockRoot, mirrorClip, retargetCC, rigAssets, rigidFace, slamTimes } from './rig.js';
 import { f1Cavity, f1Look, f1ShadowSetup, f1Tex } from '../fighter1/look.js';
 import { setupBib } from '../fighter1/bib.js';
 import { F_BONE_REF, attachParts, setupTail } from '../fighter2/ponytail.js';
@@ -31,7 +31,8 @@ export const CHAR_SPEC = { fighter1: { file: 'fighter1v2', size: 2.05 / 1.85, he
   fighter1old: { file: 'fighter1', size: 1.25 },
   // 第二個鬥士＝前衛老人（模型檔 fighter3）：總高 180 公分（含頭頂髮髻）。道服角色是 185 公分，所以倍率 = 1.80 / 1.85
   // 原本的第二個鬥士（銀髮老武士、紫色盔甲，模型檔 fighter2）2026-11-21 使用者決定刪掉，不再出現在選角裡
-  fighter2: { file: 'fighter3', size: 1.80 / 1.85 } };
+  // kick：12 連擊改成踢（2026-12-08 使用者）：前 11 下用 Kicking 的左右兩腳輪流（停在空中踢），停頓後第 12 下用 Goalkeeper Drop Kick
+  fighter2: { file: 'fighter3', size: 1.80 / 1.85, slash: 'f2', kick: { combo: 'f2kick', fin: 'f2fin', slam: 'f2flip' } } };   // slam：跳＋L（下墜重擊）的動作換成 Flip Kick；開場落地照舊
 export const FOE_MODE = new URLSearchParams(location.search).get('foe');
 const P_SPEC = CHAR_SPEC[CHAR_MODE] || null, C_SPEC = new URLSearchParams(location.search).get('view') === 'character' ? null : CHAR_SPEC[FOE_MODE] || null;   // 角色預覽沒有對手，不用讀
 // 動作檔對照表。lockY：連上下位移也鎖住（跳躍、下墜、爬上來的高度由遊戲物理控制）
@@ -61,10 +62,25 @@ const RIG_CLIPS = {
   climb:  { file: 'climb', keepRoot: true },     // Freehang Climb：保留身體往上、往前的位移
   parry:  { file: 'parry' },                     // Inward Block：彈反時手臂往內撥開
   block:  { file: 'character' },                 // Body Block（附在 X Bot 的檔案裡）：彈反時雙臂擋在身前
+  // stand：原檔站姿的髖部高度（公分）。這三個檔是用比較高的 Mixamo 人偶匯出的（約 139.5，平常的動作檔較矮），載入時換算成一樣的比例，不然整個人會被抬高
+  f2kick: { file: 'f2_kick', stand: 139.5 },     // 鬥士二 12 連擊的前 11 下：Kicking（跳起的左、右前踢，循環）
+  f2fin:  { file: 'f2_dropkick', stand: 139.5 },               // 鬥士二 12 連擊的第 12 下：Goalkeeper Drop Kick
+  f2flip: { file: 'f2_flipkick', custom: FLIP_SRC, stand: 139.5 }, // 鬥士二的跳＋L：Flip Kick（後空翻踢，處理方式同 Jump Attack）
 };
 for (const s of ['L', 'R']) for (const [cc, mx] of [['Thumb', 'Thumb'], ['Index', 'Index'], ['Mid', 'Middle'], ['Ring', 'Ring'], ['Pinky', 'Pinky']])
   for (let i = 1; i <= 3; i++) CC_TO_MIXAMO[`${s}_${cc}${i}`] = `${s === 'L' ? 'Left' : 'Right'}Hand${mx}${i}`;
 
+
+// 連踢停在空中：Kicking 原本每踢一輪就跳起、落地；循環時改成升到半空後一直浮著（只改髖部高度，腳的動作不變）
+//   0.3→0.6 秒升起、之後停在 HOVER 高度，1.3→1.6 秒才落回去（循環在 0.6～1.2 秒之間，所以連踢時一直浮著）
+const HOVER = 0.18;   // 浮起的高度（相對站姿髖部高度的比例，約 25 公分）
+function hoverKick(c) {
+  const tr = c.tracks.find(t => /Hips\.position$/.test(t.name)); if (!tr) return c;
+  const v = tr.values = Float32Array.from(tr.values), y0 = v[1], top = y0 * (1 + HOVER);
+  const ss = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+  for (let i = 0; i < tr.times.length; i++) { const t = tr.times[i], w = ss((t - 0.3) / 0.3) * (1 - ss((t - 1.3) / 0.3)); v[i * 3 + 1] = v[i * 3 + 1] * (1 - w) + top * w; }
+  return c;
+}
 
 function attachModel(f) {
   const A = f.alt || null;   // 這個人選的角色（?char= 玩家、?foe= 對手）
@@ -145,7 +161,8 @@ async function loadRig() {
           if (spec.file === 'fighter2' || spec.file === 'fighter3') A.parts = await new GLTFLoader().loadAsync(`assets/${spec.file}_parts.glb`);   // 硬零件：盔甲、刀、馬尾（名稱裡寫著要掛的骨頭）
           rigAssets.alts[spec.file] = A;
         }
-        who.alt = A; who.size = spec.size; who.heavy = !!spec.heavy;
+        if (spec.kick) A.kick = spec.kick;
+        who.alt = A; who.kickCombo = !!spec.kick; who.size = spec.size; who.heavy = !!spec.heavy; who.slashBuild = spec.slash || (spec.heavy ? 'heavy' : null);   // 刀光體型（fx/slashvfx.js 的 SLASH_BUILD）
       }
       catch (err) { console.warn(`角色 ${spec.file}.fbx 載入失敗，改用道服角色`, err); }
     }
@@ -189,8 +206,11 @@ async function loadRig() {
       // 以待機動作的髖部位置當作基準點
       const hp = raw.idle.tracks.find(t => /Hips\.position$/.test(t.name));
       const ref = { x: hp.values[0], y: hp.values[1], z: hp.values[2] };
+      const k0 = rigAssets.hipK || 1;
+      for (const n in raw) { const st = RIG_CLIPS[n].stand; if (!st) continue;   // 用別的人偶匯出的動作：髖部位移換算成待機動作的比例
+        const m = ref.y / (st * k0); for (const tr of raw[n].tracks) if (/Hips\.position$/.test(tr.name)) tr.values = Float32Array.from(tr.values, v => v * m); }
       for (const n in raw) {
-        const c = RIG_CLIPS[n].custom ? buildSlamClip(raw[n], ref) : lockRoot(raw[n], RIG_CLIPS[n].lockY, RIG_CLIPS[n].keepRoot);
+        const c = RIG_CLIPS[n].custom ? buildSlamClip(raw[n], ref, RIG_CLIPS[n].custom === true ? undefined : RIG_CLIPS[n].custom, n) : lockRoot(raw[n], RIG_CLIPS[n].lockY, RIG_CLIPS[n].keepRoot);
         c.name = n; clips[n] = c;
       }
       if (clips.hitH) clips.hitHm = mirrorClip(clips.hitH, 'hitHm');     // Head Hit 的左右相反版：集滿演出中依左、右拳往不同邊倒
@@ -228,6 +248,13 @@ async function loadRig() {
         for (const tr of c.tracks) if (/Hips\.position$/.test(tr.name)) tr.values = Float32Array.from(tr.values, v => v * k);
         A.clips[n] = c;
       }
+      if (A.kick && A.clips[A.kick.combo] && A.clips[A.kick.fin]) {   // 這個角色有自己的 12 連擊：換掉共用的拳（連段＝combo、終結技＝clashR）
+        A.clips.combo = hoverKick(A.clips[A.kick.combo].clone()); A.clips.combo.name = 'combo';
+        A.clips.clashR = A.clips[A.kick.fin].clone(); A.clips.clashR.name = 'clashR';
+        A.comboHits = findPunches(clips[A.kick.combo], 'Foot');
+        A.finImpact = findImpact(clips[A.kick.fin], 'reach');
+      }
+      if (A.kick && A.kick.slam && A.clips[A.kick.slam]) { A.clips.slamMove = A.clips[A.kick.slam].clone(); A.clips.slamMove.name = 'slamMove'; A.slamT = slamTimes(FLIP_SRC, A.clips.slamMove.duration); }
       if (A.clips.combo) { A.clips.comboB = A.clips.combo.clone(); A.clips.comboB.name = 'comboB'; }
       A.base.animations = [];
       A.base.updateMatrixWorld(true);
@@ -322,7 +349,7 @@ function pickClip(f) {
       r.charge = imp - 0.1;
     } else attack('strong', m, 0.04);
   } else if (m && m.id === 'slam') {
-    Object.assign(r, { want: 'slam', key: 'slam' + m.uid, loop: false, fade: 0.08, slam: m.phase });
+    Object.assign(r, { want: f.alt && f.alt.slamT ? 'slamMove' : 'slam', key: 'slam' + m.uid, loop: false, fade: 0.08, slam: m.phase });   // 鬥士二：Flip Kick
   } else if (m && MOVE_CLIP[m.id]) {
     attack(MOVE_CLIP[m.id], m, (m.def.startup || 0.05) + (m.su || 0));
     if (m.id === 'upSpec') r.spin = true;
@@ -562,7 +589,7 @@ export function updateModel(f, dt, spinX, spinY) {
   if (M.wasGround && !f.ground) M.airSeq++;
   M.wasGround = f.ground;
   const r = pickClip(f);
-  if (!C[r.want]) { r.want = C.jab1 && !r.loop ? 'jab1' : 'idle'; }      // 缺少的動作用現有的代替
+  if (!C[r.want] && !M.actions[r.want]) { r.want = C.jab1 && !r.loop ? 'jab1' : 'idle'; }      // 缺少的動作用現有的代替（角色自己的動作，例如鬥士二的 slamMove，只在它自己身上）
   if (r.key !== M.key) {
     M.key = r.key;
     const act = M.actions[r.want];
@@ -607,7 +634,7 @@ export function updateModel(f, dt, spinX, spinY) {
   M.isAtk = !!r.atk || !!r.amp; M.atkAmp = r.atk ? r.atk.amp : r.amp || M.atkAmp || 1; M.legsOnly = r.atk ? r.atk.legsOnly : false; M.upperOnly = !!r.upper;
   if (S.hitStop > 0) dt *= 0.05;                                            // 打擊停格：動作也一起停住
   if (r.slam && rigAssets.slamT) {                                       // 下墜重擊：三段配合遊戲的實際時間
-    const T = rigAssets.slamT, a = M.cur, def = MOVES.slam;
+    const T = r.want === 'slamMove' ? f.alt.slamT : rigAssets.slamT, a = M.cur, def = MOVES.slam;
     if (r.slam === 'startup') a.timeScale = T.apex / def.startup;          // 起跳到最高點
     else if (r.slam === 'active') {                                        // 下墜：剛好在落地瞬間揮到底
       const fall = Math.max(0.05, f.y / Math.max(4, -f.vy));
@@ -632,10 +659,10 @@ export function updateModel(f, dt, spinX, spinY) {
   let pwT = 0, plT = 0;
   const cm = f.move && f.move.def.side ? f.move : null;
   if (cm) { const wind = cm.phase === 'startup'; pwT = cm.def.side * (wind ? -0.55 : 0.75); plT = wind ? -0.12 : 0.34; }
-  const kf = game.clash && game.clash.a === f ? game.clash.fin : null;                   // 終結技：先往後扭、蓄力，再整個人轉進去
+  const kf = game.clash && game.clash.a === f && !f.kickCombo ? game.clash.fin : null;   /* 踢的 12 連擊（kickCombo）照動作原樣播，不套用出拳的身體帶動 */                   // 終結技：先往後扭、蓄力，再整個人轉進去
   if (kf) { const wind = kf.t < FIN_WIND; pwT = wind ? -0.6 : 0.8; plT = wind ? -0.14 : 0.36; }
-  else if (f.finHold > 0.25) { pwT = 0.8; plT = 0.36; }
-  const ka = !kf && game.clash && game.clash.a === f && game.clash.anim ? game.clash.aim : null;   // 連段的每一拳：轉腰、送肩、重心往前
+  else if (f.finHold > 0.25 && !f.kickCombo) { pwT = 0.8; plT = 0.36; }
+  const ka = !kf && !f.kickCombo && game.clash && game.clash.a === f && game.clash.anim ? game.clash.aim : null;   // 連段的每一拳：轉腰、送肩、重心往前
   if (ka) { const w = Math.max(0, Math.min(1, ka.w)), coil = -(ka.next || ka.side) * 0.2; pwT = coil + (ka.side * 0.5 - coil) * w; plT = -0.05 + 0.3 * w; }   // 沒出拳時往反方向蓄（扭緊），出拳時整個甩出去
   // 一般招式的重心移動：起手時身體先往後收一點，出招的瞬間往前壓，收招時回正（空中、旋轉的招式不套用）
   const gm = !cm && !kf && !ka && r.atk && f.move && f.ground && !r.spin && f.move.id !== 'slam' ? f.move : null;
@@ -650,13 +677,13 @@ export function updateModel(f, dt, spinX, spinY) {
     if (w > 0.04 && f.ground) { const li = ka.side < 0 ? 0 : 1; stepT[li] = 0.085; stepT[1 - li] = -0.05; sideT = ka.side * 0.035; stepDur = CLASH_STARTUP; } }
   else if (kf) { const wind = kf.t < FIN_WIND; fwdT = wind ? -0.08 : 0.13; dropT = wind ? 0.11 : 0.03;
     stepT[1] = wind ? -0.1 : 0.14; stepT[0] = wind ? 0.03 : 0; sideT = wind ? -0.04 : 0.05; stepDur = wind ? 0.22 : FIN_SNAP + 0.04; }   // 終結技：右腳先往後撤一步蓄力，灌出去時大步踏進去
-  else if (f.finHold > 0.25) { fwdT = 0.13; dropT = 0.03; stepT[1] = 0.14; sideT = 0.05; }
+  else if (f.finHold > 0.25 && !f.kickCombo) { fwdT = 0.13; dropT = 0.03; stepT[1] = 0.14; sideT = 0.05; }
   if (![pwT, hipT, plT, fwdT, dropT, sideT].every(Number.isFinite)) {      // 防護：目標值壞掉就當成不動
     if (!updateModel.warned) { updateModel.warned = true; const k = game.clash || {}; console.warn('body targets invalid', JSON.stringify({ pwT, hipT, plT, fwdT, dropT, sideT, aim: k.aim, animT: k.animT, lastT: k.lastT, lastSide: k.lastSide, seq: k.seq, rest: k.rest, fin: k.fin, finHold: f.finHold, who: f === player ? 'player' : 'cpu' })); }
     pwT = hipT = plT = fwdT = dropT = sideT = 0;
   }
   if (!f.ground) { stepT[0] = stepT[1] = 0; sideT = 0; }                  // 在空中不踏步
-  const legs = !!(ka || kf || f.finHold > 0);                             // 這一幀要不要帶動下半身
+  const legs = !!(ka || kf || (f.finHold > 0 && !f.kickCombo));                             // 這一幀要不要帶動下半身
   // 用彈簧追目標（起步柔、收尾穩，速度連續），髖部 → 脊椎一路傳上去才會順，不會一格一格地跳
   const slow = kf && kf.t < FIN_WIND;                                     // 終結技蓄力：慢慢扭緊
   const stHip = legs ? (slow ? 0.22 : 0.05) : 1.6 / fast, stSp = legs ? (slow ? 0.26 : 0.075) : 1.6 / fast;
@@ -721,7 +748,7 @@ export function updateModel(f, dt, spinX, spinY) {
   M.lookK ??= 0; sdamp(M, 'lookK', lookOn ? 0.85 : 0, 0.16, dt);
   lookAtOpp(f, M.lookK);
   // 瞄準要在身體都轉完之後做：最後才把出拳的手臂對準對手的臉
-  if (game.clash && game.clash.a === f && game.clash.aim && game.clash.aim.w > 0.01) aimPunch(f, game.clash.v, game.clash.aim.side, game.clash.aim.w);
+  if (!f.kickCombo && game.clash && game.clash.a === f && game.clash.aim && game.clash.aim.w > 0.01) aimPunch(f, game.clash.v, game.clash.aim.side, game.clash.aim.w);
   applyPinky(M);                          // 翹小指：最後做，蓋過動作裡的手指
 }
 

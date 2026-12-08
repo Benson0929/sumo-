@@ -163,13 +163,13 @@ function print(g, m, seed) {
   // 白邊下方的小字（像相紙背印、沖印店字樣）
   g.fillStyle = 'rgba(30,30,30,0.55)'; g.font = `400 15px ${FONTS.mono}`; g.textBaseline = 'middle';
   g.fillText(m.cap, ix, h / 2 + (bb - b) / 2 - 4);
-  g.textAlign = 'right'; g.fillText('-77SUMO LAB  ' + m.no, -ix, h / 2 + (bb - b) / 2 - 4);
+  g.textAlign = 'right'; g.fillText('SUMO77 LAB  ' + m.no, -ix, h / 2 + (bb - b) / 2 - 4);
   g.restore();
 }
 // 底片邊碼（照參考：上緣一排、右緣直排）
 function filmEdge(g) {
   g.fillStyle = 'rgba(20,20,20,0.85)'; g.textBaseline = 'alphabetic';
-  const top = (x, y) => { g.font = `500 30px ${FONTS.mono}`; g.fillText('-77SUMO 400', x, y); g.font = `400 20px ${FONTS.mono}`; g.fillText('90 F11.0   ×   B77/2 120', x + 150, y + 24); };
+  const top = (x, y) => { g.font = `500 30px ${FONTS.mono}`; g.fillText('SUMO77 400', x, y); g.font = `400 20px ${FONTS.mono}`; g.fillText('90 F11.0   ×   B77/2 120', x + 150, y + 24); };
   top(70, 74); top(560, 74);
   g.save(); g.translate(PW - 50, 1120); g.rotate(Math.PI / 2); g.font = `400 20px ${FONTS.mono}`;
   ['90 F11.0', '×', 'B77/2 120', '', '77', '90 F11.0', '×', 'B77/2 120'].reduce((x, t) => { g.font = t === '77' ? `500 30px ${FONTS.mono}` : `400 20px ${FONTS.mono}`; g.fillText(t, x, 0); return x + g.measureText(t).width + 46; }, -420);
@@ -181,7 +181,7 @@ export function drawModePage(seed = 11) {
   // 墨層：先畫在另一張，再做斑駁、用 multiply 疊上紙
   const ink = cv(PW, PH), k = ink.getContext('2d');
   filmEdge(k);
-  hand(k, '-77SUMO', 92, 250, 150, { rot: -0.09, seed: 5, spread: 0.92 });                         // 簽名式標題
+  hand(k, 'SUMO77', 92, 250, 150, { rot: -0.09, seed: 5, spread: 0.92 });                         // 簽名式標題
   hand(k, 'floor -77, tonight', 1080, 200, 46, { rot: 0.05, seed: 9 });
   hand(k, 'N°77', 1290, 1010, 40, { rot: -0.2, seed: 13 });
   hand(k, 'DON\'T', 1340, 1780, 42, { rot: 0.12, seed: 17 }); hand(k, 'PUSH', 1350, 1824, 42, { rot: 0.12, seed: 19 });

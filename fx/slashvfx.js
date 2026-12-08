@@ -39,6 +39,7 @@ const MAIN_FS = `
   uniform sampler2D tMain, tDiss, tMask;
   uniform float uTime, uAge, uOpacity, uVA, uSmooth;   // uAge = 粒子年齡 0..1（custom1.xy 都等於它）
   uniform vec3 uCol, uBg, uCoreCol, uDarkCol;
+  uniform float uMetal; uniform vec3 uMetalDark, uMetalLight;   // uMetal > 0：熔金（2026-12-08 鬥士二對比 B）—— 不透明、用畫面上的厚度起伏算假反光
   uniform float uCore, uDark, uShadow;   // uShadow > 0：這是壓在地板上的影子那一份（只輸出深色）   // 自己加的（0 = 原版）：uCore 中心白熱、uDark 外緣深色描邊（在紅地板上把刀光切出來）
   in vec2 vUv; out vec4 outColor;
   ${GLSL_COMMON}
@@ -58,6 +59,23 @@ const MAIN_FS = `
     float rim = uDark * smoothstep(0.01, 0.08, shape) * (1.0 - smoothstep(0.15, 0.4, shape));   // 只在最外圈的淡邊，不滲進中間
     col = mix(col, uDarkCol, rim);
     outColor = vec4(uBg * col + col, clamp(shape + rim * 0.8, 0.0, 1.0));
+    if (uMetal > 0.0) {
+      // 熔金（2026-12-08 使用者選 B；第二版：反光改成大塊平滑，不要像火）
+      //   形狀：月牙橫切面當成一條圓管（中間鼓、兩緣薄），只疊一點點很糊的主紋理流紋 → 畫面上求斜率當法線
+      //   反光：假的環境（上亮下暗的漸層＋一條很亮的地平線反光帶）—— 液態金屬看起來像「把周圍反射成幾道大色塊」
+      float tube = sin(3.14159 * clamp(vUv.y / 0.8, 0.0, 1.0));
+      float flow = textureLod(tMain, clamp(vUv + vec2(uAge, 0.0), 0.0, 1.0), 5.0).r;
+      float h = tube * 0.85 + flow * 0.15;
+      vec3 nrm = normalize(vec3(-dFdx(h) * 18.0, -dFdy(h) * 18.0, 1.0));      // 畫面上的斜率當法線
+      vec3 r = reflect(vec3(0.0, 0.0, -1.0), nrm);                          // 視線反射到哪（畫面座標，y 往上）
+      float env = smoothstep(-0.35, 0.55, r.y);                              // 上亮下暗（暗部用中古銅 uMetalDark，不會黑成影子）
+      float band = exp(-pow((r.y - 0.18) / 0.07, 2.0));                      // 一條亮的反光帶（像擂台正上方的燈）
+      vec3 gold = mix(uMetalDark * 0.6, uMetalLight, env);
+      gold += vec3(1.0, 0.93, 0.75) * band * 1.4;
+      gold = mix(gold, uMetalDark * 0.5, pow(1.0 - tube, 3.0) * 0.4);         // 兩緣收暗，看得出厚度
+      float aM = smoothstep(0.08, 0.25, shape) * (1.0 - smoothstep(0.74, 0.8, vUv.y));   // 外形照原本的月牙（尾巴有流紋）；最外圈凸起的邊不畫
+      outColor = vec4(gold * uMetal, aM);
+    }
     if (uShadow > 0.0) {   // 影子：主紋理做大範圍平均（很糊）→ 一塊柔軟的暗影，不帶刀光的條紋
       vec2 uv0 = vUv + vec2(uAge, 0.0); float acc = 0.0;
       for (int i = -3; i <= 3; i++) for (int j = -2; j <= 2; j++)
@@ -102,10 +120,11 @@ const SMOKE_FS = `
 // 光點（Trail 著色器，拉長的面向鏡頭小片；水滴貼圖、_TexPower 0.001 ≈ 實心）
 const SPARK_VS = `
   in vec3 aPos; in vec3 aVel; in vec2 aSize;        // aSize = (寬, 透明度)
-  out vec2 vUv; out float vA;
+  in float aTint;                                   // 0 = sparkFront2（深色）→ 1 = sparkFront（亮色）；沒設 sparkFront2 時兩個一樣
+  out vec2 vUv; out float vA; out float vT;
   uniform float uStretch;
   void main(){
-    vUv = uv; vA = aSize.y;
+    vUv = uv; vA = aSize.y; vT = aTint;
     vec4 c = modelViewMatrix * vec4(aPos, 1.0);
     vec3 v = (modelViewMatrix * vec4(aVel, 0.0)).xyz;
     vec2 dir = length(v.xy) > 1e-5 ? normalize(v.xy) : vec2(0.0, 1.0);
@@ -116,12 +135,29 @@ const SPARK_VS = `
   }`;
 const SPARK_FS = `
   precision highp float;
-  uniform sampler2D tTex; uniform vec3 uFront;
-  in vec2 vUv; in float vA; out vec4 outColor;
+  uniform sampler2D tTex; uniform vec3 uFront, uFront2; uniform float uShard, uDrop, uClock;
+  in vec2 vUv; in float vA; in float vT; out vec4 outColor;
   ${GLSL_COMMON}
+  float edgeFn(vec2 p, vec2 a, vec2 b){ return (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x); }
   void main(){
     vec4 t = texture(tTex, rotDeg(vUv, vec2(0.5), -90.0));
-    outColor = vec4(uFront, t.r * vA);
+    vec3 c = mix(uFront2, uFront, vT);
+    float a = t.r * vA;
+    if (uShard > 0.0) {   // 金屬碎片（對比 C）：每片一個不規則三角形，翻轉時一閃一閃反光
+      float r1 = fract(vT * 91.7), r2 = fract(vT * 37.3), r3 = fract(vT * 13.9);
+      vec2 A = vec2(0.05 + 0.3 * r1, 0.02), B = vec2(0.95, 0.15 + 0.5 * r2), C = vec2(0.1 + 0.5 * r3, 0.98);
+      float e0 = edgeFn(vUv, A, B), e1 = edgeFn(vUv, B, C), e2 = edgeFn(vUv, C, A);
+      float inside = step(0.0, e0) * step(0.0, e1) * step(0.0, e2) + step(e0, 0.0) * step(e1, 0.0) * step(e2, 0.0);
+      float glint = 0.5 + 0.5 * sin(vT * 60.0 + uClock * (14.0 + 10.0 * r2));
+      c = mix(uFront2, uFront, glint) + vec3(1.0, 0.9, 0.6) * pow(glint, 12.0) * 1.2;
+      a = inside * step(0.01, vA);
+    }
+    if (uDrop > 0.0) {    // 熔金液滴（對比 B）：實心，上緣一點亮光
+      float body = smoothstep(0.35, 0.6, t.r);
+      c = mix(uFront2, uFront, 0.6 + 0.4 * smoothstep(0.3, 0.9, vUv.x)) + vec3(1.0, 0.92, 0.7) * smoothstep(0.75, 0.95, vUv.x) * 0.8;
+      a = body * step(0.01, vA);
+    }
+    outColor = vec4(c, a);
   }`;
 
 // 透明空間模糊版（自己設計，原版沒有）：完全透明、沒有顏色、沒有亮邊；
@@ -216,6 +252,9 @@ export const SLASH_MOVES = {
   jab2:     { label: '輕拳 2', size: 0.6, arc: 90, thick: 1.0, h: 1.45, fwd: 0.4, tilt: -12 },   // tilt：原本斜 38 度，鏡頭在高處往下看時剛好側對鏡頭、只剩一條線 → 放平到 12 度，從上面看是一片弧
   clashA:   { label: '12 連擊（左拳）', size: 0.6, arc: 90, thick: 1.0, h: 1.45, fwd: 0.4, tilt: -12 },   // 2026-12-07 使用者：12 連擊的每一拳也加（跟輕拳一樣）
   clashB:   { label: '12 連擊（右拳）', size: 0.6, arc: 90, thick: 1.0, h: 1.45, fwd: 0.4, tilt: 12 },
+  kickA:    { label: '12 連踢（左腳）', size: 0.7, arc: 100, thick: 1.0, h: 1.3, fwd: 0.4 },   // 鬥士二踢的 12 連擊（2026-12-08）：弧立起來（tilt 照 fx/slash.js 的 SHAPE）
+  kickB:    { label: '12 連踢（右腳）', size: 0.7, arc: 100, thick: 1.0, h: 1.4, fwd: 0.4 },
+  kickFin:  { label: '12 連踢（最後一腳）', size: 1.0, arc: 150, thick: 1.15, h: 1.3, fwd: 0.4 },
   clashFin: { label: '12 連擊（最後一下）', size: 1.0, arc: 150, thick: 1.15, h: 1.45, fwd: 0.4, tilt: 12 },   // 2026-12-07 使用者：最後一下特效大一點（一般拳 0.6／90° → 1.0／150°）
   jab3:     { label: '連段第三下', size: 0.85, arc: 150, thick: 1.1 },  // 0.85 → 1.1（試過三倍 3.3 太大，改回）
   dash:     { label: '突進', size: 1.0, arc: 150, thick: 0.85, stretch: [1.3, 0.8] },
@@ -232,6 +271,8 @@ export const SLASH_MOVES = {
 //   thick／arc／size 乘在每招的表上；opt 直接蓋過刀光的參數（只對光版有效的參數在空間模糊版會被忽略）
 export const SLASH_BUILD = {
   heavy: { thick: 2.2, arc: 0.75, opt: { opacity: 4, sparkCount: 20 } },
+  // 鬥士二（刺蝟頭）：2026-12-07 使用者選 B「細長月牙＋往外炸的綠色尖片」（A 只有尖片沒選）；角色模型接進來時在 CHAR_SPEC 寫 slash: 'f2'
+  f2: { thick: 0.8, opt: null },
 };
 
 let assets = null;
@@ -272,6 +313,31 @@ const COMMON = {
 // 鬥士一的刀光顏色：暗紅（使用者選 B、再偏粉一點）上面疊加原本的亮粉 50%（2026-12-07 使用者）
 const F1_DARK = [0.6, 0.02, 0.14], F1_PINK = [1.0, 0.18, 0.28], F1_PINK_MIX = 0.5;
 const F1_RED = F1_DARK.map((d, k) => d + (F1_PINK[k] - d) * F1_PINK_MIX);   // = [0.8, 0.1, 0.21]
+// 鬥士二（刺蝟頭）：同一套刀光（使用者：不要重做特效，用刀光來改），月牙＋細長尖片往外炸（2026-12-07 使用者選 B）
+//   顏色：2026-12-08 新造型沒有綠色 → 使用者改成金色（配金墨鏡、金手套、金飾）。配色公式同鬥士一：深古銅為底、疊亮金一半；尖片深淺不一
+//   舊的綠色：深綠 [0.03, 0.28, 0.07]、萊姆綠 [0.62, 0.95, 0.12]
+export const F2_DARK = [0.30, 0.13, 0.01], F2_LIGHT = [1.0, 0.78, 0.22];
+export const F2_GOLD = F2_DARK.map((d, k) => d + (F2_LIGHT[k] - d) * 0.5);
+export const F2_OPT = {
+  mainColor: F2_GOLD, edgeColor: F2_GOLD,
+  sparkCount: 70, sparkFront: F2_LIGHT, sparkFront2: F2_DARK, sparkTintPow: 1.4, sparkHDR: 1.4,
+  sparkBurst: [2, 7], sparkDrag: 4, sparkBurstY: 1, sparkStretch: 0.3, sparkSize: [0.03, 0.07],
+  sparkLife: [0.25, 0.6], sparkOrbit: 0, sparkNoise: 0.15, sparkGravity: [0, 0.2],
+};
+// 2026-12-08 使用者：鬥士二要「不透明的金色」→ 三種做對比（dev/f2fx_compare.js 的 goldShots）
+//   A 不透明光版：同一片月牙，實心不透光、不過亮；尖片照舊
+//   B 熔金液體：實心月牙＋假的金屬反光（畫面上的厚度起伏當法線）＋往外甩、往下掉的金液滴
+//   C 金屬碎片：月牙只留很淡的一道，主角是一片片不規則的金屬碎片往外炸、翻轉時一閃一閃
+export const F2_GOLD_VARIANTS = {
+  A: { mainAlpha: 1, opacity: 4, colorHDR: 1.15, core: 0, edgeAlpha: 0.5 },
+  B: { mainAlpha: 1, opacity: 4, metal: 1, smooth: 1, edgeAlpha: 0, floorShadow: 0.8, metalDark: [0.42, 0.22, 0.04], metalLight: [1.0, 0.82, 0.35],
+       sparkCount: 36, sparkDrop: true, sparkSize: [0.04, 0.09], sparkStretch: 0.03, sparkBurst: [1.2, 3.5], sparkDrag: 3,
+       sparkGravity: [1.2, 1.8], sparkLife: [0.35, 0.7], sparkHDR: 1.0, sparkNoise: 0.05 },
+  C: { mainAlpha: 0.35, opacity: 2, colorHDR: 1.0, edgeAlpha: 0,
+       sparkCount: 90, sparkShard: true, sparkSize: [0.05, 0.12], sparkStretch: 0.02, sparkBurst: [2, 6], sparkDrag: 4,
+       sparkGravity: [0.5, 1.0], sparkLife: [0.35, 0.7], sparkHDR: 1.0, sparkNoise: 0.1 },
+};
+SLASH_BUILD.f2.opt = { ...F2_OPT, ...F2_GOLD_VARIANTS.B };   // 2026-12-08 使用者選 B 熔金（第二版），先放進測試版試玩
 export const PRESETS = {
   // 白煙版（Slash VFX）
   smoke: {
@@ -330,6 +396,7 @@ export class SlashVfx {
         uLen: { value: P.blurLen ?? 0 }, uHaze: { value: P.haze ?? 0 },
         uTint: { value: new THREE.Vector3(...srgbToLin(P.tint ?? [1, 1, 1]).toArray()) }, uTintK: { value: P.tintK ?? 0 }, ...this.sceneU,
         uCore: { value: P.core ?? 0 }, uCoreCol: { value: new THREE.Vector3(...srgbToLin(P.coreColor ?? [1, 0.92, 0.9]).toArray()).multiplyScalar(P.coreHDR ?? 2) },
+        uMetal: { value: P.metal ?? 0 }, uMetalDark: { value: new THREE.Vector3(...srgbToLin(P.metalDark ?? [0.3, 0.13, 0.01]).toArray()) }, uMetalLight: { value: new THREE.Vector3(...srgbToLin(P.metalLight ?? [1, 0.78, 0.22]).toArray()) },
         uDark: { value: P.dark ?? 0 }, uShadow: { value: 0 }, uDarkCol: { value: new THREE.Vector3(...srgbToLin(P.darkColor ?? [0.12, 0.0, 0.02]).toArray()) },
       },
     });
@@ -402,6 +469,9 @@ export class SlashVfx {
           start: p, life: lerp(P.sparkLife[0], P.sparkLife[1], R()), size: lerp(P.sparkSize[0], P.sparkSize[1], R()),
           grav: lerp(P.sparkGravity[0], P.sparkGravity[1], R()) * 9.81, ph: [R() * 6.28, R() * 6.28, R() * 6.28],
           delay: P.sparkDelay ? lerp(P.sparkDelay[0], P.sparkDelay[1], R()) : 0,
+          // 往外炸（鬥士二加的；鬥士一沒設 = 0）：從月牙圓心往外衝，有阻力很快停下；配 sparkStretch 拉成細長尖片
+          out: p.clone().setY(p.y * (P.sparkBurstY ?? 1)).normalize(), burst: P.sparkBurst ? lerp(P.sparkBurst[0], P.sparkBurst[1], Math.pow(R(), 0.7)) : 0,
+          tint: Math.pow(R(), P.sparkTintPow ?? 1),
         });
       }
       const g = new THREE.InstancedBufferGeometry();
@@ -412,10 +482,13 @@ export class SlashVfx {
       this.sVel = new THREE.InstancedBufferAttribute(new Float32Array(P.sparkCount * 3), 3);
       this.sSize = new THREE.InstancedBufferAttribute(new Float32Array(P.sparkCount * 2), 2);
       g.setAttribute('aPos', this.sPos); g.setAttribute('aVel', this.sVel); g.setAttribute('aSize', this.sSize);
+      g.setAttribute('aTint', new THREE.InstancedBufferAttribute(new Float32Array(this.sparks.map(s => s.tint)), 1));
       g.instanceCount = P.sparkCount;
       this.sparkMat = new THREE.ShaderMaterial({
         glslVersion: THREE.GLSL3, vertexShader: SPARK_VS, fragmentShader: SPARK_FS, ...blend,
-        uniforms: { tTex: { value: a.drop }, uFront: { value: new THREE.Vector3(...srgbToLin(P.sparkFront).toArray()).multiplyScalar(P.sparkHDR) }, uStretch: { value: P.sparkStretch } },
+        uniforms: { tTex: { value: a.drop }, uFront: { value: new THREE.Vector3(...srgbToLin(P.sparkFront).toArray()).multiplyScalar(P.sparkHDR) },
+          uFront2: { value: new THREE.Vector3(...srgbToLin(P.sparkFront2 ?? P.sparkFront).toArray()).multiplyScalar(P.sparkHDR) }, uStretch: { value: P.sparkStretch },
+          uShard: { value: P.sparkShard ? 1 : 0 }, uDrop: { value: P.sparkDrop ? 1 : 0 }, uClock: { value: 0 } },
       });
       this.spark = new THREE.Mesh(g, this.sparkMat);
       this.spark.frustumCulled = false;
@@ -490,6 +563,7 @@ export class SlashVfx {
     }
     // 光點（位置在 Unity 空間算，最後 z 取負）
     if (this.spark) {
+      this.sparkMat.uniforms.uClock.value = t;
       let n = 0;
       for (let i = 0; i < this.sparks.length; i++) {
         const s = this.sparks[i], tt = t - s.delay, a = tt / s.life;
@@ -503,8 +577,13 @@ export class SlashVfx {
         x += w * Math.sin(s.ph[0] + tt * 3.1); y += w * Math.sin(s.ph[1] + tt * 2.7); z += w * Math.sin(s.ph[2] + tt * 3.4);
         const vx = P.sparkOrbit * (-x0 * sn + z0 * c) + w * 3.1 * Math.cos(s.ph[0] + tt * 3.1);
         const vy = -s.grav * tt + w * 2.7 * Math.cos(s.ph[1] + tt * 2.7);
-        const vz = P.sparkOrbit * (-x0 * c - z0 * sn) + w * 3.4 * Math.cos(s.ph[2] + tt * 3.4);
-        this.sPos.setXYZ(i, x, y, -z); this.sVel.setXYZ(i, vx, vy, -vz);
+        let vz = P.sparkOrbit * (-x0 * c - z0 * sn) + w * 3.4 * Math.cos(s.ph[2] + tt * 3.4);
+        let bvx = 0, bvy = 0, bvz = 0;
+        if (s.burst) {
+          const dr = P.sparkDrag ?? 6, dist = s.burst * (1 - Math.exp(-dr * tt)) / dr, bv = s.burst * Math.exp(-dr * tt);
+          x += s.out.x * dist; y += s.out.y * dist; z += s.out.z * dist; bvx = s.out.x * bv; bvy = s.out.y * bv; vz += s.out.z * bv;
+        }
+        this.sPos.setXYZ(i, x, y, -z); this.sVel.setXYZ(i, vx + bvx, vy + bvy, -vz);
         this.sSize.setXY(i, s.size, keys(P.sparkFade, a));
       }
       this.sPos.needsUpdate = this.sVel.needsUpdate = this.sSize.needsUpdate = true;

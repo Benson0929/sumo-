@@ -28,11 +28,12 @@ export function lockRoot(clip, lockY, keepRoot) {   // 動作原地播放：鎖�
 // 找出動作的「命中瞬間」，用來和招式的判定時間對齊。
 //   reach：手或腳伸到最前面的時間點；low：雙手揮到最低的時間點（往下砸的動作）
 // 找出連段動作裡「每一拳打到」的時間點：左右手各自往前伸到最遠的瞬間。回傳 [{ t, side }]（side：-1 左手、1 右手）
-export function findPunches(clip) {
+//   part = 'Foot'：改找每一腳（踢的連段）
+export function findPunches(clip, part = 'Hand') {
   const tmp = SkeletonUtils.clone(rigAssets.base);
   const mixer = new THREE.AnimationMixer(tmp);
   mixer.clipAction(clip).play();
-  const hips = tmp.getObjectByName('mixamorigHips'), hands = [['mixamorigLeftHand', -1], ['mixamorigRightHand', 1]].map(([n, sd]) => [tmp.getObjectByName(n), sd]);
+  const hips = tmp.getObjectByName('mixamorigHips'), hands = [['mixamorigLeft' + part, -1], ['mixamorigRight' + part, 1]].map(([n, sd]) => [tmp.getObjectByName(n), sd]);
   const a = new THREE.Vector3(), b = new THREE.Vector3(), out = [], N = Math.floor(clip.duration * 60);
   for (const [h, side] of hands) {
     if (!h) continue;
@@ -89,9 +90,12 @@ export function findImpact(clip, mode) {
 //   空中：高度固定在站立高度（實際高度交給遊戲物理），前後左右固定在原點 → 不會跑位
 //   落地之後：保留原本的下蹲（重擊落地的重量感）
 export const SLAM_SRC = { start: 1.0, apex: 1.2, impact: 1.68, end: 2.5 };   // 原檔的時間點（秒）
-export function buildSlamClip(raw, ref) {
-  const c = THREE.AnimationUtils.subclip(raw, 'slam', Math.round(SLAM_SRC.start * 30), Math.round(SLAM_SRC.end * 30), 30);
-  const imp = SLAM_SRC.impact - SLAM_SRC.start;
+// 鬥士二的跳＋L：Flip Kick（2026-12-08 使用者）。0.3 起跳、0.75 翻到最高點倒立踢、1.15 落地、之後蹲低收招
+export const FLIP_SRC = { start: 0.3, apex: 0.75, impact: 1.15, end: 1.63 };
+export const slamTimes = (src, dur) => ({ apex: src.apex - src.start, impact: src.impact - src.start, end: dur });
+export function buildSlamClip(raw, ref, SRC = SLAM_SRC, name = 'slam') {
+  const c = THREE.AnimationUtils.subclip(raw, name, Math.round(SRC.start * 30), Math.round(SRC.end * 30), 30);
+  const imp = SRC.impact - SRC.start;
   for (const tr of c.tracks) {
     if (!/Hips\.position$/.test(tr.name)) continue;
     const v = tr.values;
@@ -102,7 +106,7 @@ export function buildSlamClip(raw, ref) {
       v[i * 3 + 1] = ref.y * (1 - w) + v[i * 3 + 1] * w;
     }
   }
-  rigAssets.slamT = { apex: SLAM_SRC.apex - SLAM_SRC.start, impact: imp, end: c.duration };
+  if (name === 'slam') rigAssets.slamT = slamTimes(SRC, c.duration);
   return c;
 }
 // ---- 把其他骨架（Reallusion / ActorCore）的動作轉到 Mixamo 骨架 ----
