@@ -1,0 +1,83 @@
+// 介面文字（2026-12-01 從 sumo.html 搬出來；內容沒改）
+// 中英文切換：畫面上給玩家看的文字都在這裡（調整面板是開發用的，維持中文）
+// 用法：HTML 元素加 data-i18n="鍵"，程式裡用 tr('鍵')；目前語言用 getLang()
+export const I18N = {
+  zh: {
+    you: '你', cpu: 'CPU', loading: '載入中…', paused: '暫停', resume: '按 Esc 繼續<br><span style="font-size:.85em;opacity:.75">手把：≡ 繼續 · Y 重新開始 · ⧉ 幀數表 · X 選角色</span>',
+    hint: 'Esc 暫停　·　R 重新開始　·　T 幀數表',
+    keysTitle: '操作說明',
+    hintKeys: '<b>W A S D</b>　移動（同方向快按兩下 + J = 突進）<br><b>空白鍵</b>　跳躍（空中再按 = 上升技）<br><b>J</b>　攻擊（連按連段／空中迴旋踢）<br>' +
+              '<b>L</b>　重擊（按住蓄力，可用 W A S D 轉向；空中為下墜重擊）<br><b>K</b>　翻滾<br><b>I</b>　彈反（抓準被打到的瞬間按；J 前兩段和空中招彈不了）<br><b>P</b>　嘲諷（按住繼續跳）<br>' +
+              '抓邊後自動攀爬，期間可先按 空白鍵／J／K 決定上來方式',
+    roundWin: w => `${w === 'you' ? '你' : 'CPU'} 拿下這局`,
+    matchWin: (w, a, b) => `${w === 'you' ? '你贏了' : 'CPU 獲勝'}　${a} － ${b}\n按 R 再來一場`,
+    tutBtn: '教程', tutSkip: '跳過教程（Enter）', tutOk: '✓ 完成', tutStep: (a, b) => `教程　${a} / ${b}`, tutEnd: '教程完成！', tutEndD: '接下來是正式對戰，祝你好運。',
+    tut: {
+      move:   ['移動', '用 W A S D 在平台上跑動。'],
+      jump:   ['跳躍', '按空白鍵跳起來。'],
+      up:     ['空中上升技', '跳起來之後，在空中再按一次空白鍵。會往上衝並攻擊，被打飛時也靠它飛回平台。'],
+      roll:   ['翻滾', '按 K 翻滾，翻滾中不會被打到。搭配 W A S D 可以決定往哪邊滾。'],
+      jab:    ['輕拳連段', '靠近對手，連按三下 J。第三下會把對手打飛。'],
+      strong: ['重擊', '靠近對手按 L。出手比較慢，但打飛的力道很大。'],
+      charge: ['蓄力重擊', '按住 L 不放，等身體發光再放開。蓄力中可以用 W A S D 轉向，發光後不會被輕拳打斷。'],
+      dash:   ['突進攻擊', 'W A S D 的同一個方向快按兩下，接著馬上按 J，往那個方向衝過去攻擊。'],
+      air:    ['空中迴旋踢', '按空白鍵跳起來，在空中按 J。'],
+      slam:   ['下墜重擊', '按空白鍵跳起來，在空中按 L，往下砸。'],
+      parry:  ['彈反', '對手會蓄力出重擊。在他出拳、快打到你的瞬間按 I，把他彈開。太早或太晚按都會被打中。'],
+      clash:  ['集滿演出・12 連擊', '對手的量表快滿了。先打中他把這一欄集滿，接著 4 秒內連按 J 或 L 共 12 下。'],
+    },
+    worst: '最慢', langBtn: 'EN', frameBtn: '幀數表', clashAtk: '連按 J 或 L',
+    pickBtn: '選角色', pickTitle: '選角色', pickYou: '你', pickFoe: '對手', pickGo: '開始對戰', pickView: '看我的角色', pickCancel: '取消',
+    charNames: ['道服', '第一個鬥士', '第二個鬥士'],
+  },
+  en: {
+    you: 'YOU', cpu: 'CPU', loading: 'Loading…', paused: 'PAUSED', resume: 'Press Esc to resume<br><span style="font-size:.85em;opacity:.75">Controller: ≡ resume · Y restart · ⧉ frame data · X characters</span>',
+    hint: 'Esc Pause　·　R Restart　·　T Frame Data',
+    keysTitle: 'Controls',
+    hintKeys: '<b>W A S D</b>　Move (double-tap + J = Dash)<br><b>Space</b>　Jump (again in air = Rising Special)<br><b>J</b>　Attack (combo / air Spin Kick)<br>' +
+              '<b>L</b>　Heavy (hold to charge, steer with W A S D; in air = Slam)<br><b>K</b>　Roll<br><b>I</b>　Parry (press just before a hit lands; first two J hits and air moves cannot be parried)<br><b>P</b>　Taunt (hold to keep dancing)<br>' +
+              'On the ledge you climb up automatically — press Space / J / K early to choose how',
+    roundWin: w => `${w === 'you' ? 'YOU TAKE' : 'CPU TAKES'} THE ROUND`,
+    matchWin: (w, a, b) => `${w === 'you' ? 'YOU WIN' : 'CPU WINS'}　${a} – ${b}\nPress R for a rematch`,
+    tutBtn: 'Tutorial', tutSkip: 'Skip tutorial (Enter)', tutOk: '✓ DONE', tutStep: (a, b) => `TUTORIAL　${a} / ${b}`, tutEnd: 'Tutorial complete!', tutEndD: 'The real match starts now. Good luck.',
+    tut: {
+      move:   ['Move', 'Run around the platform with W A S D.'],
+      jump:   ['Jump', 'Press Space to jump.'],
+      up:     ['Rising Special', 'After jumping, press Space again in the air. You shoot upward and attack — it is also how you fly back when launched.'],
+      roll:   ['Roll', 'Press K to roll. You cannot be hit while rolling. Hold W A S D to choose the direction.'],
+      jab:    ['Jab Combo', 'Get close and press J three times. The third hit launches.'],
+      strong: ['Heavy', 'Get close and press L. Slower, but it launches hard.'],
+      charge: ['Charged Heavy', 'Hold L until your body glows, then release. You can turn with W A S D while charging; once glowing, jabs cannot interrupt you.'],
+      dash:   ['Dash Attack', 'Double-tap one of W A S D, then press J right away to dash that way and attack.'],
+      air:    ['Air Spin Kick', 'Press Space to jump, then press J in the air.'],
+      slam:   ['Slam', 'Press Space to jump, then press L in the air to plunge down.'],
+      parry:  ['Parry', 'The opponent will charge a Heavy. Press I just as the punch is about to land to knock them back. Too early or too late and you get hit.'],
+      clash:  ['Row Full · 12-Hit Rush', 'The opponent\'s gauge is almost full. Hit them to fill the row, then mash J or L 12 times within 4 seconds.'],
+    },
+    worst: 'worst', langBtn: '中文', frameBtn: 'Frame Data', clashAtk: 'MASH J or L',
+    pickBtn: 'Characters', pickTitle: 'CHOOSE FIGHTERS', pickYou: 'You', pickFoe: 'Opponent', pickGo: 'Fight', pickView: 'View my fighter', pickCancel: 'Cancel',
+    charNames: ['Gi', 'Fighter 1', 'Fighter 2'],
+  },
+};
+let LANG = (() => {
+  try { const v = localStorage.getItem('sumo-lang'); if (v === 'zh' || v === 'en') return v; } catch (e) {}
+  return /^zh/i.test(navigator.language || '') ? 'zh' : 'en';      // 第一次開：跟著瀏覽器語言
+})();
+export const getLang = () => LANG;
+export const tr = k => I18N[LANG][k];
+export function applyLang() {
+  document.documentElement.lang = LANG === 'zh' ? 'zh-Hant' : 'en';
+  document.querySelectorAll('[data-i18n]').forEach(el => { el.innerHTML = tr(el.dataset.i18n); });
+  const b = document.getElementById('langBtn'); if (b) b.textContent = tr('langBtn');
+}
+// 語言按鈕：切換後重畫文字，再叫 onToggle（例如重畫教學框）
+export function initLang(onToggle) {
+  const b = document.getElementById('langBtn');
+  if (b) b.addEventListener('click', e => {
+    LANG = LANG === 'zh' ? 'en' : 'zh';
+    try { localStorage.setItem('sumo-lang', LANG); } catch (err) {}
+    applyLang(); if (onToggle) onToggle();
+    e.currentTarget.blur();
+  });
+  applyLang();
+}

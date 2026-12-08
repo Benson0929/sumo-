@@ -1,0 +1,729 @@
+// 2026-12-01 從 sumo.html 搬出來（內容沒改）
+// 骨架人物：載入 Mixamo 模型與動作、套到選手身上，每格更新姿勢（誇張化、出拳瞄準、看對手、腳步 IK、翹小指）
+import * as THREE from 'three';
+import { addRim } from '../../shared/rim.js';
+import { addRipple } from '../../fx/ripple.js';
+import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { CLASH_STARTUP, CLIMB_DUR, FIN_SNAP, FIN_WIND, GAUGE_MAX, HANG_OFF, INTRO, MOVES, P, PARRY_MISS, PARRY_PEAK, PARRY_RISE, PARRY_WIN } from '../../game/params.js';
+import { S } from '../../game/state.js';
+import { CC_TO_MIXAMO, buildSlamClip, findImpact, findPunches, findRunSpeed, loadAnimPack, lockRoot, mirrorClip, retargetCC, rigAssets, rigidFace } from './rig.js';
+import { f1Cavity, f1Look, f1ShadowSetup, f1Tex } from '../fighter1/look.js';
+import { setupBib } from '../fighter1/bib.js';
+import { F_BONE_REF, attachParts, setupTail } from '../fighter2/ponytail.js';
+import { f2PushVest, setupSkirt } from '../samurai/hakama.js';
+import { loadDone } from '../../match/bearers.js';
+import { ledgeClipTime } from '../../game/combat.js';
+import { game } from '../../game/match.js';
+import { BODY_Y } from './body.js';
+// 從 sumo.html 傳進來的東西（bindModel(...) 一次設定）
+let CHAR_VIEW, cpu, fighters, platform, player;
+export function bindModel(o) { ({ CHAR_VIEW, cpu, fighters, platform, player } = o); }
+
+// =====================================================================
+// 網址加 ?char=xbot：改用早期版本的 Mixamo 預設人偶（X Bot）；?char=box：最早期的方塊人。拍迭代對比用
+export const CHAR_MODE = new URLSearchParams(location.search).get('char');
+const CHAR_FILES = CHAR_MODE === 'xbot' ? ['character'] : ['gi', 'character'];   // 角色模型檔（assets/ 裡），依序嘗試
+// ?char=fighter1：玩家用第一個鬥士（牛角飛行帽＋圍兜），對手照舊用道服角色。鬥士的體型放大 F1_SIZE 倍（只是外觀，碰撞範圍不變）
+// 選角：?char= 是玩家的角色、?foe= 是對手的角色（沒寫 = 道服角色）。fighter1：第一個鬥士（第二版身體），fighter1old：舊版
+export const CHAR_SPEC = { fighter1: { file: 'fighter1v2', size: 2.05 / 1.85, heavy: true },   // 第一個鬥士：總高 205 公分（含牛角帽）
+  fighter1old: { file: 'fighter1', size: 1.25 },
+  // 第二個鬥士＝前衛老人（模型檔 fighter3）：總高 180 公分（含頭頂髮髻）。道服角色是 185 公分，所以倍率 = 1.80 / 1.85
+  // 原本的第二個鬥士（銀髮老武士、紫色盔甲，模型檔 fighter2）2026-11-21 使用者決定刪掉，不再出現在選角裡
+  fighter2: { file: 'fighter3', size: 1.80 / 1.85 } };
+export const FOE_MODE = new URLSearchParams(location.search).get('foe');
+const P_SPEC = CHAR_SPEC[CHAR_MODE] || null, C_SPEC = new URLSearchParams(location.search).get('view') === 'character' ? null : CHAR_SPEC[FOE_MODE] || null;   // 角色預覽沒有對手，不用讀
+// 動作檔對照表。lockY：連上下位移也鎖住（跳躍、下墜、爬上來的高度由遊戲物理控制）
+const RIG_CLIPS = {
+  idle:   { file: 'idle' },          // Fighting Idle
+  run:    { file: 'run' },           // Running
+  jab1:   { file: 'jab1',  impact: 'reach' },   // Punching
+  // win：這個動作要播的區段（原檔秒數）：start 起手開始、impact 命中、end 收手；amp：幅度放大的額外倍率
+  jab2:   { file: 'jab2',  win: { start: 0.08, impact: 0.5, end: 0.95 }, amp: 1.6 },   // Hook：最大轉身在 0.5 秒
+  jab3:   { file: 'jab3',  impact: 'reach' },   // Side Kick
+  lunge:  { file: 'lunge', impact: 'reach' },   // Mutant Swiping
+  strong: { file: 'strong', impact: 'reach' },  // Uppercut（備用：買來的 Push Punch R 載入失敗時才用）
+  air:    { file: 'air',   win: { start: 0.28, impact: 0.48, end: 1.58 }, amp: 1.4, ampLegsOnly: true, lockY: true },   // Hurricane Kick：連續旋轉，播約一圈半
+  slam:   { file: 'slam',  custom: true },          // Jump Attack（另外處理，見 buildSlamClip）
+  jump:   { file: 'jump',  lockY: true },       // Jumping Up
+  roll:   { file: 'roll' },          // Sprinting Forward Roll
+  hit:    { file: 'hit' },           // Hit Reaction
+  knock:  { file: 'knock', lockY: true },       // Falling Back
+  clashL: { file: 'clash_l', impact: 'reach' }, // Left Hook：集滿演出的左拳（A）
+  clashR: { file: 'clash_r', impact: 'reach' }, // Hook Punch：集滿演出的右拳（D）
+  combo:  { file: 'clash_combo' },              // Punch Combo：集滿演出的前 11 拳（一整段連續動作）
+  hitL:   { file: 'hit_light' },                // Hit To Body：被 D 的前兩段打中，稍微後退
+  hitH:   { file: 'hit_heavy' },                // Head Hit：集滿演出中被連打，幅度較大
+  launch: { file: 'launch', lockY: true },      // Flying Back Death：被打飛
+  pull:   { file: 'pull' },
+  taunt:  { file: 'taunt' },                     // Silly Dancing：空白鍵嘲諷                      // Sumo High Pull：開場落地後蹲低站穩
+  climb:  { file: 'climb', keepRoot: true },     // Freehang Climb：保留身體往上、往前的位移
+  parry:  { file: 'parry' },                     // Inward Block：彈反時手臂往內撥開
+  block:  { file: 'character' },                 // Body Block（附在 X Bot 的檔案裡）：彈反時雙臂擋在身前
+};
+for (const s of ['L', 'R']) for (const [cc, mx] of [['Thumb', 'Thumb'], ['Index', 'Index'], ['Mid', 'Middle'], ['Ring', 'Ring'], ['Pinky', 'Pinky']])
+  for (let i = 1; i <= 3; i++) CC_TO_MIXAMO[`${s}_${cc}${i}`] = `${s === 'L' ? 'Left' : 'Right'}Hand${mx}${i}`;
+
+
+function attachModel(f) {
+  const A = f.alt || null;   // 這個人選的角色（?char= 玩家、?foe= 對手）
+  const file = A ? A.file : rigAssets.charFile, CL = A ? A.clips : rigAssets.clips;
+  const model = SkeletonUtils.clone(A ? A.base : rigAssets.base);
+  model.scale.setScalar(A ? A.scale : rigAssets.scale);
+  if (A && A.parts) { attachParts(model, A.parts, F_BONE_REF[A.file]); setupTail(f, model); }
+  model.traverse(o => {
+    if (!o.isMesh) return;
+    if (o.isSkinnedMesh) rigidFace(o);
+    o.castShadow = true; o.frustumCulled = false;
+    const src = Array.isArray(o.material) ? o.material[0] : o.material;
+    let mt;
+    if (/^fighter/.test(file) && src && src.map) {
+      let bibMat = null;
+      if (!f.f1sh) f1ShadowSetup(f);   // 第一個鬥士：身體、臉、圍兜、帽子各有一張貼圖（一個模型多個材質）；CPU 只輕微染色
+      const one = m => { if (m.map) m.map.colorSpace = THREE.SRGBColorSpace;
+        // 材質名稱 → 凹凸貼圖和粗糙度貼圖（從 Meshy 原檔取出）。舊版 F1_0～3＝身體、臉、圍兜、帽子；第二版 F2_0～3＝身體、臉、帽子、圍兜
+        const mk = /F([1234])_(\d+)/.exec(m.name || ''), ver = mk ? mk[1] : '1', idx = mk ? +mk[2] : 0;
+        // k[1] = 零件種類：0 身體、1 臉、2 圍兜（會晃）、3 其他（帽子、皮革、盔甲…不套皮膚效果）。第三組 F3 = 第二個鬥士：0 身體、1 頭，其餘都是 3
+        // 第四組 F4 = 第三個鬥士：0 上半身（衣服＋脖子＋手：5＝衣服但皮膚部分套皮膚效果）、1 褲子、2 頭、3 馬尾
+        const k = mk ? [0, (ver === '2' ? [0, 1, 3, 2][idx] : ver === '3' ? (idx === 1 ? 1 : 4) : ver === '4' ? [5, 4, 1, 4][idx] : idx) + ''] : null;   // 4 = 第二個鬥士的衣服和盔甲（不套第一隻帽子的換色）
+        const tp = ver === '4' ? `fighter3/f4_${idx}` : ver === '3' ? `fighter2/f3_${idx}` : ver === '2' ? `fighter1v2/f2_${idx}` : `fighter1/f1_${idx}`;
+        // 金屬度一律 0：Meshy 會把皮革標成半金屬，場景沒有環境反射時會變黑。亮光漆（clearcoat）和絨面光澤（sheen）只開著，實際用多少由著色器依顏色決定
+        const x = new THREE.MeshPhysicalMaterial({ map: m.map || null, color: f === cpu ? 0xd8dcf0 : 0xffffff, roughness: 1, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.3, sheen: 1, sheenRoughness: 0.6, sheenColor: 0xffffff });
+        x.name = m.name || '';
+        if (k) { x.normalMap = f1Tex(`${tp}_normal`); x.roughnessMap = f1Tex(`${tp}_orm`); x.normalScale.set(1, 1); }
+        else x.roughness = 0.62;
+        f1Look(x, k ? +k[1] : 0, f);
+        if (k && k[1] === '2') bibMat = x;     // 圍兜
+        f.mats.push(x); return x; };
+      if (file === 'fighter2' && o.isSkinnedMesh) f2PushVest(o);
+      o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material);
+      f1Cavity(o.geometry);
+      o.receiveShadow = true;               // 自己的影子：帽簷落在臉上、圍兜落在肚子上
+      if (bibMat) setupBib(f, o, bibMat);
+      if (file === 'fighter2' && o.isSkinnedMesh) setupSkirt(f, o);
+      return;
+    } else if (src && src.map) {                  // 有貼圖的角色（道服）：保留貼圖，CPU 整體染一點顏色以便分辨
+      src.map.colorSpace = THREE.SRGBColorSpace;
+      mt = new THREE.MeshStandardMaterial({ map: src.map, color: f.look.gi ?? 0xffffff, roughness: 0.85 });
+    } else {                               // 沒貼圖的 X Bot：用兩種顏色
+      const joint = /joint/i.test(o.name) || /joint/i.test((src && src.name) || '');
+      mt = new THREE.MeshStandardMaterial({ color: joint ? f.look.bottom : f.look.top, roughness: 0.6 });
+    }
+    addRim(mt);                            // 輪廓光：道服角色邊緣一圈亮邊（鬥士在 f1Look 裡另有一套）
+    o.material = mt; f.mats.push(mt);
+  });
+  for (const m of f.mats) addRipple(f, m);  // 肌肉衝擊波：被打中時肉凹下去、波紋往外擴散（fx/ripple.js）
+  const pivot = new THREE.Group();          // 繞身體中心轉：移動時轉向前進方向、上升技時旋轉
+  pivot.position.y = BODY_Y; model.position.y = -BODY_Y;
+  pivot.add(model); f.mesh.add(pivot);
+  const mixer = new THREE.AnimationMixer(model), actions = {};
+  for (const n in CL) actions[n] = mixer.clipAction(CL[n]);
+  f.model = { pivot, model, mixer, actions, cur: null, key: '', yawOff: 0, wasGround: true, airSeq: 0 };
+  if (/^fighter1/.test(file)) f.model.pinky = setupPinky(model);   // 第一個鬥士：永遠翹小指
+  f.rig.body.visible = false;               // 隱藏方塊人
+}
+async function loadRig() {
+  try {
+    const loader = new FBXLoader();
+    // 角色模型：先用道服角色（gi.fbx），讀不到才用 X Bot
+    let base;
+    for (const file of CHAR_FILES) {
+      try { base = await loader.loadAsync(`assets/${file}.fbx`); rigAssets.charFile = file; break; }
+      catch (err) { console.warn(`角色 ${file}.fbx 載入失敗`, err); }
+    }
+    if (!base) throw new Error('沒有角色模型');
+    const longest = obj => obj.animations.reduce((a, b) => (b.duration > a.duration ? b : a));   // 有些檔案會附帶一個空動作
+    rigAssets.base = base;
+    rigAssets.alts = {};
+    for (const [who, spec] of [[player, P_SPEC], [cpu, C_SPEC]]) {
+      if (!spec) continue;
+      try {
+        let A = rigAssets.alts[spec.file];
+        if (!A) {
+          A = { file: spec.file, size: spec.size, base: await loader.loadAsync(`assets/${spec.file}.fbx`) };
+          if (spec.file === 'fighter2' || spec.file === 'fighter3') A.parts = await new GLTFLoader().loadAsync(`assets/${spec.file}_parts.glb`);   // 硬零件：盔甲、刀、馬尾（名稱裡寫著要掛的骨頭）
+          rigAssets.alts[spec.file] = A;
+        }
+        who.alt = A; who.size = spec.size; who.heavy = !!spec.heavy;
+      }
+      catch (err) { console.warn(`角色 ${spec.file}.fbx 載入失敗，改用道服角色`, err); }
+    }
+    rigAssets.alt = player.alt || null;
+    const clips = {};
+    if (base.animations.length) { clips.block = lockRoot(longest(base)); clips.block.name = 'block'; }   // X Bot 檔附帶的 Body Block
+    const names = Object.keys(RIG_CLIPS);
+    // 動作資料：優先讀打包檔 assets/anim.pack（遊戲專用格式，裡面是已經處理好的動作，不是原始的動作檔）。
+    //   讀不到、或網址加上 ?nopack=1 時，才從原始的 FBX 一個一個讀進來處理 —— 開發時加了新動作，就用這條路重新產生打包檔
+    let pack = null;
+    if (new URLSearchParams(location.search).get('nopack') !== '1' && CHAR_MODE !== 'xbot') {   // X Bot 的身材比例不同：動作從原始檔重新換算
+      try { pack = await loadAnimPack('assets/anim.pack'); } catch (err) { console.warn('動作打包檔讀不到，改讀原始動作檔：', err.message || err); }
+    }
+    if (pack) {
+      Object.assign(clips, pack.clips); Object.assign(rigAssets, pack.extras); rigAssets.fromPack = true;
+      {   // 打包檔的髖部位移是照道服角色的比例存的；換成別的角色時，依新角色的髖部高度換算（道服角色本身 ≈ 1，不會變）
+        const restHips = base.getObjectByName('mixamorigHips'), hp = clips.idle && clips.idle.tracks.find(t => /Hips\.position$/.test(t.name));
+        const k = restHips && hp ? restHips.position.y / hp.values[1] : 1;
+        rigAssets.packHipK = k;
+        if (Number.isFinite(k) && k > 0 && Math.abs(k - 1) > 0.02) for (const n in clips) for (const tr of clips[n].tracks) if (/Hips\.position$/.test(tr.name)) { tr.values = Float32Array.from(tr.values); for (let i = 0; i < tr.values.length; i++) tr.values[i] *= k; }
+      }
+      for (const n of names) if (!clips[n]) rigAssets.missing.push(n);
+      if (!clips.idle) throw new Error('缺少待機動作');
+    } else {
+      const res = await Promise.allSettled(names.map(n => loader.loadAsync(`assets/${RIG_CLIPS[n].file}.fbx`)));
+      const raw = {};
+      res.forEach((r, i) => {
+        const n = names[i];
+        if (r.status !== 'fulfilled' || !r.value.animations.length) { rigAssets.missing.push(n); return; }
+        raw[n] = longest(r.value);
+      });
+      if (!raw.idle) throw new Error('缺少待機動作');
+      // 動作檔（X Bot，公分）和角色骨架的單位、腿長可能不同：把髖部位移換算成這個角色的比例
+      {
+        const restHips = base.getObjectByName('mixamorigHips');
+        const idleHp = raw.idle.tracks.find(t => /Hips\.position$/.test(t.name));
+        const k = restHips && idleHp ? restHips.position.y / idleHp.values[1] : 1;
+        rigAssets.hipK = k;
+        if (Math.abs(k - 1) > 0.02) for (const n in raw) for (const tr of raw[n].tracks) if (/Hips\.position$/.test(tr.name)) for (let i = 0; i < tr.values.length; i++) tr.values[i] *= k;
+      }
+      // 以待機動作的髖部位置當作基準點
+      const hp = raw.idle.tracks.find(t => /Hips\.position$/.test(t.name));
+      const ref = { x: hp.values[0], y: hp.values[1], z: hp.values[2] };
+      for (const n in raw) {
+        const c = RIG_CLIPS[n].custom ? buildSlamClip(raw[n], ref) : lockRoot(raw[n], RIG_CLIPS[n].lockY, RIG_CLIPS[n].keepRoot);
+        c.name = n; clips[n] = c;
+      }
+      if (clips.hitH) clips.hitHm = mirrorClip(clips.hitH, 'hitHm');     // Head Hit 的左右相反版：集滿演出中依左、右拳往不同邊倒
+      // A 的重擊：使用 ActorCore 的 Push Punch R（Reallusion 骨架），轉到 Mixamo 骨架上
+      try {
+        const src = await loader.loadAsync('assets/strong_src.fbx');
+        const c = lockRoot(retargetCC(src, longest(src), 'strong'));
+        clips.strong = c; rigAssets.strongSource = 'Push Punch R';
+      } catch (err) { console.warn('Push Punch R 轉換失敗，A 沿用 Uppercut：', err); rigAssets.strongSource = 'Uppercut'; }
+      rigAssets.packNames = Object.keys(clips);       // 要放進打包檔的動作（到這裡為止都是「從檔案讀進來並處理好」的；之後的是程式再衍生的）
+    }
+    // 掛邊：取「爬上來」動作最開頭的姿勢停住
+    if (clips.climb) clips.hang = THREE.AnimationUtils.subclip(clips.climb, 'hang', 0, 2, 30);
+    if (clips.climb) {                    // 爬上來動作的身體位移（相對於一開始），給「被震下／放手」時決定位置用
+      const tr = clips.climb.tracks.find(t => /Hips\.position$/.test(t.name));
+      const T = tr.times, v = tr.values, s = rigAssets.scale || 1;
+      let j0 = 0; while (j0 < T.length - 1 && T[j0] < 0.3) j0++;
+      rigAssets.climbRoot = t => {
+        let i = 0; while (i < T.length - 2 && T[i + 1] < t) i++;
+        const a = Math.max(0, Math.min(1, (t - T[i]) / (T[i + 1] - T[i] || 1)));
+        const y = v[i * 3 + 1] + (v[(i + 1) * 3 + 1] - v[i * 3 + 1]) * a, z = v[i * 3 + 2] + (v[(i + 1) * 3 + 2] - v[i * 3 + 2]) * a;
+        return { dy: (y - v[j0 * 3 + 1]) * rigAssets.scale, dz: (z - v[j0 * 3 + 2]) * rigAssets.scale };
+      };
+    }
+    if (clips.jump) { clips.upSpec = clips.jump.clone(); clips.upSpec.name = 'upSpec'; }   // 上升技用獨立的一份，發動時才能平滑銜接
+    // 玩家專用角色（第一個鬥士）：動作另外複製一份 —— 髖部位移依它自己的髖部高度換算，骨頭照它自己有的保留（手指比道服角色完整）
+    for (const A of Object.values(rigAssets.alts)) {
+      const have = new Set(); A.base.traverse(o => have.add(o.name));
+      const restHips = A.base.getObjectByName('mixamorigHips'), hp = clips.idle.tracks.find(t => /Hips\.position$/.test(t.name));
+      const k = restHips && hp ? restHips.position.y / hp.values[1] : 1;
+      A.clips = {};
+      for (const n in clips) {
+        const c = clips[n].clone(); c.name = n;
+        c.tracks = c.tracks.filter(tr => have.has(tr.name.slice(0, tr.name.lastIndexOf('.'))));
+        for (const tr of c.tracks) if (/Hips\.position$/.test(tr.name)) tr.values = Float32Array.from(tr.values, v => v * k);
+        A.clips[n] = c;
+      }
+      if (A.clips.combo) { A.clips.comboB = A.clips.combo.clone(); A.clips.comboB.name = 'comboB'; }
+      A.base.animations = [];
+      A.base.updateMatrixWorld(true);
+      const bx = new THREE.Box3().setFromObject(A.base);
+      A.scale = 1.85 / (bx.max.y - bx.min.y) * A.size;
+    }
+    // 角色身上沒有的骨頭（例如道服角色少了部分手指）：把那些動作軌道拿掉，避免大量警告
+    {
+      const have = new Set(); base.traverse(o => have.add(o.name));
+      for (const n in clips) clips[n].tracks = clips[n].tracks.filter(tr => have.has(tr.name.slice(0, tr.name.lastIndexOf('.'))));
+    }
+    rigAssets.clips = clips;
+    base.animations = [];
+    base.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(base);
+    rigAssets.height = box.max.y - box.min.y;
+    rigAssets.scale = 1.85 / rigAssets.height;        // 和方塊人一樣高（約 1.85）
+    for (const n of names) if (clips[n] && RIG_CLIPS[n].impact) rigAssets.impact[n] = findImpact(clips[n], RIG_CLIPS[n].impact);
+    for (const n of names) if (clips[n] && RIG_CLIPS[n].win) rigAssets.impact[n] = RIG_CLIPS[n].win.impact;
+    if (clips.combo) { clips.comboB = clips.combo.clone(); clips.comboB.name = 'comboB'; }   // 同一段動作的第二份：循環時兩份互相淡入淡出，接點才不會跳
+    if (clips.run) rigAssets.runRaw = findRunSpeed(clips.run);
+    if (clips.combo) { rigAssets.comboHits = findPunches(clips.combo); rigAssets.comboDur = clips.combo.duration; }
+    // 待機動作第一格的各關節旋轉，作為「誇大攻擊動作」的基準
+    {
+      const tmp = SkeletonUtils.clone(base), mx = new THREE.AnimationMixer(tmp);
+      mx.clipAction(clips.idle).play(); mx.setTime(0);
+      rigAssets.refPose = {};
+      tmp.traverse(o => { if (o.isBone) rigAssets.refPose[o.name] = o.quaternion.clone(); });
+    }
+    for (const f of fighters) attachModel(f);
+    rigAssets.ready = true;
+    if (rigAssets.missing.length) console.warn('這些動作沒有載入，會用其他動作代替：', rigAssets.missing.join(', '));
+  } catch (err) { console.warn('骨架人物載入失敗，沿用方塊人：', err); }
+  loadDone.rig = true;
+}
+
+// 受擊動作的播放速度（Ts）和起始秒數（At）
+export const HITANIM = { lightTs: 1.3, lightAt: 0, heavyTs: 1.3, heavyAt: 0, launchTs: 1, launchAt: 0 };
+// 命中時拳腳實際伸得到的距離（從身體中心算）。判定距離比這個長，所以命中瞬間把出招的人「畫面上」往前帶，讓拳頭真的碰到對手
+export const CONTACT = new Map([[MOVES.jab1, 0.8], [MOVES.jab2, 0.8], [MOVES.jab3, 1.05], [MOVES.dash, 0.85], [MOVES.strong, 0.85], [MOVES.air, 0.9], [MOVES.getupAtk, 1.05], [MOVES.clashFinish, 0.8]]);
+// 招式 → 動作
+const MOVE_CLIP = { clashA: 'clashL', clashB: 'clashR', jab1: 'jab1', jab2: 'jab2', jab3: 'jab3', dash: 'lunge', getupAtk: 'jab3', air: 'air', slam: 'slam', upSpec: 'upSpec' };
+// 依遊戲狀態決定要播哪個動作。回傳 { want, key, loop, ts, startAt, yaw, spin }
+function pickClip(f) {
+  const M = f.model, m = f.move, C = rigAssets.clips, sp = Math.hypot(f.vx, f.vz);
+  const r = { want: 'idle', key: 'idle', loop: true, ts: 1, startAt: 0, yaw: null, spin: false, fade: 0.15 };
+  const once = (want, key, ts = 1, startAt = 0, fade = 0.06) => Object.assign(r, { want, key, loop: false, ts, startAt, fade });
+  if (game.state === 'intro' && f.introT !== undefined) {
+    if (!f.ground) Object.assign(r, { want: 'slam', key: 'intro' + game.round, loop: false, fade: 0.05, slam: 'active' });   // 往下砸
+    else if (f.introT < INTRO.smash) Object.assign(r, { want: 'slam', key: 'intro' + game.round, loop: false, slam: 'recovery' });   // 落地重擊
+    else once('pull', 'pull' + game.round, INTRO.pullSpeed, 0, 0.18);   // 蹲低、拉起站穩
+    return r;
+  }
+  if (f.ledge) {
+    once('climb', 'climb' + f.ledgeCount, 0, 0.3, 0.1);
+    if (f.ledge.climb) { r.climb = Math.min(1, f.ledge.ct / CLIMB_DUR[f.ledge.getup || 'up']); r.getup = f.ledge.getup; }
+    else r.climbT = ledgeClipTime(f.ledge);          // 攀爬時間內：一邊往上爬
+  } else if (f.hitstun > 0) {
+    // 三種受擊：light（D 前兩段）→ Hit To Body；heavy（集滿演出的連打）→ Head Hit；launch（被打飛）→ Flying Back Death
+    const kind = f.hitKind || (f.ground ? 'light' : 'launch');
+    if (kind === 'launch') { if (C.launch) once('launch', 'launch' + f.hitSeq, HITANIM.launchTs, HITANIM.launchAt, 0.05); else once('knock', 'knock' + f.hitSeq, 1.2); }
+    else if (kind === 'heavy') { if (C.hitH) once(f.hitSide < 0 && C.hitHm ? 'hitHm' : 'hitH', 'hitH' + f.hitSeq, HITANIM.heavyTs, HITANIM.heavyAt, 0.05); else once('hit', 'hit' + f.hitSeq, 1.4); }
+    else if (C.hitL) once('hitL', 'hitL' + f.hitSeq, HITANIM.lightTs, HITANIM.lightAt, 0.05);
+    else once('hit', 'hit' + f.hitSeq, 1.4);
+  } else if (game.clash && game.clash.a === f && game.clash.anim) {                     // 集滿演出的進攻方：連段／終結技（時間由演出控制）
+    const k = game.clash;
+    if (k.fin) Object.assign(r, { want: 'clashR', key: 'fin' + k.id, loop: false, fade: 0.1, setT: k.finT ?? 0, amp: 2.2, upper: true });
+    else Object.assign(r, { want: k.alt ? 'comboB' : 'combo', key: 'combo' + k.id + '_' + k.jumps, loop: false, fade: 0.07, setT: k.animT, amp: 1.5, upper: true });
+  } else if (f.finHold > 0 && C.clashR) {                                               // 終結技打完：把收招播完
+    Object.assign(r, { want: 'clashR', key: f.finKey, loop: false, fade: 0.1, free: true, amp: 2.2, upper: true });
+  } else if (f.roll) {
+    once('roll', 'roll' + f.roll.dx.toFixed(2) + f.roll.dz.toFixed(2) + (f.roll.t < 0.03 ? 'a' : 'b'), C.roll ? C.roll.duration / 0.4 : 1);
+    r.key = 'roll'; r.yaw = Math.atan2(f.roll.dx, f.roll.dz);
+  } else if (f.parry || f.parryOk > 0) {
+    if (C.parry) {                                                      // 彈反：Inward Block。按下後很快擋到位（PARRY_RISE 秒），判定時間內停在擋住的姿勢，之後才收手
+      const D = C.parry.duration, pk = Math.min(D, PARRY_PEAK);
+      const t = f.parry ? f.parry.t : 0;
+      const ct = f.parry ? (t < PARRY_RISE ? pk * t / PARRY_RISE : t < PARRY_WIN ? pk : pk + (D - pk) * Math.min(1, (t - PARRY_WIN) / PARRY_MISS))
+                         : pk + (D - pk) * Math.max(0, 1 - f.parryOk / 0.4);   // 彈反成功：從擋住的姿勢收手
+      Object.assign(r, { want: 'parry', key: 'parry' + f.parryUid, loop: false, fade: 0.04, setT: ct });
+    }
+    else Object.assign(r, { want: 'block', key: 'parry', fade: 0.05 });   // 沒有專用動作時：雙臂擋在身前（Body Block）
+  } else if (f.shielding) {
+    Object.assign(r, { want: 'block', key: 'guard', fade: 0.06 });      // 防禦：Body Block
+  } else if (m && m.id === 'taunt') {
+    Object.assign(r, { want: 'taunt', key: 'taunt' + m.uid, loop: true, ts: m.def.speed || 1, startAt: 0, fade: 0.1 });   // 嘲諷：Silly Dancing（加快、幅度放大；按住會重複跳）
+    r.amp = m.def.amp || 1;
+  } else if (m && m.id === 'strong') {
+    if (m.phase === 'startup' || m.phase === 'charge') {              // 蓄力：上勾拳的蓄勢姿勢慢慢往後拉，停在出拳前
+      const imp = rigAssets.impact.strong ?? 0.5;
+      Object.assign(r, { want: 'strong', key: 'strong' + m.uid, loop: false, ts: 0.35, startAt: Math.max(0, imp - 0.35), fade: 0.08 });
+      r.charge = imp - 0.1;
+    } else attack('strong', m, 0.04);
+  } else if (m && m.id === 'slam') {
+    Object.assign(r, { want: 'slam', key: 'slam' + m.uid, loop: false, fade: 0.08, slam: m.phase });
+  } else if (m && MOVE_CLIP[m.id]) {
+    attack(MOVE_CLIP[m.id], m, (m.def.startup || 0.05) + (m.su || 0));
+    if (m.id === 'upSpec') r.spin = true;
+  } else if (!f.ground) {
+    once('jump', 'air' + M.airSeq, 1.3, C.jump ? C.jump.duration * 0.3 : 0, 0.1);   // 略過起跳前的下蹲
+    r.fadeOut = 0.06;
+  } else if (sp > 1.2) {
+    const rs = (rigAssets.runRaw || 0) * (rigAssets.scale || 1);            // 跑步動作原速時的前進速度
+    Object.assign(r, { want: 'run', key: 'run', ts: rs > 1 ? Math.max(0.45, Math.min(1.9, sp / rs)) : Math.max(0.6, sp / 5.5), yaw: Math.atan2(f.vx, f.vz) });   // 跑步時轉向前進方向
+  }
+  return r;
+  // 攻擊動作：讓「命中瞬間」對上判定開始；收招部分依招式長度加快
+  //   起手：從命中前 0.3 秒開始播（保留蓄勢的動作），加速到剛好在判定開始時打到最遠
+  //   收招：從命中點往後播 0.4 秒（把手腳收回來），長度配合招式的判定＋收招時間，之後接下一段或待機
+  function attack(name, mv, lead) {
+    const n = C[name] ? name : 'jab1', imp = rigAssets.impact[n] ?? 0.3, win = RIG_CLIPS[n] && RIG_CLIPS[n].win;
+    const start = win ? win.start : Math.max(0, imp - 0.3), follow = win ? win.end - imp : Math.min(0.4, C[n].duration - imp);
+    const elapsed = mv.phase === 'startup' ? mv.pt : lead;         // 中途接上時（例如連段）不要重播起手
+    const ts1 = Math.max(1, Math.min(6, (imp - start) / Math.max(0.04, lead)));
+    const ts2 = Math.max(0.8, Math.min(3.2, follow / ((mv.def.active || 0.1) + (mv.def.recovery || 0.3))));
+    once(n, name + mv.uid, ts1, Math.min(imp, start + elapsed * ts1), 0.09);
+    // 收手動作剛好播到招式結束（打空、被擋時收招較久，動作就放慢），不會提早播完後定格
+    const rec = (mv.def.whiff && !mv.hit ? mv.def.whiff + (mv.wl || 0) : mv.def.recovery || 0.3) + (mv.extraLag || 0);
+    const left = mv.phase === 'recovery' ? rec - mv.pt : mv.phase === 'active' && mv.def.active < 5 ? mv.def.active - mv.pt + rec : null;
+    r.atk = { left, imp, ts1, ts2, start, end: imp + follow, amp: mv.def.amp || (RIG_CLIPS[n] && RIG_CLIPS[n].amp) || 1, legsOnly: !!(RIG_CLIPS[n] && RIG_CLIPS[n].ampLegsOnly) };
+  }
+}
+// 誇大攻擊動作：以待機姿勢為基準，把上半身、手臂、腿的旋轉幅度乘上 animAmp
+const AMP_BONES = ['Spine', 'Spine1', 'Spine2', 'Neck', 'LeftShoulder', 'RightShoulder', 'LeftArm', 'RightArm',
+  'LeftForeArm', 'RightForeArm', 'LeftUpLeg', 'RightUpLeg', 'LeftLeg', 'RightLeg'].map(n => 'mixamorig' + n);
+const _q = new THREE.Quaternion(), _qi = new THREE.Quaternion();
+// 程式對骨頭做的額外調整（放大、轉腰、腿、瞄準）每一幀都要從「動作檔原本的姿勢」開始算。
+//   動作停在同一格時（蓄力、連段等按鍵），動畫系統不會重寫骨頭，上一幀的調整會留著、越疊越多（身體一直下沉、一直轉）。
+//   所以：改一根骨頭之前先記下原值（touch），下一幀開始時全部還原（untouch）
+// ---- 翹小指 ----
+//   在所有動作和程式調整之後，把兩手小指的三節骨頭換成「伸直」的姿勢，只在第一節（指根）往外張開、往手背方向翹起，整根手指保持一直線。
+//   不管握拳、出拳、被打飛，小指都一直翹著（其他手指照動作握拳）。
+//   角度用綁定姿勢（T 字站姿，手心朝下、手指沿著 ±x）算：張開 = 繞「手心法線」轉、翹起 = 繞「前後軸」轉
+function setupPinky(model) {
+  model.updateMatrixWorld(true);
+  const mq = model.getWorldQuaternion(new THREE.Quaternion()).invert();
+  const out = [];
+  for (const [side, sgn] of [['Left', 1], ['Right', -1]]) {
+    // 第二版身體的手只有拇指＋三根手指（Meshy 把手指併在一起生成），Mixamo 綁出來沒有小指 → 用最外側的「無名指」當小指
+    let bones = [1, 2, 3].map(i => model.getObjectByName(`mixamorig${side}HandPinky${i}`));
+    if (bones.some(b => !b)) bones = [1, 2, 3].map(i => model.getObjectByName(`mixamorig${side}HandRing${i}`));
+    if (bones.some(b => !b)) continue;
+    const bindW = mq.clone().multiply(bones[0].getWorldQuaternion(new THREE.Quaternion()));   // 第一節在模型座標裡的朝向
+    const toLocal = axis => axis.clone().applyQuaternion(bindW.clone().invert()).normalize();
+    out.push({ bones, bind: bones.map(b => b.quaternion.clone()), sgn,
+      spreadAxis: toLocal(new THREE.Vector3(0, 1, 0)), liftAxis: toLocal(new THREE.Vector3(0, 0, 1)) });
+  }
+  return out;
+}
+const _pq = new THREE.Quaternion(), _pq2 = new THREE.Quaternion();
+function applyPinky(M) {
+  if (!M.pinky || !(P.f1Pinky > 0)) return;
+  const k = P.f1Pinky, sp = P.f1PinkySpread * Math.PI / 180 * k, lf = P.f1PinkyLift * Math.PI / 180 * k;
+  for (const h of M.pinky) {
+    h.bones.forEach((b, i) => {
+      touch(M, b);
+      // 從動作的姿勢往「伸直」拉（k = 1 時完全伸直）
+      b.quaternion.slerp(h.bind[i], k);
+      if (i === 0) {
+        _pq.setFromAxisAngle(h.spreadAxis, sp * h.sgn); _pq2.setFromAxisAngle(h.liftAxis, lf * h.sgn);
+        b.quaternion.multiply(_pq).multiply(_pq2);
+      }                                   // 第二、三節完全伸直（不再彎，彎了看起來像骨折）
+    });
+  }
+}
+function touch(M, b, pos) {
+  const sv = M.sv ??= [], i = M.svN = (M.svN || 0) + 1;
+  const e = sv[i - 1] ??= { b: null, q: new THREE.Quaternion(), p: new THREE.Vector3(), hasP: false };
+  e.b = b; e.q.copy(b.quaternion); e.hasP = !!pos; if (pos) e.p.copy(b.position);
+}
+function untouch(M) {
+  const sv = M.sv; if (!sv) return;
+  for (let i = (M.svN || 0) - 1; i >= 0; i--) { const e = sv[i]; e.b.quaternion.copy(e.q); if (e.hasP) e.b.position.copy(e.p); }   // 反向還原：同一根骨頭被記了兩次時回到最早的值
+  M.svN = 0;
+}
+function exaggerate(f, dt) {
+  const M = f.model;
+  M.amp = (M.amp ?? 0) + ((M.isAtk ? 1 : 0) - (M.amp ?? 0)) * Math.min(1, dt * 12);   // 平滑進出，不會突然變形
+  const k = 1 + (P.animAmp - 1) * (M.atkAmp || 1) * M.amp;
+  if (k <= 1.001 || !rigAssets.refPose) return;
+  if (!M.ampBones) M.ampBones = AMP_BONES.map(n => M.model.getObjectByName(n)).filter(Boolean);
+  for (const b of M.ampBones) {
+    if (M.legsOnly && !/Leg/.test(b.name)) continue;
+    if (M.upperOnly && !/Spine|Neck/.test(b.name)) continue;   // 只放大軀幹：手臂和腿照原本的動作 —— 手不會亂甩、腳留在地上，力道從身體來
+    const ref = rigAssets.refPose[b.name];
+    if (!ref) continue;
+    _qi.copy(ref).invert();
+    _q.copy(_qi).multiply(b.quaternion);            // 相對於待機姿勢的轉動
+    if (_q.w < 0) { _q.x = -_q.x; _q.y = -_q.y; _q.z = -_q.z; _q.w = -_q.w; }
+    const ang = 2 * Math.acos(Math.min(1, _q.w));
+    if (ang < 1e-4) continue;
+    // 大角度的轉動（例如旋轉踢）放大會翻轉變形：60° 以內完整放大，超過後逐漸減弱，140° 以上不放大
+    const fall = Math.max(0, Math.min(1, 1 - (ang - 1.05) / 1.4));
+    const s = Math.sin(ang / 2), na = Math.min(Math.PI * 0.92, ang * (1 + (k - 1) * fall));
+    _q.set(_q.x / s * Math.sin(na / 2), _q.y / s * Math.sin(na / 2), _q.z / s * Math.sin(na / 2), Math.cos(na / 2));
+    touch(M, b); b.quaternion.copy(ref).multiply(_q);
+  }
+}
+// 瞄準：把出拳那隻手的上臂轉向對手的臉，拳頭才會打在頭上（原本的動作加上幅度放大後，拳頭會揮到頭頂上方）
+//   w：0 = 不修正，1 = 完全對準；只在拳頭快打到和剛打到的那一小段時間作用，其他時候是原本的動作
+const _aq = new THREE.Quaternion(), _ap = new THREE.Quaternion(), _a1 = new THREE.Vector3(), _a2 = new THREE.Vector3(), _a3 = new THREE.Vector3();
+function aimPunch(f, v, side, w) {
+  const M = f.model, vm = v.model; if (!M || !vm) return;
+  const bn = (m, n) => (m.bones ??= {})[n] ??= m.model.getObjectByName('mixamorig' + n);
+  const arm = bn(M, side < 0 ? 'LeftArm' : 'RightArm'), hand = bn(M, side < 0 ? 'LeftHand' : 'RightHand'), head = bn(vm, 'Head');
+  if (!arm || !hand || !head) return;
+  f.mesh.updateMatrixWorld(true);
+  arm.getWorldPosition(_a1); hand.getWorldPosition(_a2); head.getWorldPosition(_a3);
+  _a3.y += AIM_Y;
+  _a2.sub(_a1); _a3.sub(_a1);
+  if (_a2.lengthSq() < 1e-6 || _a3.lengthSq() < 1e-6) return;
+  _aq.setFromUnitVectors(_a2.normalize(), _a3.normalize());
+  const ang = 2 * Math.acos(Math.min(1, Math.abs(_aq.w)));
+  _aq.slerp(_ap.identity(), 1 - Math.max(0, Math.min(1, w)) * (ang > 1.5 ? 1.5 / ang : 1));   // 最多修正約 86°，不會把手臂扭壞
+  touch(M, arm);
+  arm.parent.getWorldQuaternion(_ap);
+  arm.quaternion.premultiply(_ap).premultiply(_aq).premultiply(_ap.invert());           // 世界座標的轉動 → 換回骨頭自己的座標
+}
+// 動作銜接用：記下每一根骨頭的姿勢（切換動作時從這個姿勢過渡），以及過渡中的混合
+const BLEND_K = 1.25;                    // 過渡時間的倍率（相對於原本設定的淡入時間）
+const _bq = new THREE.Quaternion();
+function blendPose(M, dt) {
+  const bones = M.allBones ??= (() => { const a = []; M.model.traverse(o => { if (o.isBone) a.push(o); }); return a; })();
+  const n = bones.length, pose = M.pose ??= new Float32Array(n * 4 + 3), hips = M.hipsBone ??= M.model.getObjectByName('mixamorigHips');
+  if (M.blendDur > 0 && M.snap) {
+    M.blendT += dt;
+    const u = Math.min(1, M.blendT / M.blendDur), e = 1 - u * u * (3 - 2 * u), sn = M.snap;      // e：還保留多少舊姿勢
+    if (u >= 1) M.blendDur = 0;
+    else {
+      for (let i = 0; i < n; i++) {
+        const b = bones[i], j = i * 4;
+        _bq.set(sn[j], sn[j + 1], sn[j + 2], sn[j + 3]);
+        touch(M, b, b === hips); b.quaternion.slerp(_bq, e);
+      }
+      if (hips) { const j = n * 4; hips.position.x += (sn[j] - hips.position.x) * e; hips.position.y += (sn[j + 1] - hips.position.y) * e; hips.position.z += (sn[j + 2] - hips.position.z) * e; }
+    }
+  }
+  for (let i = 0; i < n; i++) { const q = bones[i].quaternion, j = i * 4; pose[j] = q.x; pose[j + 1] = q.y; pose[j + 2] = q.z; pose[j + 3] = q.w; }
+  if (hips) { const j = n * 4; pose[j] = hips.position.x; pose[j + 1] = hips.position.y; pose[j + 2] = hips.position.z; }
+}
+// 細節層：視線跟著對手（脖子和頭各轉一半），最多轉約 50°
+const _lkA = new THREE.Vector3(), _lkB = new THREE.Vector3(), _lkC = new THREE.Vector3(), _lkQ = new THREE.Quaternion(), _lkI = new THREE.Quaternion();
+function lookAtOpp(f, w) {
+  const M = f.model, o = f.opp, om = o && o.model; if (!om || w < 0.01 || CHAR_VIEW) return;
+  const head = M.headB ??= M.model.getObjectByName('mixamorigHead'), neck = M.neckB ??= M.model.getObjectByName('mixamorigNeck');
+  const oh = om.headB ??= om.model.getObjectByName('mixamorigHead');
+  if (!head || !neck || !oh) return;
+  f.mesh.updateMatrixWorld(true);
+  head.getWorldPosition(_lkA); oh.getWorldPosition(_lkB);
+  _lkB.sub(_lkA); if (_lkB.lengthSq() < 0.04) return;
+  _lkB.normalize();
+  head.getWorldQuaternion(_lkQ); _lkC.set(0, 0, 1).applyQuaternion(_lkQ);                 // 頭現在面向哪裡
+  _lkQ.setFromUnitVectors(_lkC, _lkB);
+  const ang = 2 * Math.acos(Math.min(1, Math.abs(_lkQ.w)));
+  if (ang < 0.02 || !Number.isFinite(ang)) return;
+  _lkQ.slerp(_lkI.identity(), 1 - 0.5 * w * Math.min(1, 0.9 / ang));                      // 一半給脖子、一半給頭
+  touch(M, neck); worldRot(neck, _lkQ); neck.updateMatrixWorld(true);
+  touch(M, head); worldRot(head, _lkQ);
+}
+const STEP_DIST = 0.11, STEP_TIME = 0.13, STEP_LIFT = 0.05;   // 站立踏步：偏離多遠就重踩、一步花多久、抬多高
+// 下半身發力：轉動髖部、把重心往前送／往下坐，同時用腿部 IK 把兩隻腳釘在原本踩的位置（膝蓋自動彎曲、伸直）
+const _lbA = new THREE.Vector3(), _lbB = new THREE.Vector3(), _lbC = new THREE.Vector3(), _lbD = new THREE.Vector3(), _lbE = new THREE.Vector3(), _lbQ = new THREE.Quaternion();
+const _legT = [{ p: new THREE.Vector3(), q: new THREE.Quaternion() }, { p: new THREE.Vector3(), q: new THREE.Quaternion() }];
+function sdamp(o, key, tgt, st, dt) {    // 臨界阻尼彈簧：o[key] 平滑地追 tgt，st ≈ 多久追上
+  if (!Number.isFinite(o[key])) { if (!sdamp.warned2) { sdamp.warned2 = true; console.warn('sdamp: invalid state', key, o[key], o['v_' + key], tgt, st, dt); } o[key] = 0; o['v_' + key] = 0; }        // 防護：數值壞掉就歸零重來
+  if (!Number.isFinite(o['v_' + key])) o['v_' + key] = 0;
+  if (!Number.isFinite(tgt) || !Number.isFinite(st) || !Number.isFinite(dt)) { if (!sdamp.warned) { sdamp.warned = true; console.warn('sdamp: invalid input', key, tgt, st, dt); } return; }
+  const om = 2 / Math.max(1e-4, st), x = om * dt, e = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x);
+  const ch = o[key] - tgt, v = o['v_' + key] || 0, tmp = (v + om * ch) * dt;
+  o['v_' + key] = (v - om * tmp) * e; o[key] = tgt + (ch + tmp) * e;
+}
+function worldRot(bone, q) {             // 對一根骨頭套用「世界座標」的轉動
+  bone.parent.getWorldQuaternion(_ap);
+  bone.quaternion.premultiply(_ap).premultiply(q).premultiply(_ap.invert());
+}
+function legIK(up, knee, foot, t) {
+  up.getWorldPosition(_lbA); knee.getWorldPosition(_lbB); foot.getWorldPosition(_lbC);
+  const l1 = _lbA.distanceTo(_lbB), l2 = _lbB.distanceTo(_lbC);
+  if (l1 < 1e-4 || l2 < 1e-4) return;
+  const d = Math.max(Math.abs(l1 - l2) + 1e-3, Math.min((l1 + l2) * 0.999, _lbA.distanceTo(t.p)));
+  _lbD.subVectors(_lbA, _lbB); _lbE.subVectors(_lbC, _lbB);
+  const cur = _lbD.angleTo(_lbE), want = Math.acos(Math.max(-1, Math.min(1, (l1 * l1 + l2 * l2 - d * d) / (2 * l1 * l2))));
+  _lbD.cross(_lbE);
+  if (_lbD.lengthSq() > 1e-10) { _lbQ.setFromAxisAngle(_lbD.normalize(), want - cur); worldRot(knee, _lbQ); up.updateMatrixWorld(true); }   // 膝蓋：彎到剛好的角度
+  foot.getWorldPosition(_lbC);
+  _lbD.subVectors(_lbC, _lbA).normalize(); _lbE.subVectors(t.p, _lbA).normalize();
+  _lbQ.setFromUnitVectors(_lbD, _lbE); worldRot(up, _lbQ); up.updateMatrixWorld(true);                                                      // 大腿：把腳帶回原位
+  foot.parent.getWorldQuaternion(_ap); foot.quaternion.copy(_ap.invert()).multiply(t.q);                                                 // 腳掌：維持原本踩地的角度
+}
+function lowerBody(f, yaw, fwd, drop, side = 0, feet = null, k = 1, pin = null) {
+  const M = f.model;
+  const B = M.lb ??= Object.fromEntries(['Hips', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'RightUpLeg', 'RightLeg', 'RightFoot'].map(n => [n, M.model.getObjectByName('mixamorig' + n)]));
+  for (const n in B) if (!B[n]) return;
+  f.mesh.updateMatrixWorld(true);
+  touch(M, B.Hips, true); for (const n of ['LeftUpLeg', 'LeftLeg', 'LeftFoot', 'RightUpLeg', 'RightLeg', 'RightFoot']) touch(M, B[n]);
+  B.LeftFoot.getWorldPosition(_legT[0].p); B.LeftFoot.getWorldQuaternion(_legT[0].q);
+  B.RightFoot.getWorldPosition(_legT[1].p); B.RightFoot.getWorldQuaternion(_legT[1].q);
+  if (pin && pin.k > 0.005) {
+    // 站立時的腳步：腳釘在平台上（座標跟著平台，平台傾斜時腳也跟著）。身體被推動、慢慢滑、轉身，
+    //   讓「動作檔裡腳該在的位置」離釘住的位置超過一小段時，就抬起那隻腳、踏到新的位置。一次只抬一隻腳
+    for (let i = 0; i < 2; i++) {
+      const t = pin.ft[i], tp = _legT[i].p, other = pin.ft[1 - i];
+      platform.worldToLocal(_lbA.copy(tp));                               // 動作檔裡這隻腳現在的位置（平台座標）
+      if (!t.init) { t.p.copy(_lbA); t.init = true; t.u = 1; }
+      if (t.u < 1) {
+        t.u = Math.min(1, t.u + pin.dt / STEP_TIME); const e = t.u * t.u * (3 - 2 * t.u);
+        t.p.lerpVectors(t.from, t.to, e); t.up = STEP_LIFT * Math.sin(Math.PI * t.u);
+      } else {
+        t.up = 0;
+        const d = Math.hypot(_lbA.x - t.p.x, _lbA.z - t.p.z);
+        if (d > STEP_DIST && (other.u >= 1 || d > STEP_DIST * 2.4)) { t.from.copy(t.p); t.to.set(_lbA.x + pin.vx * 0.1, 0, _lbA.z + pin.vz * 0.1); t.u = 0; }   // 落點往移動方向多踏一點
+      }
+      t.p.y = _lbA.y;
+      platform.localToWorld(_lbB.copy(t.p));
+      tp.x += (_lbB.x - tp.x) * pin.k; tp.z += (_lbB.z - tp.z) * pin.k; tp.y += t.up * pin.k;
+    }
+  }
+  B.Hips.rotateY(yaw);
+  _lbA.set(0, 0, 1).transformDirection(f.mesh.matrixWorld);               // 角色面向的方向
+  _lbE.set(1, 0, 0).transformDirection(f.mesh.matrixWorld);               // 角色的側向
+  if (feet) for (let i = 0; i < 2; i++) { _legT[i].p.addScaledVector(_lbA, feet[i].v * k); _legT[i].p.y += feet[i].up * k; }   // 小碎步：腳的落點往前、往後移，移動中抬起來
+  B.Hips.getWorldPosition(_lbB); _lbB.addScaledVector(_lbA, fwd).addScaledVector(_lbE, side); _lbB.y -= drop;
+  B.Hips.parent.worldToLocal(_lbB); B.Hips.position.copy(_lbB);
+  B.Hips.updateMatrixWorld(true);
+  legIK(B.LeftUpLeg, B.LeftLeg, B.LeftFoot, _legT[0]);
+  legIK(B.RightUpLeg, B.RightLeg, B.RightFoot, _legT[1]);
+}
+const SPINE_LEAN = 0.9;                  // 前傾有多少做在脊椎上
+const AIM_Y = 0.04;                      // 瞄準點：頭部骨頭往上一點（大約是臉的高度）
+export function updateModel(f, dt, spinX, spinY) {
+  const M = f.model, C = rigAssets.clips;
+  if (M.wasGround && !f.ground) M.airSeq++;
+  M.wasGround = f.ground;
+  const r = pickClip(f);
+  if (!C[r.want]) { r.want = C.jab1 && !r.loop ? 'jab1' : 'idle'; }      // 缺少的動作用現有的代替
+  if (r.key !== M.key) {
+    M.key = r.key;
+    const act = M.actions[r.want];
+    act.reset(); act.enabled = true;
+    act.setLoop(r.loop ? THREE.LoopRepeat : THREE.LoopOnce, Infinity); act.clampWhenFinished = !r.loop;
+    act.time = r.startAt; act.timeScale = r.ts;
+    act.play();
+    const prev = M.cur ? M.cur.getClip().name : '';
+    const settle = r.want === 'idle' || r.want === 'run' ? (/^(hit|knock|hitL|hitH|hitHm|launch)$/.test(prev) ? 0.24 : prev === 'roll' ? 0.2 : M.isAtk ? 0.2 : r.fade) : r.fade;   // 回到站姿／跑步：慢一點融合
+    const fade = prev === 'jump' && f.ground ? 0.06 : settle;   // 落地時快一點接回站姿，腳才不會懸空
+    // 爬上來的動作帶有往上的位移：結束時立刻切換，不淡出，否則身體會短暫停在半空中
+    // 動作銜接：不用兩個動作互相淡入淡出，改成「從畫面上當下的姿勢，平滑地過渡到新動作」。
+    //   好處：同一個動作重播（連續被打）、淡入到一半又被打斷，都是從眼前的姿勢接過去，不會跳
+    const hard = M.cur && M.cur.getClip().name === 'climb' && !f.ledge;   // 爬上來的動作帶位移：立刻切換
+    if (M.cur && M.cur !== act) M.cur.stop();
+    act.setEffectiveWeight(1);
+    if (M.pose && !hard) { (M.snap ??= new Float32Array(M.pose.length)).set(M.pose); M.blendT = 0; M.blendDur = Math.max(0.05, fade * (r.atk ? 0.8 : BLEND_K)); }   // 出招的過渡要短，命中時拳頭才伸得直
+    else M.blendDur = 0;
+    M.cur = act;
+  }
+  if (r.want === 'run') M.cur.timeScale = r.ts;                           // 跑步速度跟著移動速度
+  if (r.climbT !== undefined) { M.cur.time = r.climbT; M.cur.timeScale = 0; }
+  if (r.setT !== undefined) { M.cur.time = r.setT; M.cur.timeScale = 0; }
+  if (r.free) M.cur.timeScale = 1;
+  if (r.charge !== undefined && M.cur.time >= r.charge) M.cur.timeScale = 0;   // 蓄力：停在出拳前
+  if (r.climb !== undefined) {                                           // 爬上來：拉上去 → 快速帶過跪在邊緣的部分 → 站起來
+    const map = r.getup ? [[0, 3.6], [1, 4.2]]      // 出擊／翻滾：剛站起就接下一個動作
+                        : [[0, 3.6], [1, 5.4]];     // 站上平台
+    let t = map[map.length - 1][1];
+    for (let i = 1; i < map.length; i++) if (r.climb <= map[i][0]) { const [p0, t0] = map[i - 1], [p1, t1] = map[i]; t = t0 + (t1 - t0) * (r.climb - p0) / (p1 - p0); break; }
+    M.cur.time = Math.min(t, M.cur.getClip().duration - 0.01); M.cur.timeScale = 0;
+  }
+  if (r.atk) {                                                            // 攻擊：起手快、收招配合招式時間，播到收手的位置就停住
+    const a = M.cur;
+    const fit = r.atk.left != null ? Math.max(0.3, Math.min(3.2, (r.atk.end - a.time) / Math.max(0.03, r.atk.left))) : r.atk.ts2;
+    M.atkTs = (M.atkKey === M.key ? M.atkTs : fit) + (fit - (M.atkKey === M.key ? M.atkTs : fit)) * Math.min(1, dt * 18);   // 速度平滑變化（打中後收招變短時不會突然加速）
+    M.atkKey = M.key;
+    // 起手：先慢後快（蓄力 → 爆發），總時間不變，所以命中的時間點和幀數表一致
+    const prog = r.atk.imp > r.atk.start ? Math.max(0, Math.min(1, (a.time - r.atk.start) / (r.atk.imp - r.atk.start))) : 1;
+    a.timeScale = a.time < r.atk.imp ? r.atk.ts1 * (0.62 + 0.8 * prog) : a.time < r.atk.end ? M.atkTs : 0.05;
+  }
+  M.isAtk = !!r.atk || !!r.amp; M.atkAmp = r.atk ? r.atk.amp : r.amp || M.atkAmp || 1; M.legsOnly = r.atk ? r.atk.legsOnly : false; M.upperOnly = !!r.upper;
+  if (S.hitStop > 0) dt *= 0.05;                                            // 打擊停格：動作也一起停住
+  if (r.slam && rigAssets.slamT) {                                       // 下墜重擊：三段配合遊戲的實際時間
+    const T = rigAssets.slamT, a = M.cur, def = MOVES.slam;
+    if (r.slam === 'startup') a.timeScale = T.apex / def.startup;          // 起跳到最高點
+    else if (r.slam === 'active') {                                        // 下墜：剛好在落地瞬間揮到底
+      const fall = Math.max(0.05, f.y / Math.max(4, -f.vy));
+      a.timeScale = Math.max(0.25, Math.min(3, (T.impact - 0.02 - a.time) / fall));
+      if (a.time >= T.impact - 0.02) a.timeScale = 0.02;
+    } else {                                                               // 落地：從重擊瞬間接著播完收招
+      if (a.time < T.impact) a.time = T.impact;
+      a.timeScale = (T.end - T.impact) / (def.recovery + 0.25);
+    }
+  }
+  untouch(M);                             // 先把上一幀程式加的調整全部還原，再讓動畫更新
+  M.mixer.update(dt);
+  exaggerate(f, dt);
+  blendPose(M, dt);                       // 從切換前的姿勢平滑過渡過來，並記下這一幀的基本姿勢
+  // 身體朝向：跑步和翻滾時轉向移動方向，其他時候面向對手
+  let target = r.yaw === null ? 0 : r.yaw - f.yaw;
+  target = Math.atan2(Math.sin(target), Math.cos(target));
+  let d = target - M.yawOff; d = Math.atan2(Math.sin(d), Math.cos(d));
+  M.yawOff += d * Math.min(1, dt * 14);
+  const tw = (f.hitSide || 0) * f.hitT * f.hitT;                         // 集滿演出：被左、右拳打中時身體再往那一邊扭、歪
+  // 集滿演出的出拳：整個身體甩進去 —— 起手先往後扭、蓄勢，出拳時轉腰、上半身往前壓
+  let pwT = 0, plT = 0;
+  const cm = f.move && f.move.def.side ? f.move : null;
+  if (cm) { const wind = cm.phase === 'startup'; pwT = cm.def.side * (wind ? -0.55 : 0.75); plT = wind ? -0.12 : 0.34; }
+  const kf = game.clash && game.clash.a === f ? game.clash.fin : null;                   // 終結技：先往後扭、蓄力，再整個人轉進去
+  if (kf) { const wind = kf.t < FIN_WIND; pwT = wind ? -0.6 : 0.8; plT = wind ? -0.14 : 0.36; }
+  else if (f.finHold > 0.25) { pwT = 0.8; plT = 0.36; }
+  const ka = !kf && game.clash && game.clash.a === f && game.clash.anim ? game.clash.aim : null;   // 連段的每一拳：轉腰、送肩、重心往前
+  if (ka) { const w = Math.max(0, Math.min(1, ka.w)), coil = -(ka.next || ka.side) * 0.2; pwT = coil + (ka.side * 0.5 - coil) * w; plT = -0.05 + 0.3 * w; }   // 沒出拳時往反方向蓄（扭緊），出拳時整個甩出去
+  // 一般招式的重心移動：起手時身體先往後收一點，出招的瞬間往前壓，收招時回正（空中、旋轉的招式不套用）
+  const gm = !cm && !kf && !ka && r.atk && f.move && f.ground && !r.spin && f.move.id !== 'slam' ? f.move : null;
+  if (gm) { const heavy = gm.id === 'strong' ? 1.6 : gm.id === 'jab3' || gm.id === 'dash' ? 1.25 : 1; plT = (gm.phase === 'startup' || gm.phase === 'charge' ? -0.07 : gm.phase === 'active' ? 0.17 : 0.05) * heavy; }
+  const fast = cm || ka || gm ? 30 : kf ? (kf.t < FIN_WIND ? 7 : 34) : 9;
+  // 發力線：腳蹬地 → 髖部先轉 → 腰和肩膀跟上 → 手臂最後出去。所以髖部反應最快，脊椎慢半拍
+  //   下半身的目標：hipFwd 重心往前送多少、hipDrop 髖部下沉多少（蓄力時坐低、往後；出拳時蹬起來、往前送）
+  let fwdT = 0, dropT = 0;
+  let sideT = 0, stepDur = 0.1; const stepT = [0, 0];                     // 重心往哪一側移、兩腳（左、右）各自往前踏多少
+  let hipT = pwT;                                                         // 髖部的轉動目標：出拳時比上半身早一步轉到位
+  if (ka) { const w = Math.max(0, Math.min(1, ka.w)), wh = Math.min(1, w * 1.8), coil = -(ka.next || ka.side) * 0.2; hipT = coil + (ka.side * 0.5 - coil) * wh; fwdT = -0.03 + 0.12 * wh; dropT = 0.065 - 0.045 * wh;
+    if (w > 0.04 && f.ground) { const li = ka.side < 0 ? 0 : 1; stepT[li] = 0.085; stepT[1 - li] = -0.05; sideT = ka.side * 0.035; stepDur = CLASH_STARTUP; } }
+  else if (kf) { const wind = kf.t < FIN_WIND; fwdT = wind ? -0.08 : 0.13; dropT = wind ? 0.11 : 0.03;
+    stepT[1] = wind ? -0.1 : 0.14; stepT[0] = wind ? 0.03 : 0; sideT = wind ? -0.04 : 0.05; stepDur = wind ? 0.22 : FIN_SNAP + 0.04; }   // 終結技：右腳先往後撤一步蓄力，灌出去時大步踏進去
+  else if (f.finHold > 0.25) { fwdT = 0.13; dropT = 0.03; stepT[1] = 0.14; sideT = 0.05; }
+  if (![pwT, hipT, plT, fwdT, dropT, sideT].every(Number.isFinite)) {      // 防護：目標值壞掉就當成不動
+    if (!updateModel.warned) { updateModel.warned = true; const k = game.clash || {}; console.warn('body targets invalid', JSON.stringify({ pwT, hipT, plT, fwdT, dropT, sideT, aim: k.aim, animT: k.animT, lastT: k.lastT, lastSide: k.lastSide, seq: k.seq, rest: k.rest, fin: k.fin, finHold: f.finHold, who: f === player ? 'player' : 'cpu' })); }
+    pwT = hipT = plT = fwdT = dropT = sideT = 0;
+  }
+  if (!f.ground) { stepT[0] = stepT[1] = 0; sideT = 0; }                  // 在空中不踏步
+  const legs = !!(ka || kf || f.finHold > 0);                             // 這一幀要不要帶動下半身
+  // 用彈簧追目標（起步柔、收尾穩，速度連續），髖部 → 脊椎一路傳上去才會順，不會一格一格地跳
+  const slow = kf && kf.t < FIN_WIND;                                     // 終結技蓄力：慢慢扭緊
+  const stHip = legs ? (slow ? 0.22 : 0.05) : 1.6 / fast, stSp = legs ? (slow ? 0.26 : 0.075) : 1.6 / fast;
+  for (const n of ['punchTw', 'spineTw', 'punchLean', 'hipFwd', 'hipDrop', 'hipSide']) M[n] ??= 0;
+  sdamp(M, 'punchTw', hipT, stHip, dt);                                   // 髖部：最早
+  sdamp(M, 'spineTw', pwT, stSp, dt);                                     // 脊椎：跟在髖部後面
+  sdamp(M, 'punchLean', plT, stSp, dt);
+  sdamp(M, 'hipFwd', fwdT, stHip, dt); sdamp(M, 'hipDrop', dropT, stHip, dt); sdamp(M, 'hipSide', sideT, stHip * 1.2, dt);
+  // 腳步：像拳擊手一樣小碎步。出哪一隻手，同一側的腳就往前踏一小步（打到的瞬間落地），另一隻腳往後帶；停下來時兩腳收回站姿
+  M.feet ??= [{ v: 0, from: 0, to: 0, u: 1, dur: 0.1, lift: 0, up: 0 }, { v: 0, from: 0, to: 0, u: 1, dur: 0.1, lift: 0, up: 0 }];
+  for (let i = 0; i < 2; i++) {
+    const ft = M.feet[i], want = stepT[i];
+    if (Math.abs(want - ft.to) > 0.012) { ft.from = ft.v; ft.to = want; ft.u = 0; ft.dur = stepDur; ft.lift = want > ft.from ? 0.062 : 0.028; }   // 往前踏：抬高一點；往後帶：貼著地面
+    if (ft.u < 1) { ft.u = Math.min(1, ft.u + dt / ft.dur); const e = ft.u * ft.u * (3 - 2 * ft.u); ft.v = ft.from + (ft.to - ft.from) * e; ft.up = ft.lift * Math.sin(Math.PI * ft.u); }
+    else { ft.v = ft.to; ft.up = 0; }
+  }
+  M.legK = (M.legK || 0) + ((legs ? 1 : 0) - (M.legK || 0)) * Math.min(1, dt * 12);                       // 下半身帶動的比例：平滑進出
+  const lk = M.legK, hipYaw = M.punchTw * 0.45 * lk;
+  M.pivot.rotation.set(M.punchLean * 0.3 - Math.abs(tw) * 0.2, M.yawOff + (r.spin ? spinY : 0) - tw * 0.7 + M.punchTw * 0.3 * (1 - lk), tw * 0.24);
+  // 掛邊、爬上來：把身體往下、往平台方向移，讓雙手剛好搭在平台邊緣（只在掛邊時套用，爬完瞬間取消）
+  const hangK = f.ledge ? (f.ledge.climb ? 1 : Math.min(1, f.ledge.t / 0.1)) : 0;
+  M.pivot.position.set(0, BODY_Y + HANG_OFF.y * hangK, HANG_OFF.z * hangK + Math.sin((M.punchLean || 0) * 0.3) * BODY_Y);   // 前傾、後收時把身體補回來：腳留在原地不滑
+  M.bobT = (M.bobT || 0) + dt;                                            // 輕微的彈跳：拳擊手不會站死，會在腳尖上輕輕上下
+  const bob = legs && !kf ? 0.016 * Math.sin(M.bobT * Math.PI * 2 * 2.8) : 0;
+  const stepping = M.feet.some(ft => Math.abs(ft.v) > 0.003 || ft.up > 0.001);
+  // ---- 腳步固定：站著不動（待機）時把兩隻腳釘住；人移動超過一點點或轉身，就放開、重新踩好 ----
+  const spd = Math.hypot(f.vx, f.vz), inClash = game.clash && (game.clash.a === f || game.clash.v === f);
+  const calm = f.ground && !(f.hitstun > 0) && !f.roll && !f.ledge && !f.shielding && !f.parry && !f.move && !inClash && game.state !== 'intro';
+  const planted = calm && r.want === 'idle';                              // 播放站姿的時候（包含被平台帶著慢慢滑、被擠開）
+  const bodyYaw = f.yaw + M.yawOff;
+  const mk = () => ({ p: new THREE.Vector3(), from: new THREE.Vector3(), to: new THREE.Vector3(), u: 1, up: 0, init: false });
+  const pin = M.pin ??= { k: 0, dt: 0, vx: 0, vz: 0, ft: [mk(), mk()] };
+  sdamp(pin, 'k', planted ? 1 : 0, planted ? 0.1 : 0.06, dt);
+  pin.dt = dt; pin.vx = f.vx; pin.vz = f.vz;
+  if (!planted && pin.k < 0.02) { pin.ft[0].init = pin.ft[1].init = false; }
+  // ---- 落地緩衝：落地的瞬間髖部往下沉、膝蓋彎曲吸收，再站起來 ----
+  const landK = f.ground && !inClash ? f.landT * f.landT : 0;
+  if (lk > 0.01 && (stepping || Math.abs(hipYaw) > 0.003 || Math.abs(M.hipFwd) > 0.003 || Math.abs(M.hipDrop) > 0.003) || pin.k > 0.01 || landK > 0.004)
+    lowerBody(f, hipYaw, (M.hipFwd + (M.feet[0].v + M.feet[1].v) * 0.5) * lk, (M.hipDrop + bob) * lk + 0.17 * landK, M.hipSide * lk, M.feet, lk, pin);
+  // ---- 細節層：呼吸、移動時身體傾斜、落地前傾 ----
+  M.spine ??= ['Spine', 'Spine1', 'Spine2'].map(n => M.model.getObjectByName('mixamorig' + n)).filter(Boolean);
+  M.breathT = (M.breathT || 0) + dt * (0.26 + 0.3 * Math.min(1, f.pct / GAUGE_MAX)) * Math.PI * 2;   // 量表越滿喘得越快
+  const breath = Math.sin(M.breathT) * (0.012 + 0.012 * Math.min(1, f.pct / GAUGE_MAX));
+  // 加速度 → 傾斜：起跑往前傾、煞車往後仰、橫移時往移動的方向側傾
+  const rdt = Math.max(1e-3, dt);
+  const ax = (f.vx - (M.pvx ?? f.vx)) / rdt, az = (f.vz - (M.pvz ?? f.vz)) / rdt; M.pvx = f.vx; M.pvz = f.vz;
+  const sy = Math.sin(bodyYaw), cy = Math.cos(bodyYaw), aF = ax * sy + az * cy, aS = ax * cy - az * sy;
+  const tiltOn = calm && S.hitStop <= 0;
+  M.accF ??= 0; M.accS ??= 0;
+  sdamp(M, 'accF', tiltOn ? Math.max(-0.1, Math.min(0.13, aF * 0.0045)) : 0, 0.14, dt);
+  sdamp(M, 'accS', tiltOn ? Math.max(-0.1, Math.min(0.1, aS * 0.0045)) : 0, 0.14, dt);
+  const exX = breath * (calm ? 1 : 0.4) + M.accF + 0.14 * landK, exZ = -M.accS;
+  if (M.spine.length && (Math.abs(exX) > 0.001 || Math.abs(exZ) > 0.001))
+    for (const b of M.spine) { touch(M, b); b.rotateX(exX / M.spine.length); b.rotateZ(exZ / M.spine.length); }
+  const spTw = M.spineTw * (0.7 - 0.15 * lk);
+  if (Math.abs(spTw) > 0.005 || Math.abs(M.punchLean) > 0.01) {           // 轉腰、前傾做在脊椎上
+    M.spine ??= ['Spine', 'Spine1', 'Spine2'].map(n => M.model.getObjectByName('mixamorig' + n)).filter(Boolean);
+    for (const b of M.spine) { touch(M, b); b.rotateY(spTw / M.spine.length); b.rotateX(M.punchLean * SPINE_LEAN / M.spine.length); }
+  }
+  // 視線：平常一直看著對手（跑開、轉身時頭會轉回來看）；被打、翻滾、掛邊、出招中不看
+  const lookOn = f.opp && !(f.hitstun > 0) && !f.roll && !f.ledge && !r.spin && !f.move && !(inClash && game.clash.v === f) && f.opp.dead <= 0 && !f.opp.out && game.state !== 'intro';
+  M.lookK ??= 0; sdamp(M, 'lookK', lookOn ? 0.85 : 0, 0.16, dt);
+  lookAtOpp(f, M.lookK);
+  // 瞄準要在身體都轉完之後做：最後才把出拳的手臂對準對手的臉
+  if (game.clash && game.clash.a === f && game.clash.aim && game.clash.aim.w > 0.01) aimPunch(f, game.clash.v, game.clash.aim.side, game.clash.aim.w);
+  applyPinky(M);                          // 翹小指：最後做，蓋過動作裡的手指
+}
+
+// 開始載入角色（bindModel 之後在 sumo.html 原本的位置呼叫）
+export function initModel() { if (CHAR_MODE === 'box') loadDone.rig = true; else loadRig(); }
