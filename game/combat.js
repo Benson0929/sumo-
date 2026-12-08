@@ -262,10 +262,15 @@ export function stepClash(dt) {
     if (k.fin) {                                                                         // 終結技：蓄力（慢）→ 灌出去（快）
       k.fin.t += dt;
       const imp = (a.alt && a.alt.comboHits ? a.alt.finImpact : rigAssets.impact.clashR) ?? 0.6, u = k.fin.t;
-      k.finT = Math.max(0, u < FIN_WIND ? imp - 0.5 + 0.32 * (u / FIN_WIND) : Math.min(imp, imp - 0.18 + 0.18 * (u - FIN_WIND) / FIN_SNAP));
-      k.aim = { side: 1, w: u < FIN_WIND ? 0 : (u - FIN_WIND) / FIN_SNAP };
-      if (!k.fin.slash && u >= FIN_WIND) { k.fin.slash = true; slashFx(a, a.kickCombo ? 'kickFin' : 'clashFin', MOVES.clashB, 0); }   // 最後一下的大刀光（clashFin）：在「灌出去」那一刻才出；原本在蓄力開始就出，0.42 秒蓄力完刀光已經淡掉了
-      if (u >= FIN_WIND + FIN_SNAP) { land(1); a.finHold = 0.5; a.finKey = 'fin' + k.id; endClash(true, dirx, dirz); return; }
+      const fk = a.kickCombo && a.alt && a.alt.kick && a.alt.kick.finT;                   // 踢的終結技：自己的時間表（見 CHAR_SPEC 的 kick.finT）
+      const W = fk ? fk.wind : FIN_WIND, SN = fk ? fk.snap : FIN_SNAP;
+      if (fk) {                                                                          // 2026-12-08 使用者：最後一腳慢一點、整個伸展開來 —— 從腳往後拉開始蓄力，一路踢到腳最高點才算打中
+        const e = u < W ? u / W : Math.min(1, (u - W) / SN), ss = e * e * (3 - 2 * e);
+        k.finT = u < W ? fk.from + (fk.cock - fk.from) * ss : fk.cock + (fk.hit - fk.cock) * (1 - (1 - e) * (1 - e));   // 蓄力慢慢拉、出腳先快後慢踢到頂
+      } else k.finT = Math.max(0, u < FIN_WIND ? imp - 0.5 + 0.32 * (u / FIN_WIND) : Math.min(imp, imp - 0.18 + 0.18 * (u - FIN_WIND) / FIN_SNAP));
+      k.aim = { side: 1, w: u < W ? 0 : (u - W) / SN };
+      if (!k.fin.slash && u >= W) { k.fin.slash = true; slashFx(a, a.kickCombo ? 'kickFin' : 'clashFin', MOVES.clashB, 0); }   // 最後一下的大刀光（clashFin）：在「灌出去」那一刻才出；原本在蓄力開始就出，0.42 秒蓄力完刀光已經淡掉了
+      if (u >= W + SN) { land(1); a.finHold = fk ? fk.hold : 0.5; a.finKey = 'fin' + k.id; endClash(true, dirx, dirz); return; }
     } else if (k.anim) {
       const pend = k.presses - k.hits;
       if (k.hits >= CLASH_NEED - 1) { if (pend > 0) k.fin = { t: 0 }; }

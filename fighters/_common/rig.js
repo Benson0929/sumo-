@@ -16,6 +16,43 @@ export function mirrorClip(clip, name) {
   });
   return new THREE.AnimationClip(name, clip.duration, tracks);
 }
+// 髖部的朝向（繞垂直軸的角度，弧度）：t 秒時
+const _hq = new THREE.Quaternion(), _hv = new THREE.Vector3();
+export function hipYaw(clip, t) {
+  const tr = clip.tracks.find(x => /Hips\.quaternion$/.test(x.name)); if (!tr) return 0;
+  const it = tr.createInterpolant(), v = it.evaluate(t); _hq.set(v[0], v[1], v[2], v[3]);
+  _hv.set(0, 0, 1).applyQuaternion(_hq); return Math.atan2(_hv.x, _hv.z);
+}
+// 從一段動作切出 [t0, t0+P]，做成可以循環的動作（2026-12-08 鬥士二的 Sprint Turn 直跑部分）
+//   ① 髖部朝向的漂移（原檔一邊跑一邊開始轉彎）扣掉：每一格都轉回開頭的朝向，頭尾朝向一致
+//   ② 接縫：開頭 B 秒從「P 秒之後的姿勢」慢慢過渡到原本的姿勢 → 結尾和開頭完全接得上
+export function loopClip(clip, t0, P, name, B = 0.12, fps = 30) {
+  const y0 = hipYaw(clip, t0);   // 這段的髖部朝向全部轉回開頭的方向（原檔直跑時髖部幾乎不扭，後面開始轉彎）
+  const N = Math.round(P * fps), q = new THREE.Quaternion(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+  const tracks = clip.tracks.map(tr => {
+    const it = tr.createInterpolant(), n = tr.getValueSize(), times = new Float32Array(N + 1), vals = new Float32Array((N + 1) * n);
+    const hipQ = /Hips\.quaternion$/.test(tr.name);
+    const get = (t, out) => { const v = it.evaluate(t); if (hipQ) { const d = hipYaw(clip, t) - y0; q.setFromAxisAngle(up, -d).multiply(_hq.set(v[0], v[1], v[2], v[3])); out.copy(q); } else out.set(...v); return out; };
+    for (let i = 0; i <= N; i++) {
+      const t = i / fps; times[i] = t;
+      const w = Math.min(1, t / B), e = w * w * (3 - 2 * w);
+      if (n === 4) { get(t0 + t, qa); if (e < 1) { get(t0 + P + t, qb); qa.copy(qb.slerp(qa, e)); } vals.set([qa.x, qa.y, qa.z, qa.w], i * 4); }
+      else { const a = Array.from(it.evaluate(t0 + t)), b = e < 1 ? Array.from(it.evaluate(t0 + P + t)) : a; for (let k = 0; k < n; k++) vals[i * n + k] = b[k] + (a[k] - b[k]) * e; }
+    }
+    return new (tr.constructor)(tr.name, times, vals);
+  });
+  return new THREE.AnimationClip(name, P, tracks);
+}
+// 從一段動作切出 [t0, t1]（時間歸零）
+export function cutClip(clip, t0, t1, name, fps = 30) {
+  const N = Math.round((t1 - t0) * fps);
+  const tracks = clip.tracks.map(tr => {
+    const it = tr.createInterpolant(), n = tr.getValueSize(), times = new Float32Array(N + 1), vals = new Float32Array((N + 1) * n);
+    for (let i = 0; i <= N; i++) { times[i] = i / fps; vals.set(it.evaluate(t0 + i / fps).slice(0, n), i * n); }
+    return new (tr.constructor)(tr.name, times, vals);
+  });
+  return new THREE.AnimationClip(name, t1 - t0, tracks);
+}
 export function lockRoot(clip, lockY, keepRoot) {   // 動作原地播放：鎖住髖部的水平位移（必要時連上下也鎖）；keepRoot 只鎖左右
   for (const tr of clip.tracks) {
     if (/Hips\.position$/.test(tr.name)) {

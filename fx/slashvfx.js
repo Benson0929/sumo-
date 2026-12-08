@@ -337,7 +337,11 @@ export const F2_GOLD_VARIANTS = {
        sparkCount: 90, sparkShard: true, sparkSize: [0.05, 0.12], sparkStretch: 0.02, sparkBurst: [2, 6], sparkDrag: 4,
        sparkGravity: [0.5, 1.0], sparkLife: [0.35, 0.7], sparkHDR: 1.0, sparkNoise: 0.1 },
 };
-SLASH_BUILD.f2.opt = { ...F2_OPT, ...F2_GOLD_VARIANTS.B };   // 2026-12-08 使用者選 B 熔金（第二版），先放進測試版試玩
+// 2026-12-08 使用者試玩後：特效改成跟鬥士一一樣（光版月牙＋同樣的粗壯體型），只是鬥士一是不同紅色組成、鬥士二改成不同金色組成
+//   → 體型、參數全照 heavy；顏色＝深古銅底疊亮金 50%（F2_GOLD），光點同色。熔金 B 版保留在上面（F2_GOLD_VARIANTS.B），之前測試版用的是它
+//   金色：使用者在三種裡選 B 亮黃金（暗金 [0.45, 0.30, 0.03] 疊亮黃金 [1.0, 0.88, 0.30] 一半）；A 古銅＋亮金（F2_GOLD）在紅擂台上偏橘、C 香檳金偏淡
+export const F2_SLASH_GOLD = [0.45, 0.30, 0.03].map((d, k) => d + ([1.0, 0.88, 0.30][k] - d) * 0.5);
+SLASH_BUILD.f2 = { ...SLASH_BUILD.heavy, opt: { ...SLASH_BUILD.heavy.opt, mainColor: F2_SLASH_GOLD, edgeColor: F2_SLASH_GOLD, sparkFront: F2_SLASH_GOLD } };
 export const PRESETS = {
   // 白煙版（Slash VFX）
   smoke: {
