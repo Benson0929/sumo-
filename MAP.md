@@ -171,7 +171,7 @@ flowchart TB
 | Folder | What it holds | Main files |
 |---|---|---|
 | `game/` | Rules only, no drawing | `combat.js`, `movement.js`, `match.js`, `combo.js`, `ai.js`, `input.js`, `params.js` |
-| `fighters/` | Characters. `_common/` is shared by all fighters; each fighter has its own folder | `_common/model.js`, `_common/rig.js`, `_common/pose.js`, `fighter1/bib.js`, `fighter2/ponytail.js` |
+| `fighters/` | Characters. `_common/` is shared by all fighters; each fighter has its own folder | `_common/model.js`, `_common/rig.js`, `_common/pose.js`, `fighter1/bib.js` |
 | `match/` | The match scene | `arena.js` (platform, lights, rendering), `statues.js`, `camera.js` |
 | `fx/` | Visual effects that react to game events | `slashvfx.js`, `particles.js`, `debris.js`, `koDissolve.js` |
 | `ui/` | Everything on screen that is not 3D | `hud.js`, `combo.js`, `pause.js`, `tutorial.js`, `i18n.js` (Chinese / English) |

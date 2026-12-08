@@ -9,8 +9,8 @@ flowchart LR
     K["Keyboard"] --> H["Player controller"]
     G["Gamepad"] --> H
     AI["CPU brain<br/>game/ai.js"] --> C2["CPU controller"]
-    H --> F1["Fighter 1"]
-    C2 --> F2["Fighter 2"]
+    H --> F1["Player's fighter"]
+    C2 --> F2["CPU's fighter"]
     NET["Online opponent<br/>(planned)"] -.-> C2
 ```
 

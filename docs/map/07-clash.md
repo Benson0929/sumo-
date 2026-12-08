@@ -27,4 +27,4 @@ sequenceDiagram
 
 - Only starts if the defender is on the platform. Off-stage, the gauge stops just short of full.
 - In the air, both fighters stay in the air until it's done, then both get their jump and up special back.
-- Fighter 2 has a kick version of the combo.
+- Fighter 2 throws its own zombie-style punches in the combo.
