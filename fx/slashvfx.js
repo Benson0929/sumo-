@@ -343,7 +343,7 @@ export const F2_GOLD_VARIANTS = {
 export const F2_SLASH_GOLD = [0.45, 0.30, 0.03].map((d, k) => d + ([1.0, 0.88, 0.30][k] - d) * 0.5);
 //   試玩後：細 20%（粗 2.2 → 1.76）、主體完全不透明（mainAlpha 0.7 → 1；使用者在 0.85／1.0 裡選 1.0，dev/f2_slash_thin.jpg）
 SLASH_BUILD.f2 = { ...SLASH_BUILD.heavy, thick: SLASH_BUILD.heavy.thick * 0.8, opt: { ...SLASH_BUILD.heavy.opt, mainAlpha: 1, mainColor: F2_SLASH_GOLD, edgeColor: F2_SLASH_GOLD, sparkFront: F2_SLASH_GOLD },
-  moves: { slam: { thick: 0.5 } } };   // 2026-12-08 使用者：跳＋L（Flip Kick）的刀光再細 50%
+  moves: { slam: { thick: 0.4 } } };   // 2026-12-08 使用者：跳＋L（Flip Kick）的刀光細 50%，試玩後再細 20%（0.5 → 0.4）
 export const PRESETS = {
   // 白煙版（Slash VFX）
   smoke: {
