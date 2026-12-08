@@ -1,5 +1,6 @@
 // 2026-12-01 從 sumo.html 搬出來（內容沒改）
 // 物理與戰鬥：出招、命中、擊飛、掛邊、平台傾斜、集滿演出（連打對決）
+import { comboBreak, comboHit } from './combo.js';
 import * as THREE from 'three';
 import { slashFx } from '../fx/slash.js';
 import { rippleHit } from '../fx/ripple.js';
@@ -142,6 +143,7 @@ export const someoneHanging = () => fighters.some(f => f.ledge && !f.ledge.climb
 const armorCharge = d => Math.max(0, d.armorAt - d.startup);   // 霸體需要的蓄力時間（armorAt 從按下按鍵算起）
 export const isArmored = f => f.move && f.move.id === 'strong' && f.move.phase === 'charge' && f.move.pt >= armorCharge(f.move.def);
 export function applyHit(a, t, d, dirx, dirz, charge) {
+  comboHit(a, t);                         // 連擊計數（game/combo.js）
   const dmg = (d.dmgMax ? d.dmg + (d.dmgMax - d.dmg) * charge : d.dmg) * P.dmgScale;
   const row = gaugeRow(t);               // 被打之前已經集滿幾欄（決定跨欄加成）
   addDamage(t, dmg);
@@ -236,7 +238,7 @@ export function stepClash(dt) {
   const landPunch = () => {
     const m = a.move; if (!m || !m.def.side || m.landed) return false;
     m.landed = true;
-    k.hits++; v.hitSeq++; v.hitKind = 'heavy'; v.hitT = 1; v.hitX = dirx * 3; v.hitZ = dirz * 3;
+    k.hits++; comboHit(a, v); v.hitSeq++; v.hitKind = 'heavy'; v.hitT = 1; v.hitX = dirx * 3; v.hitZ = dirz * 3;
     v.hitSide = m.def.side;                                                          // 左拳、右拳：被打的人往不同邊倒
     camImpact(dirx, dirz, 6); S.shake = Math.max(S.shake, 0.24); S.hitStop = Math.max(S.hitStop, 0.05);
     hitContact(a, v, 0.62);                                                          // 貼得更近：拳頭是「灌進去」的
@@ -252,7 +254,7 @@ export function stepClash(dt) {
   if (H && H.length >= 2 && C2.combo && C2.clashR) {
     const idxOf = i => i < H.length ? i : H.length - 2 + ((i - H.length) % 2);          // 連段打完後，最後兩拳（左、右）一直循環
     const land = side => {
-      k.hits++; v.hitSeq++; v.hitKind = 'heavy'; v.hitT = 1; v.hitX = dirx * 3; v.hitZ = dirz * 3; v.hitSide = side;
+      k.hits++; comboHit(a, v); v.hitSeq++; v.hitKind = 'heavy'; v.hitT = 1; v.hitX = dirx * 3; v.hitZ = dirz * 3; v.hitSide = side;
       camImpact(dirx, dirz, 8); S.shake = Math.max(S.shake, 0.3); S.hitStop = Math.max(S.hitStop, CLASH_STOP);
       hitContact(a, v, 0.62);
       const sx = -dirz * side * 0.12, sz = dirx * side * 0.12;
@@ -380,8 +382,9 @@ export function processHits(a, t) {
   }
   // 防禦：D 系列（light）直接打穿；其他招式被擋下 → 不會被打飛，量表只累積一半；
   //        防禦方稍微往後滑（在邊緣一直防禦還是會被慢慢推出去）；攻擊方被彈開並多 0.25 秒收招，防禦方可以反擊
-  if (t.parry && t.parry.t <= PARRY_WIN && !PARRY_SKIP.has(m.id)) { parryHit(a, t, d, m, dirx, dirz); return; }   // 彈反成功
+  if (t.parry && t.parry.t <= PARRY_WIN && !PARRY_SKIP.has(m.id)) { comboBreak(a); parryHit(a, t, d, m, dirx, dirz); return; }   // 彈反成功
   if (t.shielding && !d.light) {
+    comboBreak(a);                       // 被擋下：連擊歸零
     const dmg = (d.dmgMax ? d.dmg + (d.dmgMax - d.dmg) * m.charge : d.dmg) * P.dmgScale;
     addDamage(t, dmg * 0.5);
     t.shieldStun = 0.12 + dmg * 0.01;

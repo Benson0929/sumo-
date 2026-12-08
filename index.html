@@ -156,7 +156,7 @@
 <body data-build="public">
 <script>
 // 乾淨截圖模式（給 Runway 當參考圖用）：網址加 ?clean，隱藏比分、量表、按鈕、提示等所有介面，只留遊戲畫面
-if (new URLSearchParams(location.search).has('clean')) document.write('<style>#timer,#hud,#hint,#msg,#viewHelp,#fps,#langBtn,#frameBtn,#tutBtn,#pickBtn,#camRail,#panel,#tut,#pause,#tags,#colorPanel{display:none!important}</style>');
+if (new URLSearchParams(location.search).has('clean')) document.write('<style>#timer,#hud,#combo,#hint,#msg,#viewHelp,#fps,#langBtn,#frameBtn,#tutBtn,#pickBtn,#camRail,#panel,#tut,#pause,#tags,#colorPanel{display:none!important}</style>');
 </script>
 <div id="timer">0 － 0</div>
 <div id="hud">
@@ -245,6 +245,8 @@ import { F1U, f1Cavity, f1Env, f1Look, f1ShadowSetup, f1Tex, renderF1Shadows, sy
 import { AIR_COUNTER_V, BEAR_K, BODY_R, CAM_Y_MAX, CAM_Y_MIN, CLASH_NEED, CLASH_STARTUP, CLASH_STOP, CLASH_TIME, CLIMB_DUR, DEFAULTS, EDGE_HOLD, FIN_SNAP, FIN_WIND, GAUGE_COLS, GAUGE_DECAY, GAUGE_MAX, GAUGE_REST, GAUGE_ROWS, GAUGE_STEP, GROUPS, HANG_OFF, INTRO, LEDGE_Y, MAX_FALL, MOVES, OFF_AIR, OFF_FALL, P, PARRY_CPU, PARRY_DMG, PARRY_HOP, PARRY_MISS, PARRY_PEAK, PARRY_PUSH, PARRY_RISE, PARRY_SKIP, PARRY_STUN, PARRY_WIN, ROW_PTS, UNDER, UNDER_ON, VIEW_Q, addDamage, gaugeRow, outOfBounds, sz, bindParams } from './game/params.js';
 // HUD：比賽畫面上的名字卡、量表格子、計時 → ui/hud.js
 import { updateHud, bindHud } from './ui/hud.js';
+import { bindCombo, updateCombo } from './ui/combo.js';
+import { stepCombo } from './game/combo.js';
 import { updateTags, bindTags } from './ui/tags.js';
 import { initColorPanel } from './dev/colorPanel.js';
 import { bindRipple, stepRipple } from './fx/ripple.js';
@@ -314,6 +316,7 @@ bindSlash({ platform, FX_GLOW });
 //   assets/character.fbx：人物本體（附帶 Body Block 動作）；idle / punch / hit：只有動作。
 //   載入完成前（或載入失敗時）沿用程式組成的方塊人。位移由遊戲物理控制，所以把動作的水平位移鎖住。
 bindHud({ fighters, game, player, cpu });
+bindCombo({ fighters });
 bindTags({ fighters, camera });
 initColorPanel();
 
@@ -402,6 +405,7 @@ function frame(now) {
       processHits(player, cpu);
       processHits(cpu, player);
     }
+    stepCombo(fighters, STEP);               // 連擊計時（停格時不走）
     stepFx(STEP); stepSweat(STEP); stepSplash(STEP); stepSlash(STEP);
     acc -= STEP;
   }
@@ -419,7 +423,7 @@ function frame(now) {
   window.__debris?.stepDebris(dt);
   for (const f of fighters) { animateFighter(f, dt); updateGrip(f); }   // 對決中被打的人：動作放慢
   updateCamera(realDt);
-  updateHud(); updateTags(); stepRipple(fighters);
+  updateHud(); updateCombo(); updateTags(); stepRipple(fighters);
   draw();
   restoreReal();
   requestAnimationFrame(frame);
