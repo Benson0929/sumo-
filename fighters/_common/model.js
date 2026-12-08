@@ -33,7 +33,7 @@ export const CHAR_SPEC = { fighter1: { file: 'fighter1v2', size: 2.05 / 1.85, he
   // 原本的第二個鬥士（銀髮老武士、紫色盔甲，模型檔 fighter2）2026-11-21 使用者決定刪掉，不再出現在選角裡
   // kick：12 連擊改成踢（2026-12-08 使用者）：前 11 下用 Kicking 的左右兩腳輪流（停在空中踢），停頓後第 12 下用 Goalkeeper Drop Kick
   fighter2: { file: 'fighter3', size: 1.80 / 1.85, slash: 'f2', kick: { combo: 'f2kick', fin: 'f2fin', slam: 'f2flip',
-    finT: { from: 0.13, cock: 0.40, hit: 0.62, wind: 0.42, snap: 0.22, hold: 0.7 } },
+    finT: { from: 0.13, cock: 0.40, hit: 0.62, wind: 0.42, snap: 0.22, hold: 0.7 }, gap: 1.55 },   // gap：12 連擊時兩人的距離（公尺；出拳的是 1.1，踢的腳伸得遠，太近會穿進對手身體）
     run: { clip: 'f2sprint', loop: [0, 0.5], turn: [0.3, 1.0] } } };   // 跑步（2026-12-08 使用者）：Sprint Turn 開頭直跑的一步循環當普通跑步；方向急轉時播後段的轉身（往右轉用左右相反版）   // 第 12 腳（Drop Kick 原檔秒數）：from 球已放下、cock 腳拉到最後面、hit 腳踢到最高；wind 蓄力、snap 出腳、hold 收招各幾秒   // slam：跳＋L（下墜重擊）的動作換成 Flip Kick；開場落地照舊
 export const FOE_MODE = new URLSearchParams(location.search).get('foe');
 const P_SPEC = CHAR_SPEC[CHAR_MODE] || null, C_SPEC = new URLSearchParams(location.search).get('view') === 'character' ? null : CHAR_SPEC[FOE_MODE] || null;   // 角色預覽沒有對手，不用讀

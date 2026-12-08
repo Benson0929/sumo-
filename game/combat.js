@@ -216,7 +216,9 @@ export function stepClash(dt) {
     v.y += (k.airY - v.y) * Math.min(1, dt * 10); v.vy = 0; v.ground = false;
     a.y += (k.airY - a.y) * Math.min(1, dt * 12); a.vy = 0; a.vx = a.vz = 0; a.ground = false; a.helpless = false;
   } else { if (v.y > 0) { v.y = Math.max(0, v.y - 22 * dt); v.vy = 0; } if (v.y <= 0) { v.y = 0; v.ground = true; } }
-  const dx = v.x - a.x, dz = v.z - a.z, dist = Math.hypot(dx, dz) || 1, c = k.ctl, inRange = dist < 1.15;
+  const KG = a.kickCombo && a.alt && a.alt.kick && a.alt.kick.gap;                       // 踢的角色站遠一點（2026-12-08 使用者：12 連擊不要穿模）
+  const dx = v.x - a.x, dz = v.z - a.z, dist = Math.hypot(dx, dz) || 1, c = k.ctl, inRange = dist < (KG ? KG + 0.05 : 1.15);
+  if (KG && dist < KG) { const o = (KG - dist) * Math.min(1, dt * 12); a.x -= dx / dist * o; a.z -= dz / dist * o; }   // 太近就往後退到踢得剛好碰到的距離
   c.tick(dt);
   c.mx = inRange ? 0 : dx / dist; c.mz = inRange ? 0 : dz / dist;
   if (!inRange && !a.move && a.ground) { a.vx = dx / dist * 11; a.vz = dz / dist * 11; }

@@ -113,7 +113,7 @@ const _v = new THREE.Vector3(), _one = new THREE.Vector3(1, 1, 1);
 function vfxSpawn(f, id, s, def, charge) {
   // 大小／弧長／粗細照每招的表（SLASH_MOVES），再乘角色體型（SLASH_BUILD：鬥士一比較胖）；蓄力越久越大
   const mv = SLASH_MOVES[id] ?? { size: 1, arc: 170, thick: 1 }, b = (f.slashBuild && SLASH_BUILD[f.slashBuild]) || (f.heavy && SLASH_BUILD.heavy) || {};
-  const arc = Math.round(mv.arc * (mv.keepArc ? 1 : (b.arc ?? 1))), thick = mv.thick * (b.thick ?? 1);
+  const arc = Math.round(mv.arc * (mv.keepArc ? 1 : (b.arc ?? 1))), thick = mv.thick * (b.thick ?? 1) * ((b.moves && b.moves[id] && b.moves[id].thick) ?? 1);   // b.moves：這個角色個別招式再調（例如鬥士二的跳＋L 細一半）
   const reach = (def.reach || 1.3) * mv.size * (b.size ?? 1) * (1 + charge * 0.35);
   const sweep = s.to - s.from, dir = sweep >= 0 ? 1 : -1;
   const c = (s.from + s.to) / 2 * DEG, C0 = ringCenterDeg(arc) * DEG;
