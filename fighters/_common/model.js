@@ -41,7 +41,7 @@ export const CHAR_SPEC = { fighter1: { file: 'fighter1v2', size: 2.05 / 1.85, he
   // 第二個鬥士＝2026-12-08 新模型（髒辮、彩色圍巾、SUMO77 褲，模型檔 fighter4；舊的前衛老人是 fighter3）：總高 180 公分。道服角色是 185 公分，所以倍率 = 1.80 / 1.85
   // 原本的第二個鬥士（銀髮老武士、紫色盔甲，模型檔 fighter2）2026-11-21 使用者決定刪掉，不再出現在選角裡
   fighter2: { file: 'fighter4', size: 1.80 / 1.85, slash: 'f2', ...KICKER_KIT,   // 新動作（2026-12-08 使用者）逐項換掉踢腿組；還沒換的先沿用
-    kick: { combo: 'f2zcombo', fin: 'f2zpunch', slam: 'f2zslam', part: 'Hand', hover: false, both: true, hits: [{ t: 0.47, side: 1 }, { t: 1.37, side: -1 }],   // 12 連擊：前 11 下 Zombie Punching (1)、第 12 下 Zombie Punching（用拳，找手的命中時間、不浮空）
+    kick: { combo: 'f2zcombo', fin: 'f2zpunch', slam: 'f2zslam', part: 'Hand', hover: false, zombie: { hang: 38, hips: 6, spine: 7, head: 16, nod: 18, flop: 35, knee: 45, drop: 0.12, side: 0.04 }, both: { cut: [0.25, 0.72], hit: 0.47 },   // 12 連擊：前 11 下 Zombie Punching (1)、第 12 下 Zombie Punching（用拳，找手的命中時間、不浮空）
       finT: { from: 0.8, cock: 1.25, hit: 1.55, wind: 0.42, snap: 0.22, hold: 0.7 },
       finAim: { yaw: -0.524, x: 0, z: 0.13 } },   // 第 12 拳：原檔拳頭往旁邊偏 30°、打不到 → 轉 -30°、往前 13 公分（2026-12-08 量測）
     idle: { clip: 'f2zidle', loop: [0, 2.3] },   // 平常姿勢：Zombie Transition 開頭 2.3 秒（駝背站著、幾乎不動）循環；之後是換姿勢的動作，不用
@@ -112,6 +112,93 @@ function joinClips(a, b, name) {
     tracks.push(new ta.constructor(ta.name, times, values));
   }
   return new THREE.AnimationClip(name, a.duration + b.duration, tracks);
+}
+// 幾段動作依序接起來，每段的最後 B 秒慢慢融合到下一段的第一格（接縫不會跳）；四元數用線性內插再正規化
+function seqClip(pieces, name, B = 0.12, fps = 30) {
+  const total = pieces.reduce((a, c) => a + c.duration, 0), N = Math.round(total * fps);
+  const tracks = pieces[0].tracks.map(tr0 => {
+    const its = pieces.map(c => { const tr = c.tracks.find(t => t.name === tr0.name) || tr0; return tr.createInterpolant(); });
+    const n = tr0.getValueSize(), isQ = /quaternion$/.test(tr0.name), times = new Float32Array(N + 1), vals = new Float32Array((N + 1) * n);
+    for (let i = 0; i <= N; i++) {
+      let t = i / fps, k = 0; while (k < pieces.length - 1 && t > pieces[k].duration) { t -= pieces[k].duration; k++; }
+      const a = its[k].evaluate(Math.min(t, pieces[k].duration)).slice(0, n), left = pieces[k].duration - t;
+      if (k < pieces.length - 1 && left < B) {
+        const b = its[k + 1].evaluate(0).slice(0, n), w0 = 1 - left / B, w = w0 * w0 * (3 - 2 * w0);
+        let dot = 0; if (isQ) for (let j = 0; j < 4; j++) dot += a[j] * b[j];
+        for (let j = 0; j < n; j++) a[j] = a[j] * (1 - w) + (isQ && dot < 0 ? -b[j] : b[j]) * w;
+        if (isQ) { const l = Math.hypot(a[0], a[1], a[2], a[3]) || 1; for (let j = 0; j < 4; j++) a[j] /= l; }
+      }
+      times[i] = i / fps; vals.set(a, i * n);
+    }
+    return new (tr0.constructor)(tr0.name, times, vals);
+  });
+  return new THREE.AnimationClip(name, total, tracks);
+}
+// 殭屍跳＋L（2026-12-08 使用者選 B「身體歪斜、不對稱」）：左手整段垂著跟著身體甩、身體與頭往左歪、落地時左膝軟掉往下沉
+//   全部是在原本 Zombie Attack (1) 上疊加的骨頭旋轉；角度方向用休息姿勢把「角色空間的軸」換到每根骨頭自己的座標
+function zombieSlam(c, base, Z, T) {
+  base.updateMatrixWorld(true);
+  const rq = new THREE.Quaternion(); base.getWorldQuaternion(rq);
+  const axis = (bone, v) => { const b = base.getObjectByName('mixamorig' + bone); if (!b) return null; const q = new THREE.Quaternion(); b.getWorldQuaternion(q); return v.clone().applyQuaternion(rq).applyQuaternion(q.invert()).normalize(); };
+  const FWD = new THREE.Vector3(0, 0, 1), SIDE = new THREE.Vector3(1, 0, 0), UP = new THREE.Vector3(0, 1, 0);
+  const ss = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+  const D = c.duration, imp = T.impact;
+  const lean = t => ss(t / 0.35) * (1 - 0.5 * ss((t - imp - 0.35) / 0.5));                     // 歪：起跳就歪，落地後回一半
+  const buck = t => { const u = t - imp; return u < 0 ? 0 : ss(u / 0.08) * (1 - ss((u - 0.25) / 0.45)); };   // 落地腿軟：很快沉下去，再慢慢撐起來
+  const flop = t => { const u = t - imp; return u < 0 ? 0 : Math.exp(-u * 4) * Math.sin(u * 15); };          // 落地後垂著的手甩兩下
+  const hang = t => ss(t / 0.15) * (1 - ss((t - (D - 0.3)) / 0.3));                               // 左手垂下的比例（頭尾融合回原動作）
+  const rot = { // 骨頭: [[角色空間軸, 角度(度), 曲線]...]
+    Hips: [[FWD, -Z.hips, lean]],
+    Spine: [[FWD, -Z.spine, lean]], Spine1: [[FWD, -Z.spine, lean]], Spine2: [[FWD, -Z.spine, lean]],
+    Neck: [[FWD, -Z.head * 0.4, lean]], Head: [[FWD, -Z.head, lean], [SIDE, Z.nod, buck]],
+    LeftUpLeg: [[SIDE, -Z.knee * 0.6, buck]], LeftLeg: [[SIDE, Z.knee, buck]],
+    RightUpLeg: [[SIDE, -Z.knee * 0.25, buck]], RightLeg: [[SIDE, Z.knee * 0.4, buck]],
+  };
+  const dq = new THREE.Quaternion(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion();
+  const HANG = { LeftForeArm: [SIDE, -12] };                                                     // 垂著的手：肩、手肘用休息姿勢（手肘微彎）；上臂另外算成朝地面垂（見下面）
+  const hangQ = bone => { const b = base.getObjectByName('mixamorig' + bone); if (!b) return null; const r = b.quaternion.clone(), h = HANG[bone];
+    if (h) { const ax = axis(bone, h[0]); if (ax) r.multiply(new THREE.Quaternion().setFromAxisAngle(ax, h[1] * Math.PI / 180)); } return r; };
+  const fps = 30, N = Math.round(D * fps);
+  c.tracks = c.tracks.map(tr => {
+    const m = /^mixamorig(\w+)\.(quaternion|position)$/.exec(tr.name); if (!m) return tr;
+    const bone = m[1], isArm = /^Left(Shoulder|ForeArm|Hand)$/.test(bone);
+    if (m[2] === 'position') {
+      if (bone !== 'Hips') return tr;
+      const it = tr.createInterpolant(), y0 = tr.values[1], times = new Float32Array(N + 1), vals = new Float32Array((N + 1) * 3);
+      for (let i = 0; i <= N; i++) { const t = i / fps, v = it.evaluate(t); times[i] = t; vals.set([v[0] + y0 * Z.side * lean(t), v[1] - y0 * Z.drop * buck(t), v[2]], i * 3); }
+      return new THREE.VectorKeyframeTrack(tr.name, times, vals);
+    }
+    const list = (rot[bone] || []).map(([v, deg, fn]) => [axis(bone, v), deg * Math.PI / 180, fn]).filter(x => x[0]);
+    if (!list.length && !isArm) return tr;
+    const it = tr.createInterpolant(), di = isArm && hangQ(bone), times = new Float32Array(N + 1), vals = new Float32Array((N + 1) * 4);
+    for (let i = 0; i <= N; i++) {
+      const t = i / fps; q.fromArray(it.evaluate(t));
+      if (di) { q2.copy(di); q.slerp(q2, hang(t)); }
+      for (const [ax, ang, fn] of list) { dq.setFromAxisAngle(ax, ang * fn(t)); q.multiply(dq); }
+      times[i] = t; vals.set(q.toArray(), i * 4);
+    }
+    return new THREE.QuaternionKeyframeTrack(tr.name, times, vals);
+  });
+  // 上臂：每一格照身體實際的姿勢算，讓手永遠朝地面垂（身體彎下去時才不會往後翹），落地時再往前甩兩下
+  const ai = c.tracks.findIndex(t => t.name === 'mixamorigLeftArm.quaternion'), arm0 = base.getObjectByName('mixamorigLeftArm');
+  if (ai >= 0 && arm0) {
+    const rig = SkeletonUtils.clone(base), mx = new THREE.AnimationMixer(rig); mx.clipAction(c).play();
+    const arm = rig.getObjectByName('mixamorigLeftArm'), rr = new THREE.Quaternion(), pw = new THREE.Quaternion(), w = new THREE.Quaternion();
+    rig.updateMatrixWorld(true); rig.getWorldQuaternion(rr);
+    const restRel = rq.clone().invert().multiply(arm0.getWorldQuaternion(new THREE.Quaternion()));
+    const down = new THREE.Quaternion().setFromAxisAngle(FWD, -Z.hang * Math.PI / 180), sw = new THREE.Quaternion();
+    const it = c.tracks[ai].createInterpolant(), times = new Float32Array(N + 1), vals = new Float32Array((N + 1) * 4);
+    for (let i = 0; i <= N; i++) {
+      const t = i / fps; mx.setTime(t); rig.updateMatrixWorld(true); arm.parent.getWorldQuaternion(pw);
+      sw.setFromAxisAngle(SIDE, -Z.flop * Math.PI / 180 * flop(t));
+      w.copy(rr).multiply(sw).multiply(down).multiply(restRel);                                   // 想要的上臂世界方向
+      q2.copy(pw.invert()).multiply(w);                                                          // 換回上臂自己的旋轉
+      q.fromArray(it.evaluate(t)).slerp(q2, hang(t)); times[i] = t; vals.set(q.toArray(), i * 4);
+    }
+    mx.stopAllAction(); mx.uncacheRoot(rig);
+    c.tracks[ai] = new THREE.QuaternionKeyframeTrack(c.tracks[ai].name, times, vals);
+  }
+  return c;
 }
 function hoverKick(c) {
   const tr = c.tracks.find(t => /Hips\.position$/.test(t.name)); if (!tr) return c;
@@ -294,13 +381,15 @@ async function loadRig() {
         A.clips[n] = c;
       }
       if (A.kick && A.clips[A.kick.combo] && A.clips[A.kick.fin]) {   // 這個角色有自己的 12 連擊：換掉共用的拳（連段＝combo、終結技＝clashR）
-        const both = c => A.kick.both ? joinClips(c, mirrorClip(c, 'm'), 'combo') : c;   // both：只有一隻手的動作 → 接上左右相反版（右、左兩拳）
+        // both：只有一隻手的動作 → 剪出「蓄 → 打 → 收一點」那段 [a, b]，接成 右、左（相反版）、右 三拳；
+        //   第三拳和第一拳姿勢一樣 → 連段循環跳回去時不會跳（2026-12-08 使用者：前 11 下太僵硬）
+        const KB = A.kick.both, both = c => { if (!KB) return c; const r = cutClip(c, KB.cut[0], KB.cut[1], 'r'); return seqClip([r, mirrorClip(r, 'l'), r], 'combo'); };
         A.clips.combo = A.kick.hover === false ? both(A.clips[A.kick.combo].clone()) : hoverKick(A.clips[A.kick.combo].clone()); A.clips.combo.name = 'combo';
         A.clips.clashR = A.clips[A.kick.fin].clone(); A.clips.clashR.name = 'clashR';
-        A.comboHits = A.kick.hits || findPunches(A.kick.both ? both(clips[A.kick.combo]) : clips[A.kick.combo], A.kick.part || 'Foot');   // hits：自己指定每一拳打到的時間（自動找會在接縫多抓到兩下）
+        A.comboHits = KB ? [0, 1, 2].map(i => ({ t: (KB.cut[1] - KB.cut[0]) * i + KB.hit - KB.cut[0], side: i === 1 ? -1 : 1 })) : A.kick.hits || findPunches(A.kick.both ? both(clips[A.kick.combo]) : clips[A.kick.combo], A.kick.part || 'Foot');   // hits：自己指定每一拳打到的時間（自動找會在接縫多抓到兩下）
         A.finImpact = findImpact(clips[A.kick.fin], 'reach');
       }
-      if (A.kick && A.kick.slam && A.clips[A.kick.slam]) { A.clips.slamMove = A.clips[A.kick.slam].clone(); A.clips.slamMove.name = 'slamMove'; A.slamT = slamTimes(typeof RIG_CLIPS[A.kick.slam].custom === 'object' ? RIG_CLIPS[A.kick.slam].custom : FLIP_SRC, A.clips.slamMove.duration); }   // 下墜重擊的三個時間點跟著該動作自己的設定
+      if (A.kick && A.kick.slam && A.clips[A.kick.slam]) { A.clips.slamMove = A.clips[A.kick.slam].clone(); A.clips.slamMove.name = 'slamMove'; A.slamT = slamTimes(typeof RIG_CLIPS[A.kick.slam].custom === 'object' ? RIG_CLIPS[A.kick.slam].custom : FLIP_SRC, A.clips.slamMove.duration); if (A.kick.zombie && !/zslam=off/.test(location.search)) zombieSlam(A.clips.slamMove, A.base, A.kick.zombie, A.slamT); }   // 下墜重擊的三個時間點跟著該動作自己的設定
       if (A.idle && A.clips[A.idle.clip]) { const [i0, ip] = A.idle.loop || [0, A.clips[A.idle.clip].duration]; A.clips.idle = loopClip(A.clips[A.idle.clip], i0, ip, 'idle', 0.4); }   // 自己的平常姿勢（接縫用 0.4 秒融合）
       if (A.run && A.clips[A.run.clip]) {                // 這個角色有自己的跑步：直跑循環＋轉身（左、右）
         const src = A.clips[A.run.clip], [l0, lp] = A.run.loop || [0, src.duration];

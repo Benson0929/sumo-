@@ -345,18 +345,20 @@ export const F2_SLASH_GOLD = [0.45, 0.30, 0.03].map((d, k) => d + ([1.0, 0.88, 0
 SLASH_BUILD.f2 = { ...SLASH_BUILD.heavy, thick: SLASH_BUILD.heavy.thick * 0.8, opt: { ...SLASH_BUILD.heavy.opt, mainAlpha: 1, mainColor: F2_SLASH_GOLD, edgeColor: F2_SLASH_GOLD, sparkFront: F2_SLASH_GOLD },
   moves: { slam: { thick: 0.4 } } };   // 2026-12-08 使用者：跳＋L（Flip Kick）的刀光細 50%，試玩後再細 20%（0.5 → 0.4）
 // 2026-12-08 使用者：攻擊特效改紫色，先做「霧」「液體」兩種測試版比較（參考圖 dev/f2_purple_ref.jpg）
-//   網址加 ?f2fx=mist（紫霧）或 ?f2fx=liquid（紫色液體）；?f2fx=gold 回到金色。選過會記住（換角色、重新整理都還在）
+//   網址加 ?f2fx=liquid（紫色液體）或 ?f2fx=gold（金色）可以切回舊的測試版；?f2fx=mist 回到定案的紫霧。選過會記住（換角色、重新整理都還在）
 export const F2_PURPLE_DARK = [0.22, 0.04, 0.38], F2_PURPLE_LIGHT = [0.78, 0.45, 1.0];
 export const F2_PURPLE = F2_PURPLE_DARK.map((d, k) => d + (F2_PURPLE_LIGHT[k] - d) * 0.5);
 const F2_FX = (() => {
   try {
     const q = new URLSearchParams(location.search).get('f2fx');
-    if (q) localStorage.setItem('sumo_f2fx', q);
-    return q || localStorage.getItem('sumo_f2fx') || 'gold';
-  } catch { return 'gold'; }
+    if (q) localStorage.setItem('sumo_f2fx2', q);                 // 2026-12-08 定案後換新的記憶名稱，測試時選過的舊版本不再沿用
+    return q || localStorage.getItem('sumo_f2fx2') || 'mist';
+  } catch { return 'mist'; }
 })();
-if (F2_FX === 'mist') SLASH_BUILD.f2.opt = { preset: 'smoke', opacity: 4, mainAlpha: 0.85, mainColor: F2_PURPLE, edgeColor: F2_PURPLE_LIGHT,
-  sparkCount: 0, smokeRGB: [0.62, 0.40, 0.85], smokeAlpha: 0.6, density: 1 };
+// 2026-12-08 使用者定案：紫霧（預設）。煙選「1 淡霧」（煙的濃度約減半，dev/f2_smoke_light_compare.jpg），
+//   刀光要有實體感 → 選「B 實心紫」：亮度 8.6 → 1.6（中間不再發白）、完全不透明、亮邊減半（dev/f2_smoke_solid_compare.jpg）
+if (F2_FX === 'mist') SLASH_BUILD.f2.opt = { preset: 'smoke', opacity: 8, mainAlpha: 1, colorHDR: 1.6, edgeAlpha: 0.5, mainColor: F2_PURPLE, edgeColor: F2_PURPLE_LIGHT,
+  sparkCount: 0, smokeRGB: [0.62, 0.40, 0.85], smokeAlpha: 0.3, density: 0.7 };
 if (F2_FX === 'liquid') SLASH_BUILD.f2.opt = { ...F2_GOLD_VARIANTS.B, mainColor: F2_PURPLE, edgeColor: F2_PURPLE, sparkFront: F2_PURPLE,
   metalDark: [0.20, 0.04, 0.33], metalLight: [0.85, 0.6, 1.0] };
 export const PRESETS = {
