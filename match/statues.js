@@ -10,6 +10,7 @@ import { setBearersVisible } from './bearers.js';
 import { PV_SUPPORT } from './arena.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
+import { simplifyModel } from '../shared/simplify.js';
 
 // 銅綠斑駁的貼圖（畫在 canvas 上）：底色偏暗的青綠，混一些銅褐色斑塊
 function patinaTexture() {
@@ -199,7 +200,12 @@ export function initStatues({ FLOOR, floorApply, scene, fromUV, platform }) {
   const group = new THREE.Group(); scene.add(group);
   const rigs = [];
   let built = false, model = null, loadFail = BOX || PRIM, last = performance.now();
-  if (!loadFail) new GLTFLoader().load('assets/statues/statue.glb', g => { model = g.scene; }, undefined, e => { console.warn('[statues] load fail', e); loadFail = true; });
+  if (!loadFail) new GLTFLoader().load('assets/statues/statue.glb', async g => {
+    // 效能（2026-12-08，使用者看過對比圖後同意）：面數減半，遊戲／中景／近看都看不出差別，約省 1.8 ms。?slod=1 看原版
+    const r = parseFloat(new URLSearchParams(location.search).get('slod') ?? '0.5');
+    if (r < 1) try { await simplifyModel(g.scene, r); } catch (e) { console.warn('[statues] simplify fail', e); }
+    model = g.scene;
+  }, undefined, e => { console.warn('[statues] load fail', e); loadFail = true; });
   window.__statues = { rigs, satU };
   (function tick() {
     setBearersVisible(false);                                   // 扛擂台的人會重建，每格都確認藏著

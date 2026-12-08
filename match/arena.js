@@ -33,7 +33,7 @@ renderer.shadowMap.enabled = true;
 export const diag = { gl: 0, cam: 0, pos: 0 };
 renderer.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); diag.gl++; });      // 允許瀏覽器之後把繪圖環境還回來
 renderer.domElement.addEventListener('webglcontextrestored', () => { diag.gl += 1000; });
-renderer.shadowMap.type = THREE.PCFShadowMap;      // 效能：比柔邊版少取樣很多次（整片平台每個像素都要算陰影）
+renderer.shadowMap.type = THREE.BasicShadowMap;    // 效能：2026-12-08 使用者看過對比圖選「陰影硬邊」（原本 PCF：每個像素多取樣幾次讓邊緣柔一點；整片平台每個像素都要算陰影）
 renderer.shadowMap.autoUpdate = false;             // 效能：陰影每兩格更新一次（見 draw）
 document.body.appendChild(renderer.domElement);
 // ---- 畫面質感（後製）：調色用 CSS 濾鏡套在畫布上，顆粒和暗角是蓋在畫面上的一層，不進 WebGL，幾乎不花效能。
@@ -302,7 +302,7 @@ function makeWoodTex() {
     g.addColorStop(0, 'rgba(30,14,5,0.55)'); g.addColorStop(1, 'rgba(30,14,5,0)'); c.fillStyle = g; c.beginPath(); c.ellipse(x, y, r * 2.4, r, 0, 0, Math.PI * 2); c.fill();
   }
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(0.45, 2.2);
-  t.anisotropy = renderer.capabilities.getMaxAnisotropy(); return t;
+  t.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy()); return t;   // 效能：2026-12-08 斜看的貼圖過濾 16 → 4（使用者看過對比圖）
 }
 export function makeHeriTex() {                                    // 榻榻米布邊的織紋：深色底上一排排暗金色的菱形小紋，加上使用過的痕跡
   const W = 1024, H = 64, cv = document.createElement('canvas'); cv.width = W; cv.height = H;   // 很長的一條（32 個菱形），每一段的磨損都不一樣
@@ -347,7 +347,7 @@ export function makeHeriTex() {                                    // 榻榻米�
     c.putImageData(im, 0, 0);
   }
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.anisotropy = renderer.capabilities.getMaxAnisotropy(); return t;
+  t.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy()); return t;   // 效能：2026-12-08 斜看的貼圖過濾 16 → 4（使用者看過對比圖）
 }
 const slabSide = new THREE.MeshStandardMaterial({ color: 0xffffff, map: makeWoodTex(), roughness: 0.62, envMapIntensity: 0.5 });   // 木框、底樑
 const slabDark = new THREE.MeshStandardMaterial({ color: 0x120c08, roughness: 0.95 });                                           // 兩層木頭之間內縮的暗層
@@ -458,10 +458,10 @@ export function loadTatami() {
         d[k * 4] = (nx / L * 0.5 + 0.5) * 255; d[k * 4 + 1] = (ny / L * 0.5 + 0.5) * 255; d[k * 4 + 2] = (nz / L * 0.5 + 0.5) * 255; d[k * 4 + 3] = 255;
       }
     });
-    const rghCv = mk(d => { for (let k = 0; k < n; k++) { const r = Math.max(0, Math.min(1, R[k])) * 255; d[k * 4] = d[k * 4 + 1] = d[k * 4 + 2] = r; d[k * 4 + 3] = 255; } });
-    const tex = (cv, srgb) => { const t = new THREE.CanvasTexture(cv); t.wrapS = THREE.RepeatWrapping; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
+    const tex = (cv, srgb) => { const t = new THREE.CanvasTexture(cv); t.wrapS = THREE.RepeatWrapping; t.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy()); if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
     for (const k of ['map', 'normalMap', 'roughnessMap']) if (slabTop[k]) slabTop[k].dispose();   // 重新產生時先釋放舊的貼圖
-    slabTop.map = tex(colCv, true); slabTop.normalMap = tex(nrmCv); slabTop.roughnessMap = tex(rghCv);
+    slabTop.map = tex(colCv, true); slabTop.normalMap = tex(nrmCv);
+    slabTop.roughnessMap = null; slabTop.roughness = 0.9;   // 效能：2026-12-08 草蓆光澤貼圖拿掉、改固定 0.9（使用者看過對比圖；草蓆本來就霧面，看不出差別）
     slabTop.normalScale.setScalar(P.tatamiBump ?? 1); slabTop.needsUpdate = true;
     loadDone.mat = true;
   });
@@ -474,7 +474,7 @@ slabWedge.castShadow = slabWedge.receiveShadow = true; platform.add(slabWedge);
 const slabGap = new THREE.Mesh(undefined, slabDark), slabBeam = new THREE.Mesh(undefined, slabSide);   // 內縮的暗層、底樑（含一排樑頭）
 for (const m of [slabGap, slabBeam]) { m.receiveShadow = m.castShadow = true; platform.add(m); }
 const matsMesh = new THREE.Mesh(undefined, slabTop);           // 25 塊墊子合成一個物件（一次繪製）
-matsMesh.receiveShadow = matsMesh.castShadow = true;
+matsMesh.receiveShadow = true; matsMesh.castShadow = false;   // 效能：2026-12-08 草蓆不畫進陰影圖（底座照樣投影，神像上的影子不變）
 platform.add(matsMesh);
 const strawMesh = new THREE.Mesh(undefined, new THREE.MeshStandardMaterial({ color: 0xb8402c, roughness: 0.75, side: THREE.DoubleSide }));   // 散落、翹起的草稈
 strawMesh.receiveShadow = true; platform.add(strawMesh);
