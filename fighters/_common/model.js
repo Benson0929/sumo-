@@ -34,7 +34,9 @@ export const CHAR_SPEC = { fighter1: { file: 'fighter1v2', size: 2.05 / 1.85, he
   // kick：12 連擊改成踢（2026-12-08 使用者）：前 11 下用 Kicking 的左右兩腳輪流（停在空中踢），停頓後第 12 下用 Goalkeeper Drop Kick
   fighter2: { file: 'fighter3', size: 1.80 / 1.85, slash: 'f2', kick: { combo: 'f2kick', fin: 'f2fin', slam: 'f2flip',
     finT: { from: 0.13, cock: 0.40, hit: 0.62, wind: 0.42, snap: 0.22, hold: 0.7 }, gap: 1.55 },   // gap：12 連擊時兩人的距離（公尺；出拳的是 1.1，踢的腳伸得遠，太近會穿進對手身體）
-    run: { clip: 'f2sprint', loop: [0, 0.5], turn: [0.3, 1.0] } } };   // 跑步（2026-12-08 使用者）：Sprint Turn 開頭直跑的一步循環當普通跑步；方向急轉時播後段的轉身（往右轉用左右相反版）   // 第 12 腳（Drop Kick 原檔秒數）：from 球已放下、cock 腳拉到最後面、hit 腳踢到最高；wind 蓄力、snap 出腳、hold 收招各幾秒   // slam：跳＋L（下墜重擊）的動作換成 Flip Kick；開場落地照舊
+    run: { clip: 'f2sprint', loop: [0, 0.5], turn: [0.3, 1.0] },
+    jabs: { jab1: 'f2round', jab2: ['f2round', 'mirror'], jab3: 'f2mma', strong: 'f2strong' },   // J 三段（2026-12-08 使用者）：Roundhouse 右、左各一下，最後 Mma Kick；L：Kicking (1)
+    win: { strong: { start: 0.45, charge: 0.72 } } } };   // L 的蓄力停在起跳前蹲最低（0.72 秒），放開才跳起來踢   // 跑步（2026-12-08 使用者）：Sprint Turn 開頭直跑的一步循環當普通跑步；方向急轉時播後段的轉身（往右轉用左右相反版）   // 第 12 腳（Drop Kick 原檔秒數）：from 球已放下、cock 腳拉到最後面、hit 腳踢到最高；wind 蓄力、snap 出腳、hold 收招各幾秒   // slam：跳＋L（下墜重擊）的動作換成 Flip Kick；開場落地照舊
 export const FOE_MODE = new URLSearchParams(location.search).get('foe');
 const P_SPEC = CHAR_SPEC[CHAR_MODE] || null, C_SPEC = new URLSearchParams(location.search).get('view') === 'character' ? null : CHAR_SPEC[FOE_MODE] || null;   // 角色預覽沒有對手，不用讀
 // 動作檔對照表。lockY：連上下位移也鎖住（跳躍、下墜、爬上來的高度由遊戲物理控制）
@@ -68,7 +70,10 @@ const RIG_CLIPS = {
   f2kick: { file: 'f2_kick', stand: 139.5 },     // 鬥士二 12 連擊的前 11 下：Kicking（跳起的左、右前踢，循環）
   f2fin:  { file: 'f2_dropkick', stand: 139.5 },               // 鬥士二 12 連擊的第 12 下：Goalkeeper Drop Kick
   f2flip: { file: 'f2_flipkick', custom: FLIP_SRC, stand: 139.5 },
-  f2sprint: { file: 'f2_sprint', stand: 139.5 },               // 鬥士二的跑步：Sprint Turn（衝刺中往左轉約 50°，1 秒） // 鬥士二的跳＋L：Flip Kick（後空翻踢，處理方式同 Jump Attack）
+  f2sprint: { file: 'f2_sprint', stand: 139.5 },
+  f2round:  { file: 'f2_roundhouse', stand: 139.5 },            // 鬥士二 J 第一、二段：Roundhouse Kick（右腳；第二段用左右相反版）
+  f2mma:    { file: 'f2_mma', stand: 139.5 },                   // 鬥士二 J 第三段：Mma Kick
+  f2strong: { file: 'f2_strong', stand: 139.5 },                // 鬥士二 L（重擊）：Kicking (1)（蹲低 → 跳起右腳踢 → 落地蹲低）               // 鬥士二的跑步：Sprint Turn（衝刺中往左轉約 50°，1 秒） // 鬥士二的跳＋L：Flip Kick（後空翻踢，處理方式同 Jump Attack）
 };
 for (const s of ['L', 'R']) for (const [cc, mx] of [['Thumb', 'Thumb'], ['Index', 'Index'], ['Mid', 'Middle'], ['Ring', 'Ring'], ['Pinky', 'Pinky']])
   for (let i = 1; i <= 3; i++) CC_TO_MIXAMO[`${s}_${cc}${i}`] = `${s === 'L' ? 'Left' : 'Right'}Hand${mx}${i}`;
@@ -166,6 +171,8 @@ async function loadRig() {
         }
         if (spec.kick) A.kick = spec.kick;
         if (spec.run) A.run = spec.run;
+        if (spec.jabs) A.jabs = spec.jabs;
+        if (spec.win) A.win = spec.win;
         who.alt = A; who.kickCombo = !!spec.kick; who.size = spec.size; who.heavy = !!spec.heavy; who.slashBuild = spec.slash || (spec.heavy ? 'heavy' : null);   // 刀光體型（fx/slashvfx.js 的 SLASH_BUILD）
       }
       catch (err) { console.warn(`角色 ${spec.file}.fbx 載入失敗，改用道服角色`, err); }
@@ -267,6 +274,14 @@ async function loadRig() {
         const y0 = hipYaw(A.clips.turnL, 0); A.turnYaw = [];
         for (let i = 0; i <= Math.round((u1 - u0) * 30); i++) { let d = hipYaw(A.clips.turnL, i / 30) - y0; A.turnYaw.push(Math.atan2(Math.sin(d), Math.cos(d))); }
         A.turnDur = u1 - u0; A.turnTotal = A.turnYaw[A.turnYaw.length - 1];
+      }
+      if (A.jabs) {                                       // 這個角色自己的 J 三段：換掉共用的 jab1～3，命中時間自己算（腳伸到最前面）
+        A.impact = {};
+        for (const [n, v] of Object.entries(A.jabs)) {
+          const [src, mode] = Array.isArray(v) ? v : [v]; if (!A.clips[src]) continue;
+          A.clips[n] = mode === 'mirror' ? mirrorClip(A.clips[src], n) : A.clips[src].clone(); A.clips[n].name = n;
+          A.impact[n] = findImpact(clips[src], 'reach');      // 左右相反只是換腳，時間一樣
+        }
       }
       if (A.clips.combo) { A.clips.comboB = A.clips.combo.clone(); A.clips.comboB.name = 'comboB'; }
       A.base.animations = [];
@@ -374,9 +389,10 @@ function pickClip(f) {
     r.amp = m.def.amp || 1;
   } else if (m && m.id === 'strong') {
     if (m.phase === 'startup' || m.phase === 'charge') {              // 蓄力：上勾拳的蓄勢姿勢慢慢往後拉，停在出拳前
-      const imp = rigAssets.impact.strong ?? 0.5;
-      Object.assign(r, { want: 'strong', key: 'strong' + m.uid, loop: false, ts: 0.35, startAt: Math.max(0, imp - 0.35), fade: 0.08 });
-      r.charge = imp - 0.1;
+      const ow = f.alt && f.alt.win && f.alt.win.strong;                 // 角色自己的 L（鬥士二：蹲低停住蓄力）
+      const imp = (f.alt && f.alt.impact && f.alt.impact.strong) ?? rigAssets.impact.strong ?? 0.5;
+      Object.assign(r, { want: 'strong', key: 'strong' + m.uid, loop: false, ts: 0.35, startAt: ow ? ow.start : Math.max(0, imp - 0.35), fade: 0.08 });
+      r.charge = ow ? ow.charge : imp - 0.1;
     } else attack('strong', m, 0.04);
   } else if (m && m.id === 'slam') {
     Object.assign(r, { want: f.alt && f.alt.slamT ? 'slamMove' : 'slam', key: 'slam' + m.uid, loop: false, fade: 0.08, slam: m.phase });   // 鬥士二：Flip Kick
@@ -397,8 +413,11 @@ function pickClip(f) {
   //   起手：從命中前 0.3 秒開始播（保留蓄勢的動作），加速到剛好在判定開始時打到最遠
   //   收招：從命中點往後播 0.4 秒（把手腳收回來），長度配合招式的判定＋收招時間，之後接下一段或待機
   function attack(name, mv, lead) {
-    const n = C[name] ? name : 'jab1', imp = rigAssets.impact[n] ?? 0.3, win = RIG_CLIPS[n] && RIG_CLIPS[n].win;
-    const start = win ? win.start : Math.max(0, imp - 0.3), follow = win ? win.end - imp : Math.min(0.4, C[n].duration - imp);
+    const own = f.alt && f.alt.impact && f.alt.impact[name] != null;   // 角色自己的動作（鬥士二的踢）：用自己的命中時間，不套共用動作的視窗、放大
+    const n = C[name] || own ? name : 'jab1', imp = own ? f.alt.impact[n] : rigAssets.impact[n] ?? 0.3, win = !own && RIG_CLIPS[n] && RIG_CLIPS[n].win;
+    const dur = own ? f.alt.clips[n].duration : C[n].duration;
+    const ow = own && f.alt.win && f.alt.win[n];
+    const start = ow ? ow.charge : win ? win.start : Math.max(0, imp - 0.3), follow = win ? win.end - imp : Math.min(0.4, dur - imp);
     const elapsed = mv.phase === 'startup' ? mv.pt : lead;         // 中途接上時（例如連段）不要重播起手
     const ts1 = Math.max(1, Math.min(6, (imp - start) / Math.max(0.04, lead)));
     const ts2 = Math.max(0.8, Math.min(3.2, follow / ((mv.def.active || 0.1) + (mv.def.recovery || 0.3))));
@@ -406,7 +425,8 @@ function pickClip(f) {
     // 收手動作剛好播到招式結束（打空、被擋時收招較久，動作就放慢），不會提早播完後定格
     const rec = (mv.def.whiff && !mv.hit ? mv.def.whiff + (mv.wl || 0) : mv.def.recovery || 0.3) + (mv.extraLag || 0);
     const left = mv.phase === 'recovery' ? rec - mv.pt : mv.phase === 'active' && mv.def.active < 5 ? mv.def.active - mv.pt + rec : null;
-    r.atk = { left, imp, ts1, ts2, start, end: imp + follow, amp: mv.def.amp || (RIG_CLIPS[n] && RIG_CLIPS[n].amp) || 1, legsOnly: !!(RIG_CLIPS[n] && RIG_CLIPS[n].ampLegsOnly) };
+    if (ow && mv.phase !== 'startup' && mv.phase !== 'charge') r.jumpTo = imp - (ow.lead ?? 0.12);   // 放開就打中：動畫直接接到快踢到的姿勢（中間起跳的部分來不及播）
+    r.atk = { left, imp, ts1, ts2, start, end: imp + follow, amp: own ? 1 : mv.def.amp || (RIG_CLIPS[n] && RIG_CLIPS[n].amp) || 1, legsOnly: !own && !!(RIG_CLIPS[n] && RIG_CLIPS[n].ampLegsOnly) };
   }
 }
 // 誇大攻擊動作：以待機姿勢為基準，把上半身、手臂、腿的旋轉幅度乘上 animAmp
@@ -646,6 +666,9 @@ export function updateModel(f, dt, spinX, spinY) {
     if (M.pose && !hard) { (M.snap ??= new Float32Array(M.pose.length)).set(M.pose); M.blendT = 0; M.blendDur = Math.max(0.05, fade * (r.atk ? 0.8 : BLEND_K)); }   // 出招的過渡要短，命中時拳頭才伸得直
     else M.blendDur = 0;
     M.cur = act;
+  }
+  if (r.jumpTo !== undefined && M.cur.time < r.jumpTo) {                  // 跳到指定的時間點：直接切過去（打中就停格，停格中過渡會卡在原本的姿勢）
+    M.cur.time = r.jumpTo; M.blendDur = 0;
   }
   if (r.want === 'run') M.cur.timeScale = r.ts;                           // 跑步速度跟著移動速度
   if (r.climbT !== undefined) { M.cur.time = r.climbT; M.cur.timeScale = 0; }
