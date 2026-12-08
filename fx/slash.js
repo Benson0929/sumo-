@@ -10,7 +10,8 @@ import { loadSlashVfx, SlashVfx, SLASH_MOVES, SLASH_BUILD, ringCenterDeg } from 
 
 let platform, FX_GLOW = 4.6;
 // 測試中：移植自 Unity 的刀光（fx/slashvfx.js）。網址加 ?slash=blur（透明空間模糊）／light／smoke 就換成新的，不加維持舊的月牙
-const VFX = new URLSearchParams(location.search).get('slash');
+// 2026-12-07：預設用「光」版（鬥士一定案的樣子）；?slash=off 回到舊月牙
+const VFX = (q => q === 'off' ? null : (q || 'light'))(new URLSearchParams(location.search).get('slash'));
 let vfxAssets = null;
 const _sd = new THREE.Vector3();
 // 影子投影方向（擂台座標）：跟擂台頂燈一樣直直往下 → 刀光正下方的地板變暗（像角色腳下的影子）
