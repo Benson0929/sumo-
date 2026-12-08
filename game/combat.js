@@ -62,6 +62,7 @@ export const isInvuln = f => f.invuln > 0 ||
 // 出招序號 → S.moveSeq
 // 角色專屬的招式時間：第一個鬥士手長，輕拳一、二段起手慢幾格、輕拳打空多幾格破綻（su、wl 單位：秒）
 export function moveTune(f, id) {
+  if (f.kickCombo) return { su: id === 'jab1' || id === 'jab2' ? P.f2JabSU / 60 : 0, wl: 0 };   // 鬥士二：J 一、二段是迴旋踢，起手慢幾格（2026-12-08 使用者「踢得太急」→ A）
   if (!f.heavy) return { su: 0, wl: 0 };
   return { su: id === 'jab1' || id === 'jab2' ? P.f1JabSU / 60 : 0, wl: id === 'jab1' || id === 'jab2' || id === 'jab3' ? P.f1Whiff / 60 : 0 };
 }

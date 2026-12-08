@@ -16,7 +16,7 @@ export const DEFAULTS = {
   kbScale: 1, kbH: 0.75, kbV: 1.2, dmgScale: 1, hitstunScale: 1, blastDist: 22, ledgeWait: 3, ledgeSlow: 0.5, roundsToWin: 2,
   cpuLevel: 1,
   platW: 13.1, platD: 7.8, thick: 0.35, heriH: 0.03, tatamiWear: 0.14, tatamiMess: 0.6, matWave: 0.05, matDamage: 0.4,
-  openDark: 0, openPop: 0.5, colFlash: 1, colLean: 1, koFx: 1, koFxN: 12000, koFxTime: 3.4, koFxSpread: 1, bibSway: 1, bibFreq: 2.2, bibDamp: 0.35, tailSway: 1, tailFreq: 1.6, tailDamp: 0.3, f1Spd: 0.9, f1JabSU: 2, f1Whiff: 3, skSway: 1, skFoot: 1, skFreq: 1.6, skDamp: 0.4, f1Oil: 0.12, f1Sss: 0.4, f1Sheen: 0.4, f1Leather: 0.35, f1Rim: 0.35, f1Fill: 0.35, f1Shadow: 0.65, f1Muscle: 1, f1Cav: 0.5, f1Env: 0.55, cvLight: 0.5, fxGrade: 1, fxSat: 0.91, fxCon: 1.27, fxBri: 1.08, fxHue: -7, tatamiBump: 1.1, tatamiTone: 0.52, rimLight: 0.4, haze: 0.1, dust: 0.05, hiGlow: 0.05, hiT: 1.5, ripple: 1, slash: 1, armGhost: 1, slashCol: '#ff7ab4', fxGrain: 0.04, fxVig: 0.25, f1HatRed: 1, f1Pinky: 1, f1PinkySpread: 0, f1PinkyLift: 1, f1Vein: 0, f1Pore: 0,   /* 鬥士材質的數值：2026-11-20 使用者在角色預覽裡親自調好的 */
+  openDark: 0, openPop: 0.5, colFlash: 1, colLean: 1, koFx: 1, koFxN: 12000, koFxTime: 3.4, koFxSpread: 1, bibSway: 1, bibFreq: 2.2, bibDamp: 0.35, tailSway: 1, tailFreq: 1.6, tailDamp: 0.3, f1Spd: 0.9, f1JabSU: 2, f1Whiff: 3, f2JabSU: 4, skSway: 1, skFoot: 1, skFreq: 1.6, skDamp: 0.4, f1Oil: 0.12, f1Sss: 0.4, f1Sheen: 0.4, f1Leather: 0.35, f1Rim: 0.35, f1Fill: 0.35, f1Shadow: 0.65, f1Muscle: 1, f1Cav: 0.5, f1Env: 0.55, cvLight: 0.5, fxGrade: 1, fxSat: 0.91, fxCon: 1.27, fxBri: 1.08, fxHue: -7, tatamiBump: 1.1, tatamiTone: 0.52, rimLight: 0.4, haze: 0.1, dust: 0.05, hiGlow: 0.05, hiT: 1.5, ripple: 1, slash: 1, armGhost: 1, slashCol: '#ff7ab4', fxGrain: 0.04, fxVig: 0.25, f1HatRed: 1, f1Pinky: 1, f1PinkySpread: 0, f1PinkyLift: 1, f1Vein: 0, f1Pore: 0,   /* 鬥士材質的數值：2026-11-20 使用者在角色預覽裡親自調好的 */
   cineOn: 1, cineDist: 46, cineH: 4, cineKO: 0.55, koFocus: 2.0,
   platInset: 0.8, wedgeH: 0.6, floorOn: 1, floorKO: 1,
   boxH: 36, boxLight: 1.15, boxWarm: 0.15, boxSoft: 0.35, boxAmbient: 0.9, underGlow: 0, bearSync: 0.85,
@@ -66,7 +66,7 @@ export const GROUPS = [
     skSway: ['身體動時裙襬甩動的幅度（0 = 不甩）', 0, 3, 0.05], skFoot: ['腳踢出去時把裙襬頂起來的程度', 0, 2, 0.05],
     skFreq: ['彈性（越大越硬）', 0.6, 4, 0.1], skDamp: ['阻尼（越大越快停）', 0.1, 1, 0.05] }],
   ['第一個鬥士的平衡（手長的代價）', {
-    f1Spd: ['移動速度倍率（1 = 跟其他角色一樣）', 0.7, 1.1, 0.01], f1JabSU: ['輕拳一、二段起手多幾格（每秒 60 格）', 0, 6, 1], f1Whiff: ['輕拳打空多幾格破綻', 0, 8, 1] }],
+    f1Spd: ['移動速度倍率（1 = 跟其他角色一樣）', 0.7, 1.1, 0.01], f1JabSU: ['輕拳一、二段起手多幾格（每秒 60 格）', 0, 6, 1], f1Whiff: ['輕拳打空多幾格破綻', 0, 8, 1], f2JabSU: ['鬥士二 J 一、二段起手多幾格（迴旋踢）', 0, 8, 1] }],
   ['馬尾晃動', {
     tailSway: ['晃動幅度（0 = 不晃）', 0, 2.5, 0.05], tailFreq: ['彈性（越大越硬、擺得越快）', 0.6, 4, 0.1], tailDamp: ['阻尼（越大越快停）', 0.1, 1, 0.05] }],
   ['圍兜下襬晃動', {

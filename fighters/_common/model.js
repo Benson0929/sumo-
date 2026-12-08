@@ -33,10 +33,11 @@ export const CHAR_SPEC = { fighter1: { file: 'fighter1v2', size: 2.05 / 1.85, he
   // 原本的第二個鬥士（銀髮老武士、紫色盔甲，模型檔 fighter2）2026-11-21 使用者決定刪掉，不再出現在選角裡
   // kick：12 連擊改成踢（2026-12-08 使用者）：前 11 下用 Kicking 的左右兩腳輪流（停在空中踢），停頓後第 12 下用 Goalkeeper Drop Kick
   fighter2: { file: 'fighter3', size: 1.80 / 1.85, slash: 'f2', kick: { combo: 'f2kick', fin: 'f2fin', slam: 'f2flip',
-    finT: { from: 0.13, cock: 0.40, hit: 0.62, wind: 0.42, snap: 0.22, hold: 0.7 }, gap: 1.55 },   // gap：12 連擊時兩人的距離（公尺；出拳的是 1.1，踢的腳伸得遠，太近會穿進對手身體）
-    run: { clip: 'f2sprint', loop: [0, 0.5], turn: [0.3, 1.0] },
+    finT: { from: 0.13, cock: 0.40, hit: 0.62, wind: 0.42, snap: 0.22, hold: 0.7 }, gap: 1.55,
+    finAim: { yaw: -0.675, x: 1.51, z: -0.34 } },   // 第 12 腳對準對手：Drop Kick 原檔身體偏在旁邊、腳斜斜踢出去 → 整個人轉 -39°、平移，讓腳尖正好踢在對手身體前緣（2026-12-08 量測）   // gap：12 連擊時兩人的距離（公尺；出拳的是 1.1，踢的腳伸得遠，太近會穿進對手身體）
+    run: { clip: 'f2sprint', loop: [0, 0.5], turn: [0.3, 1.0], cadence: 0.75 },
     jabs: { jab1: 'f2round', jab2: ['f2round', 'mirror'], jab3: 'f2mma', strong: 'f2strong' },   // J 三段（2026-12-08 使用者）：Roundhouse 右、左各一下，最後 Mma Kick；L：Kicking (1)
-    win: { strong: { start: 0.45, charge: 0.72 } } } };   // L 的蓄力停在起跳前蹲最低（0.72 秒），放開才跳起來踢   // 跑步（2026-12-08 使用者）：Sprint Turn 開頭直跑的一步循環當普通跑步；方向急轉時播後段的轉身（往右轉用左右相反版）   // 第 12 腳（Drop Kick 原檔秒數）：from 球已放下、cock 腳拉到最後面、hit 腳踢到最高；wind 蓄力、snap 出腳、hold 收招各幾秒   // slam：跳＋L（下墜重擊）的動作換成 Flip Kick；開場落地照舊
+    win: { strong: { start: 0.45, charge: 0.72, lead: 0.02 } } } };   // L 的蓄力停在起跳前蹲最低（0.72 秒），放開才跳起來踢   // 跑步（2026-12-08 使用者）：Sprint Turn 開頭直跑的一步循環當普通跑步；方向急轉時播後段的轉身（往右轉用左右相反版）   // 第 12 腳（Drop Kick 原檔秒數）：from 球已放下、cock 腳拉到最後面、hit 腳踢到最高；wind 蓄力、snap 出腳、hold 收招各幾秒   // slam：跳＋L（下墜重擊）的動作換成 Flip Kick；開場落地照舊
 export const FOE_MODE = new URLSearchParams(location.search).get('foe');
 const P_SPEC = CHAR_SPEC[CHAR_MODE] || null, C_SPEC = new URLSearchParams(location.search).get('view') === 'character' ? null : CHAR_SPEC[FOE_MODE] || null;   // 角色預覽沒有對手，不用讀
 // 動作檔對照表。lockY：連上下位移也鎖住（跳躍、下墜、爬上來的高度由遊戲物理控制）
@@ -404,7 +405,8 @@ function pickClip(f) {
     r.fadeOut = 0.06;
   } else if (sp > 1.2) {
     const rs = ((f.alt && f.alt.runRaw) || rigAssets.runRaw || 0) * (rigAssets.scale || 1);            // 跑步動作原速時的前進速度
-    Object.assign(r, { want: 'run', key: 'run', ts: rs > 1 ? Math.max(0.45, Math.min(1.9, sp / rs)) : Math.max(0.6, sp / 5.5), yaw: Math.atan2(f.vx, f.vz) });   // 跑步時轉向前進方向
+    const cad = (f.alt && f.alt.run && f.alt.run.cadence) || 1;   // 步頻倍率（鬥士二 0.75：2026-12-08 使用者「腿不用動那麼快」）
+    Object.assign(r, { want: 'run', key: 'run', ts: (rs > 1 ? Math.max(0.45, Math.min(1.9, sp / rs)) : Math.max(0.6, sp / 5.5)) * cad, yaw: Math.atan2(f.vx, f.vz) });   // 跑步時轉向前進方向
     if (f.alt && f.alt.turnYaw) runTurn(f, M, f.alt, r);
   }
   if (M.turn && r.want !== 'turnL' && r.want !== 'turnR') M.turn = null;   // 轉身被別的動作打斷（出招、跳、停下來）
@@ -765,7 +767,11 @@ export function updateModel(f, dt, spinX, spinY) {
   M.pivot.rotation.set(M.punchLean * 0.3 - Math.abs(tw) * 0.2, M.yawOff + (r.spin ? spinY : 0) - tw * 0.7 + M.punchTw * 0.3 * (1 - lk), tw * 0.24);
   // 掛邊、爬上來：把身體往下、往平台方向移，讓雙手剛好搭在平台邊緣（只在掛邊時套用，爬完瞬間取消）
   const hangK = f.ledge ? (f.ledge.climb ? 1 : Math.min(1, f.ledge.t / 0.1)) : 0;
-  M.pivot.position.set(0, BODY_Y + HANG_OFF.y * hangK, HANG_OFF.z * hangK + Math.sin((M.punchLean || 0) * 0.3) * BODY_Y);   // 前傾、後收時把身體補回來：腳留在原地不滑
+  const fa = f.alt && f.alt.kick && f.alt.kick.finAim, finOn = fa && (r.want === 'clashR') ? 1 : 0;   // 第 12 腳的對準：進出都平滑
+  M.finK = (M.finK || 0) + (finOn - (M.finK || 0)) * Math.min(1, dt * 12);
+  const fk = fa ? M.finK : 0;
+  if (fk) M.pivot.rotation.y += fa.yaw * fk;
+  M.pivot.position.set(fa ? fa.x * fk : 0, BODY_Y + HANG_OFF.y * hangK, HANG_OFF.z * hangK + Math.sin((M.punchLean || 0) * 0.3) * BODY_Y + (fa ? fa.z * fk : 0));   // 前傾、後收時把身體補回來：腳留在原地不滑
   M.bobT = (M.bobT || 0) + dt;                                            // 輕微的彈跳：拳擊手不會站死，會在腳尖上輕輕上下
   const bob = legs && !kf ? 0.016 * Math.sin(M.bobT * Math.PI * 2 * 2.8) : 0;
   const stepping = M.feet.some(ft => Math.abs(ft.v) > 0.003 || ft.up > 0.001);
