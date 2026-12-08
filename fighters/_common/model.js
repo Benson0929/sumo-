@@ -25,19 +25,30 @@ export function bindModel(o) { ({ CHAR_VIEW, cpu, fighters, platform, player } =
 // 網址加 ?char=xbot：改用早期版本的 Mixamo 預設人偶（X Bot）；?char=box：最早期的方塊人。拍迭代對比用
 export const CHAR_MODE = new URLSearchParams(location.search).get('char');
 const CHAR_FILES = CHAR_MODE === 'xbot' ? ['character'] : ['gi', 'character'];   // 角色模型檔（assets/ 裡），依序嘗試
+// 「踢腿組」動作（2026-12-08 原本是鬥士二的，使用者要留給鬥士三）：12 連擊踢、跳＋L Flip Kick、跑步 Sprint、J 迴旋踢×2＋MMA、L 跳踢
+//   注意：gap（12 連擊距離）和 finAim（第 12 腳對準）是依模型身材量出來的，換模型要重量（dev/f2kick_shots.js 的 measure、finAim）
+// kick：12 連擊改成踢（2026-12-08 使用者）：前 11 下用 Kicking 的左右兩腳輪流（停在空中踢），停頓後第 12 下用 Goalkeeper Drop Kick
+const KICKER_KIT = { kick: { combo: 'f2kick', fin: 'f2fin', slam: 'f2flip',
+    finT: { from: 0.13, cock: 0.40, hit: 0.62, wind: 0.42, snap: 0.22, hold: 0.7 }, gap: 1.55,
+    finAim: { yaw: -0.675, x: 1.31, z: -0.09 } },   // 第 12 腳對準對手：Drop Kick 原檔身體偏在旁邊、腳斜斜踢出去 → 整個人轉 -39°、平移，讓腳尖正好踢在對手身體前緣（2026-12-08 量測）   // gap：12 連擊時兩人的距離（公尺；出拳的是 1.1，踢的腳伸得遠，太近會穿進對手身體）
+    run: { clip: 'f2sprint', loop: [0, 0.5], turn: [0.3, 1.0], cadence: 0.75 },
+    jabs: { jab1: 'f2round', jab2: ['f2round', 'mirror'], jab3: 'f2mma', strong: 'f2strong' },   // J 三段（2026-12-08 使用者）：Roundhouse 右、左各一下，最後 Mma Kick；L：Kicking (1)
+    win: { strong: { start: 0.45, charge: 0.72, lead: 0.02 } } };   // L 的蓄力停在起跳前蹲最低（0.72 秒），放開才跳起來踢   // 跑步（2026-12-08 使用者）：Sprint Turn 開頭直跑的一步循環當普通跑步；方向急轉時播後段的轉身（往右轉用左右相反版）   // 第 12 腳（Drop Kick 原檔秒數）：from 球已放下、cock 腳拉到最後面、hit 腳踢到最高；wind 蓄力、snap 出腳、hold 收招各幾秒   // slam：跳＋L（下墜重擊）的動作換成 Flip Kick；開場落地照舊
 // ?char=fighter1：玩家用第一個鬥士（牛角飛行帽＋圍兜），對手照舊用道服角色。鬥士的體型放大 F1_SIZE 倍（只是外觀，碰撞範圍不變）
 // 選角：?char= 是玩家的角色、?foe= 是對手的角色（沒寫 = 道服角色）。fighter1：第一個鬥士（第二版身體），fighter1old：舊版
 export const CHAR_SPEC = { fighter1: { file: 'fighter1v2', size: 2.05 / 1.85, heavy: true },   // 第一個鬥士：總高 205 公分（含牛角帽）
   fighter1old: { file: 'fighter1', size: 1.25 },
-  // 第二個鬥士＝前衛老人（模型檔 fighter3）：總高 180 公分（含頭頂髮髻）。道服角色是 185 公分，所以倍率 = 1.80 / 1.85
+  // 第二個鬥士＝2026-12-08 新模型（髒辮、彩色圍巾、SUMO77 褲，模型檔 fighter4；舊的前衛老人是 fighter3）：總高 180 公分。道服角色是 185 公分，所以倍率 = 1.80 / 1.85
   // 原本的第二個鬥士（銀髮老武士、紫色盔甲，模型檔 fighter2）2026-11-21 使用者決定刪掉，不再出現在選角裡
-  // kick：12 連擊改成踢（2026-12-08 使用者）：前 11 下用 Kicking 的左右兩腳輪流（停在空中踢），停頓後第 12 下用 Goalkeeper Drop Kick
-  fighter2: { file: 'fighter3', size: 1.80 / 1.85, slash: 'f2', kick: { combo: 'f2kick', fin: 'f2fin', slam: 'f2flip',
-    finT: { from: 0.13, cock: 0.40, hit: 0.62, wind: 0.42, snap: 0.22, hold: 0.7 }, gap: 1.55,
-    finAim: { yaw: -0.675, x: 1.51, z: -0.34 } },   // 第 12 腳對準對手：Drop Kick 原檔身體偏在旁邊、腳斜斜踢出去 → 整個人轉 -39°、平移，讓腳尖正好踢在對手身體前緣（2026-12-08 量測）   // gap：12 連擊時兩人的距離（公尺；出拳的是 1.1，踢的腳伸得遠，太近會穿進對手身體）
-    run: { clip: 'f2sprint', loop: [0, 0.5], turn: [0.3, 1.0], cadence: 0.75 },
-    jabs: { jab1: 'f2round', jab2: ['f2round', 'mirror'], jab3: 'f2mma', strong: 'f2strong' },   // J 三段（2026-12-08 使用者）：Roundhouse 右、左各一下，最後 Mma Kick；L：Kicking (1)
-    win: { strong: { start: 0.45, charge: 0.72, lead: 0.02 } } } };   // L 的蓄力停在起跳前蹲最低（0.72 秒），放開才跳起來踢   // 跑步（2026-12-08 使用者）：Sprint Turn 開頭直跑的一步循環當普通跑步；方向急轉時播後段的轉身（往右轉用左右相反版）   // 第 12 腳（Drop Kick 原檔秒數）：from 球已放下、cock 腳拉到最後面、hit 腳踢到最高；wind 蓄力、snap 出腳、hold 收招各幾秒   // slam：跳＋L（下墜重擊）的動作換成 Flip Kick；開場落地照舊
+  fighter2: { file: 'fighter4', size: 1.80 / 1.85, slash: 'f2', ...KICKER_KIT,   // 新動作（2026-12-08 使用者）逐項換掉踢腿組；還沒換的先沿用
+    kick: { combo: 'f2zcombo', fin: 'f2zpunch', slam: 'f2zslam', part: 'Hand', hover: false, both: true, hits: [{ t: 0.47, side: 1 }, { t: 1.37, side: -1 }],   // 12 連擊：前 11 下 Zombie Punching (1)、第 12 下 Zombie Punching（用拳，找手的命中時間、不浮空）
+      finT: { from: 0.8, cock: 1.25, hit: 1.55, wind: 0.42, snap: 0.22, hold: 0.7 },
+      finAim: { yaw: -0.524, x: 0, z: 0.13 } },   // 第 12 拳：原檔拳頭往旁邊偏 30°、打不到 → 轉 -30°、往前 13 公分（2026-12-08 量測）
+    idle: { clip: 'f2zidle', loop: [0, 2.3] },   // 平常姿勢：Zombie Transition 開頭 2.3 秒（駝背站著、幾乎不動）循環；之後是換姿勢的動作，不用
+    run: { clip: 'f2zrun', cadence: 0.75 },   // 跑步：Zombie Running 整段循環，沒有轉身動作；步頻 0.75（同之前「腿不用動那麼快」）
+    jabs: { jab1: 'f2zatk', jab2: ['f2zatk', 'mirror'], jab3: 'f2zkick', strong: 'f2zpunch' },
+    win: { strong: { start: 0.8, charge: 1.25, lead: 0.02 } } },   // L：從 0.8 秒開始往後拉，蓄力停在右手拉到最後、身體蹲最低（1.25 秒）；放開直接接到出拳打到（1.55 秒）   // J：Zombie Attack 左右各一下，第三段 Zombie Kicking；L：Zombie Punching
+  fighter3: { file: 'fighter4', size: 1.80 / 1.85, slash: 'f2', ...KICKER_KIT } };   // 鬥士三：預留，接手踢腿組（模型還沒有，先借鬥士二的）
 export const FOE_MODE = new URLSearchParams(location.search).get('foe');
 const P_SPEC = CHAR_SPEC[CHAR_MODE] || null, C_SPEC = new URLSearchParams(location.search).get('view') === 'character' ? null : CHAR_SPEC[FOE_MODE] || null;   // 角色預覽沒有對手，不用讀
 // 動作檔對照表。lockY：連上下位移也鎖住（跳躍、下墜、爬上來的高度由遊戲物理控制）
@@ -74,6 +85,13 @@ const RIG_CLIPS = {
   f2sprint: { file: 'f2_sprint', stand: 139.5 },
   f2round:  { file: 'f2_roundhouse', stand: 139.5 },            // 鬥士二 J 第一、二段：Roundhouse Kick（右腳；第二段用左右相反版）
   f2mma:    { file: 'f2_mma', stand: 139.5 },                   // 鬥士二 J 第三段：Mma Kick
+  f2zatk:   { file: 'f2_zattack', stand: 54.3 },               // 新鬥士二 J 第一、二段：Zombie Attack（第二段用左右相反版；用新鬥士二的骨架匯出，站姿髖高 54.3）
+  f2zkick:  { file: 'f2_zkick', stand: 54.3 },                 // 新鬥士二 J 第三段：Zombie Kicking
+  f2zpunch: { file: 'f2_zpunch', stand: 54.3 },                // 新鬥士二 L（重擊）：Zombie Punching，也是 12 連擊第 12 下
+  f2zcombo: { file: 'f2_zcombo', stand: 54.3 },                // 新鬥士二 12 連擊前 11 下：Zombie Punching (1)（只有右拳：接上左右相反版變成右、左兩拳循環）
+  f2zrun:   { file: 'f2_zrun', stand: 54.3 },                  // 新鬥士二跑步：Zombie Running
+  f2zidle:  { file: 'f2_zidle', stand: 54.3 },                 // 新鬥士二平常姿勢：Zombie Transition
+  f2zslam:  { file: 'f2_zslam', custom: { start: 0.45, apex: 0.95, impact: 1.38, end: 2.3 }, stand: 54.3 },   // 新鬥士二跳＋L：Zombie Attack (1)（0.95 秒撐到最高 → 1.38 秒往下砸到最低）
   f2strong: { file: 'f2_strong', stand: 139.5 },                // 鬥士二 L（重擊）：Kicking (1)（蹲低 → 跳起右腳踢 → 落地蹲低）               // 鬥士二的跑步：Sprint Turn（衝刺中往左轉約 50°，1 秒） // 鬥士二的跳＋L：Flip Kick（後空翻踢，處理方式同 Jump Attack）
 };
 for (const s of ['L', 'R']) for (const [cc, mx] of [['Thumb', 'Thumb'], ['Index', 'Index'], ['Mid', 'Middle'], ['Ring', 'Ring'], ['Pinky', 'Pinky']])
@@ -83,6 +101,18 @@ for (const s of ['L', 'R']) for (const [cc, mx] of [['Thumb', 'Thumb'], ['Index'
 // 連踢停在空中：Kicking 原本每踢一輪就跳起、落地；循環時改成升到半空後一直浮著（只改髖部高度，腳的動作不變）
 //   0.3→0.6 秒升起、之後停在 HOVER 高度，1.3→1.6 秒才落回去（循環在 0.6～1.2 秒之間，所以連踢時一直浮著）
 const HOVER = 0.18;   // 浮起的高度（相對站姿髖部高度的比例，約 25 公分）
+// 兩段動作接起來（同樣的骨頭軌道，第二段時間往後推）
+function joinClips(a, b, name) {
+  const tracks = [];
+  for (const ta of a.tracks) {
+    const tb = b.tracks.find(t => t.name === ta.name); if (!tb) { tracks.push(ta.clone()); continue; }
+    const n = ta.getValueSize(), times = new Float32Array(ta.times.length + tb.times.length), values = new Float32Array(ta.values.length + tb.values.length);
+    times.set(ta.times); times.set(tb.times.map(t => t + a.duration + 1e-4), ta.times.length);
+    values.set(ta.values); values.set(tb.values, ta.values.length);
+    tracks.push(new ta.constructor(ta.name, times, values));
+  }
+  return new THREE.AnimationClip(name, a.duration + b.duration, tracks);
+}
 function hoverKick(c) {
   const tr = c.tracks.find(t => /Hips\.position$/.test(t.name)); if (!tr) return c;
   const v = tr.values = Float32Array.from(tr.values), y0 = v[1], top = y0 * (1 + HOVER);
@@ -108,14 +138,15 @@ function attachModel(f) {
       if (!f.f1sh) f1ShadowSetup(f);   // 第一個鬥士：身體、臉、圍兜、帽子各有一張貼圖（一個模型多個材質）；CPU 只輕微染色
       const one = m => { if (m.map) m.map.colorSpace = THREE.SRGBColorSpace;
         // 材質名稱 → 凹凸貼圖和粗糙度貼圖（從 Meshy 原檔取出）。舊版 F1_0～3＝身體、臉、圍兜、帽子；第二版 F2_0～3＝身體、臉、帽子、圍兜
-        const mk = /F([1234])_(\d+)/.exec(m.name || ''), ver = mk ? mk[1] : '1', idx = mk ? +mk[2] : 0;
+        const mk = /F([1234])_(\d+)/.exec(m.name || '') || (/^tripo_material/.test(m.name || '') ? [0, '5', '0'] : null), ver = mk ? mk[1] : '1', idx = mk ? +mk[2] : 0;   // F5（tripo_material）＝ 新鬥士二（2026-12-08，模型檔 fighter4）：只有一張貼圖
         // k[1] = 零件種類：0 身體、1 臉、2 圍兜（會晃）、3 其他（帽子、皮革、盔甲…不套皮膚效果）。第三組 F3 = 第二個鬥士：0 身體、1 頭，其餘都是 3
         // 第四組 F4 = 第三個鬥士：0 上半身（衣服＋脖子＋手：5＝衣服但皮膚部分套皮膚效果）、1 褲子、2 頭、3 馬尾
-        const k = mk ? [0, (ver === '2' ? [0, 1, 3, 2][idx] : ver === '3' ? (idx === 1 ? 1 : 4) : ver === '4' ? [5, 4, 1, 4][idx] : idx) + ''] : null;   // 4 = 第二個鬥士的衣服和盔甲（不套第一隻帽子的換色）
-        const tp = ver === '4' ? `fighter3/f4_${idx}` : ver === '3' ? `fighter2/f3_${idx}` : ver === '2' ? `fighter1v2/f2_${idx}` : `fighter1/f1_${idx}`;
+        const k = mk ? [0, (ver === '2' ? [0, 1, 3, 2][idx] : ver === '3' ? (idx === 1 ? 1 : 4) : ver === '4' ? [5, 4, 1, 4][idx] : ver === '5' ? 5 : idx) + ''] : null;   // 4 = 第二個鬥士的衣服和盔甲（不套第一隻帽子的換色）
+        const tp = ver === '5' ? `fighter4/f5_${idx}` : ver === '4' ? `fighter3/f4_${idx}` : ver === '3' ? `fighter2/f3_${idx}` : ver === '2' ? `fighter1v2/f2_${idx}` : `fighter1/f1_${idx}`;
         // 金屬度一律 0：Meshy 會把皮革標成半金屬，場景沒有環境反射時會變黑。亮光漆（clearcoat）和絨面光澤（sheen）只開著，實際用多少由著色器依顏色決定
         const x = new THREE.MeshPhysicalMaterial({ map: m.map || null, color: f === cpu ? 0xd8dcf0 : 0xffffff, roughness: 1, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.3, sheen: 1, sheenRoughness: 0.6, sheenColor: 0xffffff });
         x.name = m.name || '';
+        if (ver === '5') { x.map = f1Tex(`${tp}_basecolor`); x.map.colorSpace = THREE.SRGBColorSpace; }   // 新鬥士二：Mixamo 檔內嵌貼圖的路徑壞掉，改讀外部的底色貼圖
         if (k) { x.normalMap = f1Tex(`${tp}_normal`); x.roughnessMap = f1Tex(`${tp}_orm`); x.normalScale.set(1, 1); }
         else x.roughness = 0.62;
         f1Look(x, k ? +k[1] : 0, f);
@@ -164,14 +195,16 @@ async function loadRig() {
     for (const [who, spec] of [[player, P_SPEC], [cpu, C_SPEC]]) {
       if (!spec) continue;
       try {
-        let A = rigAssets.alts[spec.file];
+        const akey = Object.keys(CHAR_SPEC).find(k => CHAR_SPEC[k] === spec) || spec.file;   // 依角色分開（鬥士二、三可能共用模型檔但動作不同）
+        let A = rigAssets.alts[akey];
         if (!A) {
           A = { file: spec.file, size: spec.size, base: await loader.loadAsync(`assets/${spec.file}.fbx`) };
           if (spec.file === 'fighter2' || spec.file === 'fighter3') A.parts = await new GLTFLoader().loadAsync(`assets/${spec.file}_parts.glb`);   // 硬零件：盔甲、刀、馬尾（名稱裡寫著要掛的骨頭）
-          rigAssets.alts[spec.file] = A;
+          rigAssets.alts[akey] = A;
         }
         if (spec.kick) A.kick = spec.kick;
         if (spec.run) A.run = spec.run;
+        if (spec.idle) A.idle = spec.idle;
         if (spec.jabs) A.jabs = spec.jabs;
         if (spec.win) A.win = spec.win;
         who.alt = A; who.kickCombo = !!spec.kick; who.size = spec.size; who.heavy = !!spec.heavy; who.slashBuild = spec.slash || (spec.heavy ? 'heavy' : null);   // 刀光體型（fx/slashvfx.js 的 SLASH_BUILD）
@@ -261,20 +294,25 @@ async function loadRig() {
         A.clips[n] = c;
       }
       if (A.kick && A.clips[A.kick.combo] && A.clips[A.kick.fin]) {   // 這個角色有自己的 12 連擊：換掉共用的拳（連段＝combo、終結技＝clashR）
-        A.clips.combo = hoverKick(A.clips[A.kick.combo].clone()); A.clips.combo.name = 'combo';
+        const both = c => A.kick.both ? joinClips(c, mirrorClip(c, 'm'), 'combo') : c;   // both：只有一隻手的動作 → 接上左右相反版（右、左兩拳）
+        A.clips.combo = A.kick.hover === false ? both(A.clips[A.kick.combo].clone()) : hoverKick(A.clips[A.kick.combo].clone()); A.clips.combo.name = 'combo';
         A.clips.clashR = A.clips[A.kick.fin].clone(); A.clips.clashR.name = 'clashR';
-        A.comboHits = findPunches(clips[A.kick.combo], 'Foot');
+        A.comboHits = A.kick.hits || findPunches(A.kick.both ? both(clips[A.kick.combo]) : clips[A.kick.combo], A.kick.part || 'Foot');   // hits：自己指定每一拳打到的時間（自動找會在接縫多抓到兩下）
         A.finImpact = findImpact(clips[A.kick.fin], 'reach');
       }
-      if (A.kick && A.kick.slam && A.clips[A.kick.slam]) { A.clips.slamMove = A.clips[A.kick.slam].clone(); A.clips.slamMove.name = 'slamMove'; A.slamT = slamTimes(FLIP_SRC, A.clips.slamMove.duration); }
+      if (A.kick && A.kick.slam && A.clips[A.kick.slam]) { A.clips.slamMove = A.clips[A.kick.slam].clone(); A.clips.slamMove.name = 'slamMove'; A.slamT = slamTimes(typeof RIG_CLIPS[A.kick.slam].custom === 'object' ? RIG_CLIPS[A.kick.slam].custom : FLIP_SRC, A.clips.slamMove.duration); }   // 下墜重擊的三個時間點跟著該動作自己的設定
+      if (A.idle && A.clips[A.idle.clip]) { const [i0, ip] = A.idle.loop || [0, A.clips[A.idle.clip].duration]; A.clips.idle = loopClip(A.clips[A.idle.clip], i0, ip, 'idle', 0.4); }   // 自己的平常姿勢（接縫用 0.4 秒融合）
       if (A.run && A.clips[A.run.clip]) {                // 這個角色有自己的跑步：直跑循環＋轉身（左、右）
-        const src = A.clips[A.run.clip], [l0, lp] = A.run.loop, [u0, u1] = A.run.turn;
+        const src = A.clips[A.run.clip], [l0, lp] = A.run.loop || [0, src.duration];
         A.clips.run = loopClip(src, l0, lp, 'run');
         A.runRaw = findRunSpeed(loopClip(clips[A.run.clip], l0, lp, 'run'));
-        A.clips.turnL = cutClip(src, u0, u1, 'turnL'); A.clips.turnR = mirrorClip(A.clips.turnL, 'turnR');
+      if (A.run.turn) {                             // 有轉身動作才做（Zombie Running 沒有）
+        const [u0, u1] = A.run.turn;
+                A.clips.turnL = cutClip(src, u0, u1, 'turnL'); A.clips.turnR = mirrorClip(A.clips.turnL, 'turnR');
         const y0 = hipYaw(A.clips.turnL, 0); A.turnYaw = [];
         for (let i = 0; i <= Math.round((u1 - u0) * 30); i++) { let d = hipYaw(A.clips.turnL, i / 30) - y0; A.turnYaw.push(Math.atan2(Math.sin(d), Math.cos(d))); }
         A.turnDur = u1 - u0; A.turnTotal = A.turnYaw[A.turnYaw.length - 1];
+        }
       }
       if (A.jabs) {                                       // 這個角色自己的 J 三段：換掉共用的 jab1～3，命中時間自己算（腳伸到最前面）
         A.impact = {};

@@ -23,7 +23,7 @@ function bez(p0, p1, p2, p3, t) { const u = 1 - t; return p0.clone().multiplySca
 // 角色名單（九格的前兩格；其他是 TBA）
 const ROSTER = [
   { key: 'fighter1', file: 'fighter1v2', height: 2.05, tag: 'No.01', line: 'No.01 — Fighter One (205 cm)', shot: { lift: 0.12, zoom: 1.12, drop: 0.03, seed: 3, bg: 0x8b8f92 } },
-  { key: 'fighter2', file: 'fighter3', height: 1.80, tag: 'No.02', line: 'No.02 — Fighter Two (180 cm)', shot: { lift: 0.04, zoom: 1.05, drop: 0.06, seed: 5, bg: 0x93979a } },
+  { key: 'fighter2', file: 'fighter4', height: 1.80, tag: 'No.02', line: 'No.02 — Fighter Two (180 cm)', shot: { lift: 0.04, zoom: 1.05, drop: 0.06, seed: 5, bg: 0x93979a } },
 ];
 
 export async function runMenu() {
