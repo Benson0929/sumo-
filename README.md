@@ -1,5 +1,7 @@
 [# sumo-](https://benson0929.github.io/sumo-/index.html)
 
+**[Game map: flow and code structure →](MAP.md)**
+
 SUMO | Final Project Proposal
 1. Project Proposal
 SUMO is a 3D fighting game where the goal is to knock your opponent off the platform. Players move, attack, defend, and try to recover when they are launched off. The current build is a single-player game against a computer opponent. For the final project, I want to add online matches between two players on separate computers.
