@@ -232,7 +232,7 @@ import { bindSweat, stepSweat } from './fx/sweat.js';
 // 汗水噴濺連續圖（Blender 流體模擬）→ fx/splash.js
 import { bindSplash, stepSplash } from './fx/splash.js';
 // 月牙殘影（出招的刀光）→ fx/slash.js
-import { bindSlash, stepSlash } from './fx/slash.js';
+import { bindSlash, stepSlash, slashWarmExtras } from './fx/slash.js';
 // 控制器（玩家和 CPU 共用）→ game/controller.js
 import { makeController } from './game/controller.js';
 // CPU：電腦對手怎麼想、怎麼出招（用和玩家一樣的控制器） → game/ai.js
@@ -263,7 +263,8 @@ import { LEG, FOOT_H, UPPER_ARM, FORE_ARM, BODY_Y } from './fighters/_common/bod
 // 角色移動：每一步的速度、重力、落地、出界、翻滾、掛邊、身體互相擠開 → game/movement.js
 import { pushApart, stepFighter, turnTo, bindMovement } from './game/movement.js';
 // 出局點陣化：角色一碰到地板（或飛出界），當下的姿勢變成上萬個紅點散開 → fx/koDissolve.js
-import { KOFX, dissolveEnd, ghostStep, koDissolve, stepKoFx, bindKoFx } from './fx/koDissolve.js';
+import { KOFX, dissolveEnd, ghostStep, koDissolve, stepKoFx, bindKoFx, koPrepare, koWarmPoints } from './fx/koDissolve.js';
+import { warmUp } from './shared/warmup.js';
 // 鏡頭的共用狀態（轉角、看的高度、窄畫面拉遠）→ match/view.js
 import { V } from './match/view.js';
 // 鏡頭：自動把雙方框在畫面裡、電影感運鏡、事件鏡頭（KO、勝負時切側面遠景） → match/camera.js
@@ -359,6 +360,16 @@ startMatch();
 // 角色模型：開始載入
 bindModel({ CHAR_VIEW, cpu, fighters, platform, player });
 initModel();
+// Warm-up (shared/warmup.js): before the loading screen goes, draw each effect once out of sight, so the first
+// slash, hit and KO do not stop the game to prepare their shaders and pictures.
+async function warmAll() {
+  puff(0, -50, 0); puff(0, -50, 0, { solid: true }); ring(0, -50, 0);
+  try {
+    await warmUp(renderer, scene, camera, draw, [...await slashWarmExtras(), koWarmPoints()]);   // the normal look
+    const back = fighters.map(f => (f.mesh ? koPrepare(f) : () => {}));                         // then the KO look
+    try { await warmUp(renderer, scene, camera, draw); } finally { back.forEach(b => b()); }
+  } finally { stepFx(99); }
+}
 function frame(now) {
   stepFilmFx(now);
   stepAutoRes(now - fpsStat.last, now);
@@ -369,7 +380,8 @@ function frame(now) {
   if (!loadDone.shown) {                    // 載入中：先不開始比賽
     const n = (loadDone.rig ? 1 : 0) + (loadDone.bear ? 1 : 0) + (loadDone.mat ? 1 : 0);
     document.querySelector('#loading .bar i').style.width = `${15 + n * 28}%`;
-    if (n === 3 || performance.now() - loadDone.t0 > 40000) {
+    if (n === 3 && !loadDone.warm) { loadDone.warm = 'busy'; warmAll().catch(err => console.warn('warm-up skipped', err)).finally(() => { loadDone.warm = true; }); }
+    if ((n === 3 && loadDone.warm === true) || performance.now() - loadDone.t0 > 40000) {
       loadDone.shown = true;
       const el = document.getElementById('loading'); el.style.opacity = 0; setTimeout(() => el.remove(), 600);
       startMatch();

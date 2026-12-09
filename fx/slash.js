@@ -21,6 +21,13 @@ export function bindSlash(o) {
   ({ platform } = o); FX_GLOW = o.FX_GLOW ?? FX_GLOW;
   if (VFX) loadSlashVfx().then(a => { vfxAssets = a; });
 }
+// Warm-up (shared/warmup.js): one slash of each look in use, drawn once at load, so the first attack is ready
+export async function slashWarmExtras() {
+  if (!VFX) return [];
+  vfxAssets = await loadSlashVfx();
+  const looks = [{}, ...Object.values(SLASH_BUILD).filter(b => b.opt && VFX === 'light').map(b => b.opt)];
+  return looks.flatMap(o => { const fx = new SlashVfx(vfxAssets, { preset: VFX, seed: 1, ring: true, arc: 170, thick: 1, ...o }); return [fx.group, fx.shadowGroup].filter(Boolean); });
+}
 
 // 共用的格子：u 沿著弧（0 起點 → 1 終點）、v 橫跨寬度（0 內緣 → 1 外緣）；真正的形狀在著色器裡算
 const SEG = 72;
@@ -162,7 +169,7 @@ export function stepSlash(dt) {
     const p = vlive[i]; p.t += dt;
     if (p.t < p.follow) vfxPlace(p);
     p.fx.syncShadow(0.02, shadowDir());                             // 地板影子：沿視線投到擂台面（角色站地上時 y = 0）
-    if (!p.fx.update(p.t, performance.now() / 1000)) { platform.remove(p.fx.group); if (p.fx.shadowGroup) platform.remove(p.fx.shadowGroup); vlive.splice(i, 1); if (VFX !== 'blur') glowRelease(); }
+    if (!p.fx.update(p.t, performance.now() / 1000)) { platform.remove(p.fx.group); if (p.fx.shadowGroup) platform.remove(p.fx.shadowGroup); p.fx.dispose(); vlive.splice(i, 1); if (VFX !== 'blur') glowRelease(); }
   }
   for (let i = live.length - 1; i >= 0; i--) {
     const p = live[i], U = p.m.material.uniforms;

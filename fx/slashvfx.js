@@ -540,6 +540,12 @@ export class SlashVfx {
   setBg(rgbLinear) { this.mainMat.uniforms.uBg.value.set(...rgbLinear); }
   // 模糊版：給「不含刀光的畫面副本」（線性色 render target 的 texture）和它的像素大小
   setScene(tex, w, h) { this.sceneU.tScene.value = tex; this.sceneU.uRes.value.set(w, h); }
+  // When the slash is over: free the shapes this slash made for itself (every attack makes new ones). Shared shapes,
+  // pictures and materials stay, so their shaders stay compiled for the next attack.
+  dispose() {
+    for (const o of [this.main, this.smoke, this.spark]) if (o && o.geometry !== assets?.gSlash) o.geometry.dispose();
+    this.smoke?.dispose();
+  }
 
   place(pos = [0, 1, 0], euler = [0, 0, 0], scale = 1) { unityTRS(pos, euler, scale, this.group.matrix); this.group.matrixWorldNeedsUpdate = true; }
 
