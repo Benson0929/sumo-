@@ -63,13 +63,19 @@ export async function shootPortraits(renderer, specs, base, W = 408 * 2, H = 492
     cam.lookAt(aim.clone().add(new THREE.Vector3(0, -(sp.drop ?? 0.08), 0)));
     renderer.setRenderTarget(rt); renderer.render(sc, cam); renderer.setRenderTarget(null);
     const px = new Uint8Array(W * H * 4); renderer.readRenderTargetPixels(rt, 0, 0, W, H, px);
-    out.push(toPrint(px, W, H, sp.seed || 1));
+    out.push(sp.color ? toColor(px, W, H) : toPrint(px, W, H, sp.seed || 1));   // color：彩色原片（2026-12-08 大頭貼測試用）
     model.traverse(o => { if (o.isMesh) { o.geometry.dispose(); [].concat(o.material).forEach(m => m.dispose()); } });
   }
   rt.dispose();
   return out;
 }
 
+// 彩色原片：只把上下翻正
+function toColor(px, W, H) {
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), id = g.createImageData(W, H);
+  for (let y = 0; y < H; y++) id.data.set(px.subarray((H - 1 - y) * W * 4, (H - y) * W * 4), y * W * 4);
+  g.putImageData(id, 0, 0); return c;
+}
 // 黑白照片：轉灰階（略偏紅通道＝膚色亮一點）、S 曲線、暗角、顆粒
 function toPrint(px, W, H, seed) {
   const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');

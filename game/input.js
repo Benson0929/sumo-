@@ -3,7 +3,8 @@
 import * as THREE from 'three';
 import { endTutorial, tut } from '../ui/tutorial.js';
 import { makeController } from "./controller.js";
-import { P } from "./params.js";
+import { P, ASSIST } from "./params.js";
+import { getLang } from "../ui/i18n.js";
 import { S } from "./state.js";
 // 從 sumo.html 傳進來的東西（bindInput(...) 一次設定）
 let PICK_KEYS, fpsEl, framesOpen, game, openPick, isPaused, pickSel, renderPick, screenDir, setPaused, startMatch, toggleFrames;
@@ -46,10 +47,25 @@ addEventListener('keydown', e => {
     if (e.code === 'KeyH') { const pn = document.getElementById('panel'); pn.classList.toggle('hidden'); pn.classList.toggle('open', !pn.classList.contains('hidden')); }
     if (e.code === 'KeyF') fpsEl.style.display = fpsEl.style.display === 'none' ? '' : 'none';
     if (e.code === 'KeyT') toggleFrames();
+    if (e.code === 'KeyO') toggleAssist();   // 2026-12-09 輔助瞄準開關（畫面左下也有按鈕）
     if (e.code === 'Escape') { if (framesOpen()) toggleFrames(false); else setPaused(!isPaused()); }
   }
 });
 addEventListener('keyup', e => keys.delete(e.code));
+// 2026-12-09 輔助瞄準：左下角按鈕（和 O 鍵同效果），按鈕上寫目前開或關
+function assistLabel() { const b = document.getElementById('assistBtn'); if (!b) return;
+  const zh = getLang() !== 'en'; b.textContent = (zh ? '輔助瞄準：' : 'Aim assist: ') + (ASSIST.on ? (zh ? '開' : 'ON') : (zh ? '關' : 'OFF')) + '（O）'; b.classList.toggle('on', ASSIST.on); }
+function toggleAssist() { ASSIST.on = !ASSIST.on; assistLabel(); assistToast(); }
+{ const b = document.getElementById('assistBtn'); if (b) b.addEventListener('click', e => { e.currentTarget.blur(); toggleAssist(); }); assistLabel();
+  document.getElementById('langBtn')?.addEventListener('click', () => setTimeout(assistLabel, 0)); }
+// 輔助瞄準開關的提示：左下角淡淡一行，1.6 秒後淡出
+function assistToast() {
+  let el = document.getElementById('assistToast');
+  if (!el) { el = document.createElement('div'); el.id = 'assistToast';
+    el.style.cssText = 'position:fixed;left:16px;bottom:12px;font:600 15px/1.4 ui-monospace,monospace;color:#fff;background:rgba(0,0,0,.6);padding:4px 10px;border-radius:4px;pointer-events:none;z-index:50;transition:opacity .4s'; document.body.appendChild(el); }
+  el.textContent = '輔助瞄準：' + (ASSIST.on ? '開' : '關') + '（O）'; el.style.opacity = 1;
+  clearTimeout(el._t); el._t = setTimeout(() => { el.style.opacity = 0; }, 1600);
+}
 addEventListener('blur', () => { keys.clear(); if (game.state === 'play') setPaused(true); });
 
 // ---- 手把 ----

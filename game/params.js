@@ -163,3 +163,9 @@ export const MOVES = {
   grab:   { startup: .10, active: .07, recovery: .36, reach: 1.15, arc: 0.8, v: 1.0, grab: true },
   throw:  { dmg: 8, bkb: 8.5, kbg: .04, rowKB: [0, 5, 10], angle: 42 },
 };
+
+// 2026-12-09 使用者：展覽觀眾容易上手 → 出招輔助瞄準（O 鍵開關；網址 ?noassist 預設關）
+//   on：開關；range：對手在幾公尺內才自動轉過去；turn：最多轉幾度（弧度，太背對的不轉，免得逃跑時被拉回去）；arc：打擊判定左右各多放寬多少（弧度）
+//   只幫玩家，電腦不吃
+export const ASSIST = { on: !new URLSearchParams(location.search).has('noassist'), range: 3.0, turn: 2.1, arc: 0.22 };
+export const ASSIST_MOVES = new Set(['jab1', 'jab2', 'jab3', 'dash', 'strong', 'air', 'grab', 'getupAtk']);

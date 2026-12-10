@@ -3,9 +3,11 @@
 import { comboBreak, comboHit } from './combo.js';
 import * as THREE from 'three';
 import { slashFx } from '../fx/slash.js';
+import { startFinisher } from '../fx/finisher.js';
 import { rippleHit } from '../fx/ripple.js';
 import { AIR_COUNTER_V, BODY_R, CLASH_NEED, CLASH_STARTUP, CLASH_STOP, CLASH_TIME, FIN_SNAP, FIN_WIND, GAUGE_MAX, GAUGE_ROWS, HANG_OFF, LEDGE_Y, MAX_FALL, MOVES, P, PARRY_DMG, PARRY_HOP, PARRY_PUSH, PARRY_SKIP, PARRY_STUN, PARRY_WIN, ROW_PTS, addDamage, gaugeRow, outOfBounds, sz } from './params.js';
 import { S } from './state.js';
+import { ASSIST, ASSIST_MOVES } from './params.js';
 import { makeController } from './controller.js';
 import { ai } from './ai.js';
 import { human } from './input.js';
@@ -67,9 +69,19 @@ export function moveTune(f, id) {
   if (!f.heavy) return { su: 0, wl: 0 };
   return { su: id === 'jab1' || id === 'jab2' ? P.f1JabSU / 60 : 0, wl: id === 'jab1' || id === 'jab2' || id === 'jab3' ? P.f1Whiff / 60 : 0 };
 }
+// 2026-12-09 輔助瞄準：出招那一刻（和判定開始那一刻）轉向最近的對手
+function assistAim(f) {
+  if (!ASSIST.on || f !== player || !f.move || !ASSIST_MOVES.has(f.move.id)) return;
+  let best = null, bd = ASSIST.range;
+  for (const t of fighters) { if (t === f || t.dead > 0 || t.out || t.grabbedBy) continue; const d = Math.hypot(t.x - f.x, t.z - f.z); if (d < bd) { bd = d; best = t; } }
+  if (!best || bd < 0.05) return;
+  const want = Math.atan2(best.x - f.x, best.z - f.z); let dy = want - f.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+  if (Math.abs(dy) <= ASSIST.turn) f.yaw = want;
+}
 export function startMove(f, id) {
   const d = MOVES[id];
   f.move = { id, def: d, phase: 'startup', pt: 0, hit: false, charge: 0, queued: false, uid: ++S.moveSeq, ...moveTune(f, id) };
+  assistAim(f);
   if (id === 'slam') { f.vy = 2.5; f.vx *= 0.4; f.vz *= 0.4; }
   if (d.step && f.ground) { f.vx += Math.sin(f.yaw) * d.step; f.vz += Math.cos(f.yaw) * d.step; }
 }
@@ -80,6 +92,7 @@ function enterActive(f, c) {
   if (m.id === 'strong' && f.ground) {
     if (Math.hypot(c.mx, c.mz) > 0.3) f.yaw = Math.atan2(c.mx, c.mz);   // 不額外往前衝，保持「D 比 A 打得遠」
   }
+  assistAim(f);   // 起手期間對手可能移動了：判定開始時再對準一次
   if (m.id === 'slam') { f.vy = d.plunge; f.vx = f.vz = 0; }
   if (m.id === 'upSpec') {
     f.ground = false; f.y = Math.max(f.y, 0.001); f.vy = d.rise; f.specUsed = true;
@@ -332,6 +345,7 @@ function endClash(ok, dirx, dirz) {
     if (dirx === undefined) { const d = Math.hypot(v.x - a.x, v.z - a.z) || 1; dirx = (v.x - a.x) / d; dirz = (v.z - a.z) / d; }
     applyHit(a, v, MOVES.clashFinish, dirx, dirz, 0);
     S.hitStop = 0.16; S.shake = Math.max(S.shake, 0.6);
+    startFinisher(a, v);   // 2026-12-10 最後一擊演出（B 精緻版；停格會拉長到 0.45 秒）
   } else {                               // 失敗：這一欄退回一半，被打的人恢復行動、短暫無敵，攻擊方被彈開
     a.move = null;
     v.pct = v.locked * ROW_PTS + ROW_PTS / 2; v.calm = 0;
@@ -369,7 +383,7 @@ export function processHits(a, t) {
   if (dist > d.reach * sz(a) + BODY_R * sz(t)) return;
   if (Math.abs(t.y - (a.y + (d.yOff || 0) * sz(a))) > d.v * Math.max(sz(a), sz(t)) + (counter ? AIR_COUNTER_V : 0)) return;
   if (d.arc < Math.PI && dist > 0.05) {
-    if ((dx * Math.sin(a.yaw) + dz * Math.cos(a.yaw)) / dist < Math.cos(d.arc)) return;
+    if ((dx * Math.sin(a.yaw) + dz * Math.cos(a.yaw)) / dist < Math.cos(Math.min(Math.PI, d.arc + (ASSIST.on && a === player ? ASSIST.arc : 0)))) return;
   }
   m.hit = true;
   const dirx = dist > 0.05 ? dx / dist : Math.sin(a.yaw), dirz = dist > 0.05 ? dz / dist : Math.cos(a.yaw);

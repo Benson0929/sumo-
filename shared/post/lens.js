@@ -34,10 +34,10 @@ export const GRADE = { contrast: 1.04, sat: 0.84, redKeep: 1.0, lift: [0.012, 0.
 export function gradeShader() {
   return {
     uniforms: { tDiffuse: { value: null }, contrast: { value: GRADE.contrast }, sat: { value: GRADE.sat }, redKeep: { value: GRADE.redKeep },
-      lift: { value: new THREE.Vector3(...GRADE.lift) }, fade: { value: 0 }, flash: { value: 0 }, gainC: { value: new THREE.Vector3(...GRADE.gain) }, gam: { value: GRADE.gamma } },
+      lift: { value: new THREE.Vector3(...GRADE.lift) }, fade: { value: 0 }, flash: { value: 0 }, gainC: { value: new THREE.Vector3(...GRADE.gain) }, gam: { value: GRADE.gamma }, floorLift: { value: 0 }, hiKeep: { value: 0 } },
     vertexShader: VERT,
     fragmentShader: `
-    uniform sampler2D tDiffuse; uniform float contrast, sat, redKeep, gam, fade, flash; uniform vec3 lift, gainC; varying vec2 vUv;
+    uniform sampler2D tDiffuse; uniform float contrast, sat, redKeep, gam, fade, flash, hiKeep, floorLift; uniform vec3 lift, gainC; varying vec2 vUv;
     void main(){
       vec3 c = texture2D(tDiffuse, vUv).rgb;
       c += flash * vec3(1.0, 0.97, 0.95);
@@ -47,7 +47,9 @@ export function gradeShader() {
       float keepBlack = smoothstep(0.015, 0.2, l) * (1.0 - red);          // 外面的黑維持純黑；紅色不被冷色調洗淡
       c = mix(c, (c - 0.5) * contrast + 0.5, keepBlack);
       c = pow(max(c, 0.0), vec3(gam));
-      c = c * gainC + lift * (1.0 - c) * keepBlack;                       // 亮部偏冷、暗部微提起帶藍
+      vec3 gn = mix(gainC, vec3(1.0), hiKeep * smoothstep(0.3, 0.6, l));   // hiKeep：最亮的地方（發光螢幕）不偏青，預設 0＝不影響
+      c = c * gn + lift * (1.0 - c) * keepBlack;                          // 亮部偏冷、暗部微提起帶藍
+      c += floorLift * vec3(0.8, 0.95, 1.0) * (1.0 - c) * (1.0 - smoothstep(0.0, 0.25, l));   // floorLift：暗部不死黑（帶一點冷色），預設 0＝不影響
       gl_FragColor = vec4(clamp(c, 0.0, 1.0) * (1.0 - fade), 1.0);       // 淡到全黑
     }`,
   };
