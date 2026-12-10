@@ -43,6 +43,13 @@ export function puff(x, y, z, o = {}) {
 let flash = null, flashK = 0, flashBase = 0;
 function ensureFlash() { if (!flash) { flash = new THREE.PointLight(0xfff6ea, 0, 4.5, 2); platform.add(flash); } }
 export function initImpactLight() { ensureFlash(); }
+// 12 連擊最後一擊（fx/finisher.js）借用這盞燈當打擊點的暖光：不另外加燈，才不會讓整個場景重新編譯材質（2026-12-10 卡頓原因）
+let borrowed = false;
+export function borrowFlash(x, y, z, intensity, color = 0xffe6dc) {
+  ensureFlash();
+  if (intensity == null) { borrowed = false; flash.intensity = 0; flashK = 0; flash.color.setHex(0xfff6ea); flash.distance = 4.5; flash.decay = 2; return; }
+  borrowed = true; flash.position.set(x, y, z); flash.intensity = intensity; flash.color.setHex(color); flash.distance = 4.5; flash.decay = 1.6;
+}
 // 汗水／水氣噴濺：小水珠（不發光，被頂光照亮的顏色）＋一團很淡的水氣
 export function spark(x, y, z, power, color = 0xdfe6ea) {
   const a = Math.random() * Math.PI * 2;
@@ -72,7 +79,7 @@ export function impactFx(x, y, z, dirx, dirz, kb, color) {
   puff(x + dirx * 0.1, y, z + dirz * 0.1, { color: 0xd6dde0, size: 0.12 + k * 0.18, life: 0.45 + k * 0.3, grow: 1.6, opacity: 0.04 + k * 0.07, vx: dirx * 1.2, vy: 0.2, vz: dirz * 1.2, drag: 2 });
 }
 export function stepFx(dt) {
-  if (flash && flashK > 0) { flashK = Math.max(0, flashK - dt * 14); flash.intensity = flashBase * flashK * flashK; }   // 閃光在停格結束後很快熄掉
+  if (flash && flashK > 0 && !borrowed) { flashK = Math.max(0, flashK - dt * 14); flash.intensity = flashBase * flashK * flashK; }   // 閃光在停格結束後很快熄掉
   for (let i = fx.length - 1; i >= 0; i--) {
     const p = fx[i];
     p.life -= dt;

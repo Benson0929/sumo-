@@ -5,6 +5,7 @@
 //   網址：?fin=2 加強版（B2）、?fin=off 關掉
 import * as THREE from 'three';
 import { S } from '../game/state.js';
+import { borrowFlash } from './particles.js';
 
 const Q = new URLSearchParams(location.search).get('fin');
 const ON = Q !== 'off', K = Q === '2' ? 1.45 : 1.0;
@@ -36,8 +37,7 @@ export function startFinisher(a, v) {
   const hid = []; scene.traverse(o => { if ((o.isMesh || o.isSprite || o.isPoints || o.isLine) && o.visible && !keep.has(o)) { o.visible = false; hid.push(o); } });
   const bg = scene.background; scene.background = new THREE.Color(0x000000);
   // 打擊點的暖白光：照亮兩人面向拳頭那一側（＝輪廓光）
-  const light = new THREE.PointLight(0xffe6dc, 26 * K, 4.5, 1.6); light.position.copy(hit); scene.add(light);
-  const redL = new THREE.PointLight(0xff2a14, 9 * K, 6, 1.4); redL.position.copy(hit).addScaledVector(side, -0.8); scene.add(redL);
+  const hl = platform.worldToLocal(hit.clone()); borrowFlash(hl.x, hl.y, hl.z, 26 * K);   // 借用打擊閃光燈（不新增燈 → 不重新編譯）
   fov0 = camera.fov;
   // 亂數固定：每次火花、線條的分布在這一段裡不跳動
   let seed = (Math.random() * 1e6) | 0 || 1; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -46,7 +46,7 @@ export function startFinisher(a, v) {
   for (let k = 0; k < Math.round(10 * K); k++) rays.push({ a: R() * 6.283, s: 0.4 + R(), e: (0.35 + R() * R() * 1.1) * 0.7, w: 1.4 * (0.35 + R()), c: '255,225,215', al: 0.55 * K * (0.45 + R() * 0.55) });
   for (let k = 0; k < Math.round(9 * K); k++) rays.push({ a: R() * 6.283, s: 1.6 + R(), e: (0.35 + R() * R() * 1.1) * 0.75, w: 1.6 * (0.35 + R()), c: '230,40,26', al: 0.65 * K * (0.45 + R() * 0.55) });
   for (let k = 0; k < Math.round(46 * K); k++) sparks.push({ a: R() * 6.283, r: 40 + R() * 300 * K, l: 6 + R() * 26, v: 0.6 + R() * 0.8, red: R() > 0.6, w: 1 + R() * 1.6 });
-  F = { t: 0, hit, pos, mid, hid, bg, light, redL, rays, sparks, a, v };
+  F = { t: 0, hit, pos, mid, hid, bg, hl, rays, sparks, a, v };
   S.hitStop = Math.max(S.hitStop, HOLD);
   cv.style.display = 'block'; size();
   const tg = document.getElementById('tags'); if (tg) tg.style.visibility = 'hidden';   // 頭上的 1P / CPU 標籤先藏
@@ -56,7 +56,7 @@ export function startFinisher(a, v) {
 function size() { const pr = Math.min(2, devicePixelRatio || 1); const w = Math.round(innerWidth * pr), h = Math.round(innerHeight * pr); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } }
 function end() {
   for (const o of F.hid) o.visible = true;
-  scene.background = F.bg;   // 霧不動（camera.js 每格都會改霧的距離） scene.remove(F.light); scene.remove(F.redL); F.light.dispose(); F.redL.dispose();
+  scene.background = F.bg;   // 霧不動（camera.js 每格都會改霧的距離） borrowFlash();
   camera.fov = fov0; camera.updateProjectionMatrix();
   const tg = document.getElementById('tags'); if (tg) tg.style.visibility = '';
   cv.style.display = 'none'; if (glCanvas) glCanvas.style.filter = ''; F = null;
@@ -72,7 +72,7 @@ export function stepFinisher(dt) {
   _w.copy(F.pos).lerp(F.mid, Math.min(0.12, F.t * 0.18));
   camera.position.lerp(_w, e); camera.up.set(0, 1, 0); camera.lookAt(F.mid.x, F.mid.y + 0.25, F.mid.z);
   camera.fov = fov0 + (38 - fov0) * e; camera.updateProjectionMatrix();
-  F.light.intensity = 26 * K * (F.t < 0.05 ? 1.6 : 1) * (F.t > HOLD ? Math.max(0, 1 - (F.t - HOLD) / (DUR - HOLD)) : 1);
+  borrowFlash(F.hl.x, F.hl.y, F.hl.z, 26 * K * (F.t < 0.05 ? 1.6 : 1) * (F.t > HOLD ? Math.max(0, 1 - (F.t - HOLD) / (DUR - HOLD)) : 1));
   renderer2D();
 }
 
