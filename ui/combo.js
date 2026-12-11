@@ -11,7 +11,7 @@ if (!document.querySelector('link[href*="family=Cinzel"]')) {
 }
 const st = document.createElement('style');
 st.textContent = `
-#combo .cb { position: fixed; top: 7vh; display: flex; align-items: baseline; gap: .9vw; color: #fff; font-family: Cinzel, "Trajan Pro", "Times New Roman", serif; font-weight: 400;
+#combo .cb { position: fixed; top: 13.5vh; display: flex; align-items: baseline; gap: .9vw; color: #fff; font-family: Cinzel, "Trajan Pro", "Times New Roman", serif; font-weight: 400;
   text-shadow: 0 0 6px rgba(0,0,0,.6); opacity: 0; transition: opacity .45s ease-out; pointer-events: none; z-index: 5; }
 #combo .cb.left { left: 4vw; } #combo .cb.right { right: 4vw; }
 #combo .cb.on { opacity: 1; transition: opacity .08s; }
@@ -44,9 +44,10 @@ function paint(cv, str, kern) {
   ch.forEach((a, i) => { const s = (165 / a[4]) * scale; m.drawImage(sheet, a[0], a[1], a[2], a[3], x, pad + H - a[4] * s, ws[i], a[3] * s); x += ws[i] * kern; });
   cv.width = _m.width; cv.height = _m.height; cv.style.width = CW + 'px'; cv.style.height = CH + 'px'; cv.style.margin = `${-pad}px ${-pad}px`;
   const g = cv.getContext('2d'), depth = Math.max(3, Math.round(H * 0.07)) * pr;
-  g.save(); g.shadowColor = 'rgba(0,0,0,.75)'; g.shadowBlur = 8 * pr; g.shadowOffsetY = 3 * pr; g.drawImage(tinted(_m, () => '#000'), depth * 0.6, depth); g.restore();   // 陰影
+  // 2026-12-11 使用者：把陰影拿掉（只留厚度）
   const side = tinted(_m, gg => { const gr = gg.createLinearGradient(0, 0, 0, _m.height); gr.addColorStop(0, '#8a8680'); gr.addColorStop(1, '#3a3733'); return gr; });
-  for (let k = depth; k > 0; k--) g.drawImage(side, k * 0.6, k);                                   // 厚度（側面）
+  // 2026-12-11 使用者：拿掉字的陰影 → 灰色側面（厚度）也不畫了，只留白色字面
+  void side;
   g.drawImage(_m, 0, 0);                                                                           // 正面（白）
 }
 function draw(b) {

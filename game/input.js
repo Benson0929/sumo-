@@ -48,6 +48,7 @@ addEventListener('keydown', e => {
     if (e.code === 'KeyF') fpsEl.style.display = fpsEl.style.display === 'none' ? '' : 'none';
     if (e.code === 'KeyT') toggleFrames();
     if (e.code === 'KeyO') toggleAssist();   // 2026-12-09 輔助瞄準開關（畫面左下也有按鈕）
+    if (e.code === 'KeyG') document.body.classList.toggle('showUi');   // 2026-12-11 使用者：左下角那排按鈕平常藏起來，按 G 才出現
     if (e.code === 'Escape') { if (framesOpen()) toggleFrames(false); else setPaused(!isPaused()); }
   }
 });
@@ -152,3 +153,6 @@ export function updateHuman(dt) {
   if (l > 1) { sx /= l; sy /= l; }
   [human.mx, human.mz] = screenDir(sx, sy);      // 螢幕方向 → 平台座標（跟著鏡頭目前的方向）
 }
+
+// 2026-12-11 使用者：左下角按鈕（輔助瞄準、選角色、教程、幀數表、語言）平常看不到，按 G 切換
+{ const st = document.createElement('style'); st.textContent = 'body:not(.showUi) #assistBtn, body:not(.showUi) #pickBtn, body:not(.showUi) #tutBtn, body:not(.showUi) #frameBtn, body:not(.showUi) #langBtn { display: none !important; }'; document.head.appendChild(st); }
