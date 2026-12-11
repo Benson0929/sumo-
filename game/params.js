@@ -13,7 +13,7 @@ export const DEFAULTS = {
   accel: 43, damping: 4, airControl: 0.5, jumpPower: 9, airG: 28,
   gravity: 12.5, tiltGain: 0.05, tiltMax: 0.2, tiltStiff: 7, tiltDamp: 8, tiltKB: 1.5, tiltLook: 1.25, landKick: 0.22,
   bearPerEdge: 5, cornerHit: 60, collapseTime: 7, protectTime: 4, collapseAngle: 0.23, collapsePull: 12,
-  kbScale: 1, kbH: 0.75, kbV: 1.2, dmgScale: 1, hitstunScale: 1, blastDist: 22, ledgeWait: 3, ledgeSlow: 0.5, roundsToWin: 2,
+  kbScale: 1, kbLaunch: 1.2, kbOther: 0.6,   /* 2026-12-11 使用者：太容易打飛 → 打飛招 1.5 × 0.8 = 1.2 */ kbH: 1.2, kbV: 1.0,   /* 2026-12-11 使用者：J 前兩段、一般招式是累積傷害用的（維持原本力道）；J 第三段、L 重擊、12 連擊最後一擊才是打飛用的 → 這些 ×1.5（kbLaunch）；太難被擊飛、常被打很高又飛回擂台 → 水平 0.75→1.2、高度 1.2→1.0 */ dmgScale: 1, hitstunScale: 1, blastDist: 22, ledgeWait: 3, ledgeSlow: 0.5, roundsToWin: 2,
   cpuLevel: 1,
   platW: 13.1, platD: 7.8, thick: 0.35, heriH: 0.03, tatamiWear: 0.14, tatamiMess: 0.6, matWave: 0.05, matDamage: 0.4,
   openDark: 0, openPop: 0.5, colFlash: 1, colLean: 1, koFx: 1, koFxN: 12000, koFxTime: 3.4, koFxSpread: 1, bibSway: 1, bibFreq: 2.2, bibDamp: 0.35, tailSway: 1, tailFreq: 1.6, tailDamp: 0.3, f1Spd: 0.9, f1JabSU: 2, f1Whiff: 3, f2JabSU: 4, skSway: 1, skFoot: 1, skFreq: 1.6, skDamp: 0.4, f1Oil: 0.12, f1Sss: 0.4, f1Sheen: 0.4, f1Leather: 0.35, f1Rim: 0.35, f1Fill: 0.35, f1Shadow: 0.65, f1Muscle: 1, f1Cav: 0.5, f1Env: 0.55, cvLight: 0.5, fxGrade: 1, fxSat: 0.91, fxCon: 1.27, fxBri: 1.08, fxHue: -7, tatamiBump: 1.1, tatamiTone: 0.52, rimLight: 0.4, haze: 0.1, dust: 0.05, hiGlow: 0.05, hiT: 1.5, ripple: 1, slash: 1, armGhost: 1, slashCol: '#ff7ab4', fxGrain: 0.04, fxVig: 0.25, f1HatRed: 1, f1Pinky: 1, f1PinkySpread: 0, f1PinkyLift: 1, f1Vein: 0, f1Pore: 0,   /* 鬥士材質的數值：2026-11-20 使用者在角色預覽裡親自調好的 */
@@ -35,7 +35,7 @@ export const GROUPS = [
     camZoomMin: ['鏡頭最近距離（越小越近）', 0.4, 1.5, 0.01],
     animAmp: ['攻擊動作幅度（1 = 原始動作）', 1, 2, 0.05] }],
   ['戰鬥', {
-    kbScale: ['擊飛力道倍率', 0.5, 2, 0.05], kbH: ['擊飛的水平距離（只縮水平、不影響往上飛的高度；1 = 原本）', 0.4, 1.2, 0.05], kbV: ['擊飛的高度（往上飛多高；1 = 原本，1.2 = 高 20%）', 0.6, 2, 0.05], dmgScale: ['傷害倍率', 0.5, 2, 0.05],
+    kbScale: ['擊飛力道倍率', 0.5, 4, 0.05], kbLaunch: ['打飛招（J 第三段、L 重擊、12 連擊最後一擊）額外倍率', 0.5, 4, 0.05], kbOther: ['一般招式（突進、空中迴旋踢、上升技）的擊飛倍率：累積傷害用、不容易打飛', 0.2, 1.5, 0.05], kbH: ['擊飛的水平距離（只縮水平、不影響往上飛的高度；1 = 原本）', 0.4, 1.2, 0.05], kbV: ['擊飛的高度（往上飛多高；1 = 原本，1.2 = 高 20%）', 0.6, 2, 0.05], dmgScale: ['傷害倍率', 0.5, 2, 0.05],
     hitstunScale: ['受擊硬直倍率', 0.5, 2, 0.05], blastDist: ['出界線離平台邊緣的距離', 4, 30, 0.5],
     ledgeWait: ['抓邊後攀爬時間（秒，期間可被震下）', 0.5, 4, 0.1],
     ledgeSlow: ['有人掛邊時的遊戲速度（1 = 不放慢）', 0.2, 1, 0.05],

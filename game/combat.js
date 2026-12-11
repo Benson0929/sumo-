@@ -174,6 +174,8 @@ export function applyHit(a, t, d, dirx, dirz, charge) {
   // 跨欄加成（rowKB；輕拳一、二段以外的招式都有）：對手每集滿一欄，擊飛力道額外跳一級；rowKBCharge 是蓄滿時再多加的部分
   const rowKB = d.rowKB ? d.rowKB[row] + (d.rowKBCharge ? d.rowKBCharge[row] * charge : 0) : 0;
   let kb = (d.bkb + kbg * t.pct + rowKB) * P.kbScale / t.weight;
+  if (d === MOVES.jab3 || d === MOVES.strong || d === MOVES.slam || d === MOVES.clashFinish) kb *= P.kbLaunch ?? 1;   // 打飛用的招式（J 第三段、L 重擊／空中 L、12 連擊最後一擊）
+  else if (d === MOVES.dash || d === MOVES.air || d === MOVES.upSpec) kb *= P.kbOther ?? 1;   // 一般招式：累積傷害用，不容易打飛
   // 順著平台下沉的方向打，飛得更遠；逆著打則較近
   const [skx, skz] = sinkAt(t.x, t.z);   // 被打向塌陷的角，飛得更遠
   const along = dirx * -Math.sin(tilt.z) + dirz * Math.sin(tilt.x) + (dirx * skx + dirz * skz) * 0.5;
@@ -203,6 +205,8 @@ export function applyHit(a, t, d, dirx, dirz, charge) {
     impactFx(t.x - ax / al * 0.22, t.y + hy, t.z - az / al * 0.22, dirx, dirz, kb);
     rippleHit(t, t.x - ax / al * 0.22, t.y + hy, t.z - az / al * 0.22, Math.min(1, kb / 14));
   }
+  // 2026-12-10 使用者：這一擊「確定」會把對手打出場 → 最後一擊演出的強烈版（fx/finisher.js）＋畫面震動
+  if (game.state === 'play' && !game.clash && t.dead <= 0 && certainKO(t)) startFinisher(a, t, { ko: true });
   // 千鈞一髮：這一擊足以出局（或飛到很難回來的位置）→ 短暫慢動作、鏡頭拉近被打飛的人
   if (game.state === 'play' && !t.closeCall && predictDanger(t)) {
     t.closeCall = true; S.slowT = Math.max(S.slowT, 0.45); camFocus.f = t; camFocus.t = 0.9;
@@ -517,6 +521,35 @@ export function ledgeClipTime(L) {
   const p = Math.min(1, L.t / Math.max(0.01, P.ledgeWait));
   for (let i = 1; i < LEDGE_MAP.length; i++) if (p <= LEDGE_MAP[i][0]) { const [p0, t0] = LEDGE_MAP[i - 1], [p1, t1] = LEDGE_MAP[i]; return t0 + (t1 - t0) * (p - p0) / (p1 - p0); }
   return LEDGE_MAP[LEDGE_MAP.length - 1][1];
+}
+
+// ---- 確定出局 ----
+// 照 movement.js 的空中物理一格一格算（固定 60Hz）。被打的人硬直剩 0.15 秒以上時完全不能動、也抓不了邊；
+// 只要在「還不能自救」的時間內就越過出界線（或掉到地板），就是確定出局。硬直一結束還沒出界 → 不算（還有機會回場）
+export function certainKO(t) {
+  let x = t.x, z = t.z, y = t.y, vx = t.vx, vz = t.vz, vy = t.vy, hs = t.hitstun, ground = t.ground;
+  const h = 1 / 60;
+  for (let i = 0; i < 240 && hs > 0; i++) {
+    hs = Math.max(0, hs - h);
+    const py = y;
+    if (ground) {
+      const d = Math.exp(-(hs > 0 ? 2 : P.damping) * h); vx *= d; vz *= d;
+    } else {
+      const d = Math.exp(-(hs > 0 ? 0.55 : 2.2) * h); vx *= d; vz *= d;
+      vy -= P.airG * h;
+      if (vy < -MAX_FALL) vy = Math.min(vy + 40 * h, -MAX_FALL);
+    }
+    x += vx * h; z += vz * h; if (!ground) y += vy * h;
+    const k = rhombus(x, z);
+    if (ground) { if (k > 1) { ground = false; y = 0; vy = Math.min(vy, 0); } }
+    else if (y <= 0 && py >= 0 && k <= 1 && vy <= 0) return false;        // 落回平台
+    else if (y < 0 && k < 1) { const sc = 1.001 / k; x *= sc; z *= sc; }  // 撞到平台側面：推回外面
+    if (outOfBounds(x, y, z)) {
+      const ed = edgeDist(x, z), canGrab = hs <= 0.15 && ed > -2.2 && y < 0.4 && y > LEDGE_Y - 2;
+      return !canGrab;
+    }
+  }
+  return false;
 }
 
 // ---- 千鈞一髮 ----
