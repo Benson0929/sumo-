@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import { INTRO, P, VIEW_Q } from './params.js';
 import { S } from './state.js';
 import { ai } from './ai.js';
-import { human } from './input.js';
+import { human, human2 } from './input.js';
+import { TWO_P } from './params.js';
 import { tr } from '../ui/i18n.js';
 import { rigAssets } from '../fighters/_common/rig.js';
 import { resetBearers } from '../match/bearers.js';
@@ -41,7 +42,7 @@ function startRound() {
   Object.assign(tilt, { x: 0, z: 0, vx: 0, vz: 0, y: 0, vy: 0 });
   resetBearers();
   Object.assign(ai, { think: 0.5, shieldT: 0, chargeT: 0, roll: null, jabs: 0, buf: {} });
-  human.buf = {};
+  human.buf = {}; human2.buf = {};
   game.round++;
   game.state = 'intro'; game.t = 0; game.roundWinner = null;
   for (const f of fighters) {                // 從高處落下
@@ -76,7 +77,7 @@ export function updateGame(dt) {
   } else if (game.state === 'roundEnd') {
     game.t += dt;
     const w = game.roundWinner;
-    showMsg(tr('roundWin')(w === player ? 'you' : 'cpu'));
+    showMsg(tr('roundWin')(w === player ? (TWO_P ? 'p1' : 'you') : (TWO_P ? 'p2' : 'cpu')));
     if (game.t > 2.2 + (P.koFx >= 0.5 && P.cineOn >= 0.5 ? P.koFocus : 0)) {   // 有點陣化：多留時間看完溶解再看贏家
       if (w.wins >= P.roundsToWin) endMatch(w);
       else startRound();
@@ -84,6 +85,6 @@ export function updateGame(dt) {
   } else if (game.state === 'over') {
     game.t += dt;
     const w = game.winner;
-    showMsg(tr('matchWin')(w === player ? 'you' : 'cpu', player.wins, cpu.wins));
+    showMsg(tr('matchWin')(w === player ? (TWO_P ? 'p1' : 'you') : (TWO_P ? 'p2' : 'cpu'), player.wins, cpu.wins));
   }
 }

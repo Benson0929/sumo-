@@ -67,6 +67,10 @@
   #pick .opts button { background: #262626; color: #eee; border: 1px solid #3a3a3a; border-radius: 6px; padding: 10px 4px; font: inherit; font-size: 13px; cursor: pointer; }
   #pick .opts button:hover { border-color: #888; }
   #pick .opts.focus { outline: 1px solid #666; outline-offset: 5px; border-radius: 6px; }
+  #pick .opts[data-side="mode"] { grid-template-columns: repeat(2, 1fr); }
+  #pick .opts button.off { opacity: .35; cursor: not-allowed; }
+  #pick .lab .rdy { color: #d8261b; font-weight: 700; margin-left: .6em; opacity: 1; }
+  #pick .phint { font-size: 12px; opacity: .7; margin-top: 12px; min-height: 1.4em; line-height: 1.5; }
   #pick .opts button.sel { background: #d8261b; border-color: #d8261b; color: #fff; font-weight: 700; }
   #pick .acts { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; margin-top: 18px; }
   #pick .acts button { background: #333; color: #eee; border: 1px solid #444; border-radius: 6px; padding: 8px 14px; font: inherit; font-size: 13px; cursor: pointer; }
@@ -189,8 +193,10 @@ if (new URLSearchParams(location.search).has('clean')) document.write('<style>#t
 <button id="assistBtn" title="O"></button>
 <div id="pick"><div class="box">
   <div class="ttl" data-i18n="pickTitle"></div>
-  <div class="lab" data-i18n="pickYou"></div><div class="opts" data-side="char"></div>
-  <div class="lab" data-i18n="pickFoe"></div><div class="opts" data-side="foe"></div>
+  <div class="lab" data-side="char"></div><div class="opts" data-side="char"></div>
+  <div class="lab" data-side="mode"></div><div class="opts" data-side="mode"></div>
+  <div class="lab" data-side="foe"></div><div class="opts" data-side="foe"></div>
+  <div class="phint"></div>
   <div class="acts"><button id="pickCancel" data-i18n="pickCancel"></button><button id="pickView" data-i18n="pickView"></button><button id="pickGo" class="go" data-i18n="pickGo"></button></div>
 </div></div>
 <div id="tut">
@@ -260,7 +266,9 @@ import { S } from './game/state.js';
 // 扛擂台的人：一群人撐著平台，跟著平台傾斜蹲低、吃力、被震到；道服角色版 → match/bearers.js
 import { animateBearers, bearerCorner, bearers, buildBearers, collapseTilt, cornerW, corners, giBear, hurtBearers, joltBearers, loadDone, resetBearers, sinkAt, stepBearers, updateGrip, bindBearers, initBearers } from './match/bearers.js';
 // 輸入：鍵盤、手把 → 玩家的控制器（和 CPU 用同一種控制器）；選單、暫停的按鍵 → game/input.js
-import { human, keys, updateHuman, bindInput } from './game/input.js';
+import { human, human2, keys, updateHuman, bindInput } from './game/input.js';
+import { TWO_P } from './game/params.js';   // 2026-12-11 雙人同機模式（?p2=1）
+import { bindRumble } from './game/rumble.js';   // 2026-12-11 手把震動
 // 物理與戰鬥：出招、命中、擊飛、掛邊、平台傾斜、集滿演出（連打對決） → game/combat.js
 import { LEAN_H, QUAKE, STAGE, applyHit, isArmored, isInvuln, ko, land, ledgeClipTime, moveTune, processHits, quake, releaseLedgeVisual, respawn, saved, someoneHanging, startClash, startMove, stepClash, stepMove, stepStage, stepTilt, tilt, tryLedge, vigEl, bindCombat } from './game/combat.js';
 // 身體尺寸 → fighters/_common/body.js
@@ -286,7 +294,7 @@ import { BOX, CAM_AZIM, FLOOR, FX_GLOW, applyLighting, bloomPass, boxCol, buildL
 // 兩位選手：方塊人身體（模型載入前或沒有模型時用）、每位選手的狀態資料（位置、速度、量表、出招…） → fighters/_common/fighters.js
 import { player, cpu, fighters } from './fighters/_common/fighters.js';
 // 選角畫面：選自己和對手的鬥士，開始比賽或看自己的鬥士 → ui/pick.js
-import { PICK_KEYS, charViewUrl, openPick, pickSel, renderPick } from './ui/pick.js';
+import { PICK_KEYS, charViewUrl, openPick, pickSel, renderPick, setPickMode } from './ui/pick.js';
 // 預覽模式（開發用）：?view=platform 只看平台、?view=character 只看自己的鬥士 → dev/preview.js
 import { VIEW_MODE, VIEW_ONLY, CHAR_VIEW, charViewSim, initCharView, stepCharCam, stepPlatformView } from './dev/preview.js';
 // 效能：幀數顯示（F 鍵）、卡頓時自動降低解析度 → dev/perf.js
@@ -324,8 +332,9 @@ bindSlash({ platform, FX_GLOW });
 //   assets/character.fbx：人物本體（附帶 Body Block 動作）；idle / punch / hit：只有動作。
 //   載入完成前（或載入失敗時）沿用程式組成的方塊人。位移由遊戲物理控制，所以把動作的水平位移鎖住。
 bindHud({ fighters, game, player, cpu });
+bindRumble({ player, cpu });
 bindCombo({ fighters });
-bindTags({ fighters, camera });
+bindTags({ fighters, camera, labelOf: TWO_P ? ((f, i) => (i === 0 ? { text: '1P', color: '#d8382c' } : { text: '2P', color: '#f2f2f2' })) : undefined });
 initColorPanel();
 
 
@@ -382,7 +391,7 @@ function frame(now) {
       const el = document.getElementById('loading'); el.style.opacity = 0; setTimeout(() => el.remove(), 600);
       startMatch();
       if (CHAR_VIEW) initCharView();
-      if (tutWanted() && !VIEW_ONLY && !CHAR_VIEW) beginTutorial();      // 第一次打開：先玩教程
+      if (tutWanted() && !VIEW_ONLY && !CHAR_VIEW && !TWO_P) beginTutorial();      // 第一次打開：先玩教程
     } else { draw(); requestAnimationFrame(frame); return; }
   }
   if (VIEW_ONLY) { stepPlatformView(); draw(); requestAnimationFrame(frame); return; }
@@ -406,9 +415,9 @@ function frame(now) {
     if (game.clash && active) stepClash(STEP);               // 連打對決：只有攻擊方能動
     else {
       game.clash = null;
-      updateAI(STEP);
+      if (!TWO_P) updateAI(STEP);
       stepFighter(player, human, STEP, active);
-      stepFighter(cpu, ai, STEP, active);
+      stepFighter(cpu, TWO_P ? human2 : ai, STEP, active);   // 雙人模式：第二支手把取代 CPU
       pushApart(player, cpu);
       processHits(player, cpu);
       processHits(cpu, player);
@@ -450,7 +459,7 @@ bindParams({ edgeDist });
 bindBearers({ STAGE, game, tilt });   // 這三個在後面才宣告
 // 擂台底下的四尊大神像（會跟著擂台蹲／跪）、地板降到 12 公尺 → match/statues.js（正式版預設；網址加 ?bearers 換回扛擂台的人）
 if (!new URLSearchParams(location.search).has('bearers')) import('./match/statues.js').then(m => m.initStatues({ FLOOR, floorApply, scene, fromUV, platform }));
-bindInput({ PICK_KEYS, fpsEl, framesOpen, game, openPick, isPaused: () => paused, pickSel, renderPick, screenDir, setPaused, startMatch, toggleFrames });
+bindInput({ PICK_KEYS, fpsEl, framesOpen, game, openPick, isPaused: () => paused, pickSel, renderPick, setPickMode, screenDir, setPaused, startMatch, toggleFrames });
 bindCombat({ BOX, CONTACT, boxCol, camFocus, camImpact, getCamYaw: () => V.camYaw, camera, diag, edgeDist, edgeInfo, fighters, fill, game, hemi, player, rhombus, scene, spot, koDissolve, pushApart, stepFighter, turnTo });
 bindMovement({ game, rhombus });
 bindKoFx({ fighters, platform, renderer, scene });

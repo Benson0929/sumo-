@@ -1,7 +1,7 @@
 // 2026-12-01 從 sumo.html 搬出來（內容沒改）
 // HUD：比賽畫面上的名字卡、量表格子、計時
 import * as THREE from 'three';
-import { GAUGE_COLS, GAUGE_ROWS, GAUGE_STEP, P, ROW_PTS } from "../game/params.js";
+import { GAUGE_COLS, GAUGE_ROWS, GAUGE_STEP, P, ROW_PTS, TWO_P } from "../game/params.js";
 import { CHAR_MODE, FOE_MODE } from "../fighters/_common/model.js";
 import { tr } from "./i18n.js";
 // 從 sumo.html 傳進來的東西（bindHud(...) 一次設定）
@@ -32,7 +32,7 @@ document.head.appendChild(gst);
 const makeCards = () => fighters.map((f, i) => {
   const el = document.getElementById('card' + i), flip = i % 2 === 1;
   el.classList.toggle('flip', flip);
-  el.innerHTML = `<div class="gtop"><b class="who">${i === 0 ? '1P' : f === cpu ? 'CPU' : '2P'}</b></div><canvas class="gbar"></canvas><div class="wins"></div>`;
+  el.innerHTML = `<div class="gtop"><b class="who">${i === 0 ? '1P' : f === cpu && !TWO_P ? 'CPU' : '2P'}</b></div><canvas class="gbar"></canvas><div class="wins"></div>`;
   return { f, el, flip, cv: el.querySelector('.gbar'), wins: el.querySelector('.wins'), lastN: -1, lastWins: '', W: 0 };
 });
 // ── 刀身量表的畫法 ──
@@ -83,8 +83,8 @@ export function updateHud() {
     if (key !== c.lastN) {
       c.lastN = key;
       drawBar(c, v, Math.min(lava, GAUGE_ROWS));
-      c.el.classList.toggle('clashing', !!pend && game.clash.a === player);    // 玩家是進攻方時，量表下方出現一行小字提示按鍵
-      c.el.dataset.clash = tr('clashAtk');
+      c.el.classList.toggle('clashing', !!pend && (game.clash.a === player || TWO_P));   /* 2026-12-11 雙人模式：2P 進攻時也提示 */    // 玩家是進攻方時，量表下方出現一行小字提示按鍵
+      c.el.dataset.clash = tr(TWO_P ? 'clashAtkPad' : 'clashAtk');   // 雙人模式只用手把
     }
     const w = `${c.f.wins}/${P.roundsToWin}`;
     if (w !== c.lastWins) {

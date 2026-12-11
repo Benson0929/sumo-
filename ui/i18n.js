@@ -9,8 +9,8 @@ export const I18N = {
     hintKeys: '<b>W A S D</b>　移動（同方向快按兩下 + J = 突進）<br><b>空白鍵</b>　跳躍（空中再按 = 上升技）<br><b>J</b>　攻擊（連按連段／空中迴旋踢）<br>' +
               '<b>L</b>　重擊（按住蓄力，可用 W A S D 轉向；空中為下墜重擊）<br><b>K</b>　翻滾<br><b>I</b>　彈反（抓準被打到的瞬間按；J 前兩段和空中招彈不了）<br><b>P</b>　嘲諷（按住繼續跳）<br>' +
               '抓邊後自動攀爬，期間可先按 空白鍵／J／K 決定上來方式',
-    roundWin: w => `${w === 'you' ? '你' : 'CPU'} 拿下這局`,
-    matchWin: (w, a, b) => `${w === 'you' ? '你贏了' : 'CPU 獲勝'}　${a} － ${b}\n按 R 再來一場`,
+    roundWin: w => `${w === 'you' ? '你' : w === 'p1' ? '1P' : w === 'p2' ? '2P' : 'CPU'} 拿下這局`,
+    matchWin: (w, a, b) => `${w === 'you' ? '你贏了' : w === 'p1' ? '1P 獲勝' : w === 'p2' ? '2P 獲勝' : 'CPU 獲勝'}　${a} － ${b}\n按 R 再來一場`,
     tutBtn: '教程', tutSkip: '跳過教程（Enter）', tutOk: '✓ 完成', tutStep: (a, b) => `教程　${a} / ${b}`, tutEnd: '教程完成！', tutEndD: '接下來是正式對戰，祝你好運。',
     tut: {
       move:   ['移動', '用 W A S D 在平台上跑動。'],
@@ -26,8 +26,10 @@ export const I18N = {
       parry:  ['彈反', '對手會蓄力出重擊。在他出拳、快打到你的瞬間按 I，把他彈開。太早或太晚按都會被打中。'],
       clash:  ['集滿演出・12 連擊', '對手的量表快滿了。先打中他把這一欄集滿，接著 4 秒內連按 J 或 L 共 12 下。'],
     },
-    worst: '最慢', langBtn: 'EN', frameBtn: '幀數表', clashAtk: '連按 J 或 L',
-    pickBtn: '選角色', pickTitle: '選角色', pickYou: '你', pickFoe: '對手', pickGo: '開始對戰', pickView: '看我的角色', pickCancel: '取消',
+    worst: '最慢', langBtn: 'EN', frameBtn: '幀數表', clashAtk: '連按 J 或 L', clashAtkPad: '連按 X 或 Y',
+    pickBtn: '選角色', pickTitle: '選角色', pickYou: '你', pickFoe: '對手', pickMode: '對手是', pickCpu: '電腦', pick2P: '2P（雙人）', pickP1: '1P', pickP2: '2P', pickReady: '準備好了',
+    pickNeedPads: n => `雙人模式要接兩支手把（現在偵測到 ${n} 支）。接上後在手把上按任一鍵，瀏覽器才會偵測到。`,
+    pick2PHelp: '1P 用第一支手把、2P 用第二支手把：左右選角色，選好按 A；兩人都按 A 就開始。B 取消。鍵盤不能操作角色。', pickGo: '開始對戰', pickView: '看我的角色', pickCancel: '取消',
     charNames: ['道服', '第一個鬥士', '第二個鬥士'],
   },
   en: {
@@ -37,8 +39,8 @@ export const I18N = {
     hintKeys: '<b>W A S D</b>　Move (double-tap + J = Dash)<br><b>Space</b>　Jump (again in air = Rising Special)<br><b>J</b>　Attack (combo / air Spin Kick)<br>' +
               '<b>L</b>　Heavy (hold to charge, steer with W A S D; in air = Slam)<br><b>K</b>　Roll<br><b>I</b>　Parry (press just before a hit lands; first two J hits and air moves cannot be parried)<br><b>P</b>　Taunt (hold to keep dancing)<br>' +
               'On the ledge you climb up automatically — press Space / J / K early to choose how',
-    roundWin: w => `${w === 'you' ? 'YOU TAKE' : 'CPU TAKES'} THE ROUND`,
-    matchWin: (w, a, b) => `${w === 'you' ? 'YOU WIN' : 'CPU WINS'}　${a} – ${b}\nPress R for a rematch`,
+    roundWin: w => `${w === 'you' ? 'YOU TAKE' : w === 'p1' ? '1P TAKES' : w === 'p2' ? '2P TAKES' : 'CPU TAKES'} THE ROUND`,
+    matchWin: (w, a, b) => `${w === 'you' ? 'YOU WIN' : w === 'p1' ? '1P WINS' : w === 'p2' ? '2P WINS' : 'CPU WINS'}　${a} – ${b}\nPress R for a rematch`,
     tutBtn: 'Tutorial', tutSkip: 'Skip tutorial (Enter)', tutOk: '✓ DONE', tutStep: (a, b) => `TUTORIAL　${a} / ${b}`, tutEnd: 'Tutorial complete!', tutEndD: 'The real match starts now. Good luck.',
     tut: {
       move:   ['Move', 'Run around the platform with W A S D.'],
@@ -54,8 +56,10 @@ export const I18N = {
       parry:  ['Parry', 'The opponent will charge a Heavy. Press I just as the punch is about to land to knock them back. Too early or too late and you get hit.'],
       clash:  ['Row Full · 12-Hit Rush', 'The opponent\'s gauge is almost full. Hit them to fill the row, then mash J or L 12 times within 4 seconds.'],
     },
-    worst: 'worst', langBtn: '中文', frameBtn: 'Frame Data', clashAtk: 'MASH J or L',
-    pickBtn: 'Characters', pickTitle: 'CHOOSE FIGHTERS', pickYou: 'You', pickFoe: 'Opponent', pickGo: 'Fight', pickView: 'View my fighter', pickCancel: 'Cancel',
+    worst: 'worst', langBtn: '中文', frameBtn: 'Frame Data', clashAtk: 'MASH J or L', clashAtkPad: 'MASH X or Y',
+    pickBtn: 'Characters', pickTitle: 'CHOOSE FIGHTERS', pickYou: 'You', pickFoe: 'Opponent', pickMode: 'Opponent is', pickCpu: 'CPU', pick2P: '2P (versus)', pickP1: '1P', pickP2: '2P', pickReady: 'READY',
+    pickNeedPads: n => `Versus mode needs two controllers (${n} detected). After plugging in, press any button on each so the browser sees it.`,
+    pick2PHelp: 'Controller 1 is 1P, controller 2 is 2P: left/right to choose, A when ready; the match starts when both are ready. B cancels. Keyboard does not control fighters.', pickGo: 'Fight', pickView: 'View my fighter', pickCancel: 'Cancel',
     charNames: ['Gi', 'Fighter 1', 'Fighter 2'],
   },
 };

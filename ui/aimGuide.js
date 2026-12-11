@@ -3,10 +3,11 @@
 //   跟「輔助瞄準」同一個開關（按鈕／O 鍵）；只畫玩家自己的
 //   樣式先做兩種給使用者比較：預設白色細線（使用者選定）／?aimui=red 暗紅
 import * as THREE from 'three';
-import { ASSIST, MOVES, BODY_R, sz } from '../game/params.js';
+import { ASSIST, MOVES, BODY_R, sz, TWO_P } from '../game/params.js';
 
 const STYLE = new URLSearchParams(location.search).get('aimui') === 'red' ? 'red' : 'white';   // 2026-12-09 使用者選白線版（暗紅在紅草蓆上看不到）；?aimui=red 看暗紅
 let mesh, mat, player, fighters, game, k = 0;
+let mesh2 = null, k2 = 0;   // 2026-12-11 雙人模式：2P 也有自己的扇形（各自跟自己的輔助瞄準開關）
 
 function fan(arc) {   // 扇形：前方 = +z（和角色 mesh.rotation.y = yaw 同一套）；uv.x = 角度 0..1、uv.y = 半徑 0..1
   const NA = 40, NR = 12, pos = [], uv = [], idx = [];
@@ -43,15 +44,20 @@ export function initAimGuide(o) {
   });
   mesh = new THREE.Mesh(fan(1), mat); mesh.renderOrder = 3; mesh.visible = false; mesh.frustumCulled = false;
   o.platform.add(mesh);
+  if (TWO_P) { mesh2 = new THREE.Mesh(fan(1), mat.clone()); mesh2.renderOrder = 3; mesh2.visible = false; mesh2.frustumCulled = false; o.platform.add(mesh2); }
 }
 
-let lastArc = 0;
+const lastArc = new Map();
 export function stepAimGuide(dt) {
   if (!mesh) return;
-  const f = player, show = !(window.__fin && window.__fin.finisherActive()) && ASSIST.on && game.state === 'play' && !game.clash && f.dead <= 0 && !f.out && f.ground && !f.ledge;
-  mesh.visible = show; if (!show) { k = 0; return; }
+  k = stepOne(mesh, player, ASSIST.on, k, dt);
+  if (mesh2) k2 = stepOne(mesh2, fighters[1], ASSIST.on2, k2, dt);
+}
+function stepOne(mesh, f, on, k, dt) {
+  const show = !(window.__fin && window.__fin.finisherActive()) && on && game.state === 'play' && !game.clash && f.dead <= 0 && !f.out && f.ground && !f.ledge;
+  mesh.visible = show; if (!show) return 0;
   const d = MOVES.jab1, arc = Math.min(Math.PI, d.arc + ASSIST.arc), reach = d.reach * sz(f);
-  if (arc !== lastArc) { mesh.geometry.dispose(); mesh.geometry = fan(arc); lastArc = arc; }
+  if (arc !== lastArc.get(mesh)) { mesh.geometry.dispose(); mesh.geometry = fan(arc); lastArc.set(mesh, arc); }
   // 對手在射程內：距離 ≤ 打得到的距離＋對手身體半徑，而且在扇形角度裡
   let inRange = false;
   for (const t of fighters) {
@@ -61,7 +67,8 @@ export function stepAimGuide(dt) {
     if (dist < 0.05 || (dx * Math.sin(f.yaw) + dz * Math.cos(f.yaw)) / dist >= Math.cos(arc)) { inRange = true; break; }
   }
   k += ((inRange ? 1 : 0.28) - k) * Math.min(1, dt * 10);
-  mat.uniforms.k.value = k * (STYLE === 'red' ? 1 : 0.85);
+  mesh.material.uniforms.k.value = k * (STYLE === 'red' ? 1 : 0.85);
   mesh.position.set(f.x, f.y + 0.09, f.z); mesh.rotation.y = f.yaw; mesh.scale.setScalar(reach);   // y +0.09：草蓆有凹凸，太貼地會被蓋住
   mesh.updateMatrix();   // 平台底下的東西關掉了自動更新矩陣（效能），要自己更新
+  return k;
 }

@@ -167,5 +167,8 @@ export const MOVES = {
 // 2026-12-09 使用者：展覽觀眾容易上手 → 出招輔助瞄準（O 鍵開關；網址 ?noassist 預設關）
 //   on：開關；range：對手在幾公尺內才自動轉過去；turn：最多轉幾度（弧度，太背對的不轉，免得逃跑時被拉回去）；arc：打擊判定左右各多放寬多少（弧度）
 //   只幫玩家，電腦不吃
-export const ASSIST = { on: new URLSearchParams(location.search).has('assist'),   /* 2026-12-11 使用者：輔助瞄準預設關（O 打開；網址 ?assist 預設開） */ range: 3.0, turn: 2.1, arc: 0.22 };
+// 2026-12-11 使用者：雙人同機模式（兩支外接手把才能玩）：網址 ?p2=1（選角畫面把「對手」切成 2P 會自動加上）
+//   第一支手把＝1P、第二支＝2P（取代 CPU）；鍵盤不能操作角色；輔助瞄準各自開關（手把按右搖桿 R3）
+export const TWO_P = new URLSearchParams(location.search).get('p2') === '1';
+export const ASSIST = { on2: false, on: new URLSearchParams(location.search).has('assist'),   /* 2026-12-11 使用者：輔助瞄準預設關（O 打開；網址 ?assist 預設開） */ range: 3.0, turn: 2.1, arc: 0.22 };
 export const ASSIST_MOVES = new Set(['jab1', 'jab2', 'jab3', 'dash', 'strong', 'air', 'grab', 'getupAtk']);

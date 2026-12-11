@@ -7,10 +7,11 @@ import { startFinisher } from '../fx/finisher.js';
 import { rippleHit } from '../fx/ripple.js';
 import { AIR_COUNTER_V, BODY_R, CLASH_NEED, CLASH_STARTUP, CLASH_STOP, CLASH_TIME, FIN_SNAP, FIN_WIND, GAUGE_MAX, GAUGE_ROWS, HANG_OFF, LEDGE_Y, MAX_FALL, MOVES, P, PARRY_DMG, PARRY_HOP, PARRY_PUSH, PARRY_SKIP, PARRY_STUN, PARRY_WIN, ROW_PTS, addDamage, gaugeRow, outOfBounds, sz } from './params.js';
 import { S } from './state.js';
-import { ASSIST, ASSIST_MOVES } from './params.js';
+import { ASSIST, ASSIST_MOVES, TWO_P } from './params.js';
 import { makeController } from './controller.js';
 import { ai } from './ai.js';
-import { human } from './input.js';
+import { human, human2 } from './input.js';
+import { rumble, triggerRumble } from './rumble.js';   // 2026-12-11 手把震動
 import { impactFx, puff, spark } from '../fx/particles.js';
 import { rigAssets } from '../fighters/_common/rig.js';
 import { collapseTilt, corners, hurtBearers, joltBearers, sinkAt } from '../match/bearers.js';
@@ -69,9 +70,11 @@ export function moveTune(f, id) {
   if (!f.heavy) return { su: 0, wl: 0 };
   return { su: id === 'jab1' || id === 'jab2' ? P.f1JabSU / 60 : 0, wl: id === 'jab1' || id === 'jab2' || id === 'jab3' ? P.f1Whiff / 60 : 0 };
 }
+// 2026-12-11 雙人模式：1P、2P 各自的輔助瞄準開關（單人時只有 1P 有）
+export const assistOn = f => f === player ? ASSIST.on : TWO_P && f === fighters[1] ? ASSIST.on2 : false;
 // 2026-12-09 輔助瞄準：出招那一刻（和判定開始那一刻）轉向最近的對手
 function assistAim(f) {
-  if (!ASSIST.on || f !== player || !f.move || !ASSIST_MOVES.has(f.move.id)) return;
+  if (!assistOn(f) || !f.move || !ASSIST_MOVES.has(f.move.id)) return;
   let best = null, bd = ASSIST.range;
   for (const t of fighters) { if (t === f || t.dead > 0 || t.out || t.grabbedBy) continue; const d = Math.hypot(t.x - f.x, t.z - f.z); if (d < bd) { bd = d; best = t; } }
   if (!best || bd < 0.05) return;
@@ -121,6 +124,7 @@ export function stepMove(f, c, dt) {
     }
   } else if (m.phase === 'charge') {
     m.charge = Math.min(1, m.pt / d.chargeMax);
+    triggerRumble(f, m.charge >= 0.5 ? 0.55 + 0.45 * m.charge : 0.15 + 0.6 * m.charge);   // 右扳機跟著蓄力越震越強（過半＝身體發光，跳一級）
     if (!c.strongHeld || m.pt >= d.chargeMax) enterActive(f, c);
   } else if (m.phase === 'active') {
     if (d.next && c.take('atk')) m.queued = true;
@@ -168,6 +172,7 @@ export function applyHit(a, t, d, dirx, dirz, charge) {
   if (d.light && isArmored(t)) {         // 蓄力過半的重擊：被 D 系列打中只受傷、不會被打斷
     S.hitStop = 0.05; S.shake = Math.max(S.shake, 0.12);
     spark((a.x + t.x) / 2, t.y + 1.1, (a.z + t.z) / 2, 2, 0xffd27a);
+    rumble(t, 0.3, 0.5, 90);              // 霸體擋下：輕輕一下
     return;
   }
   const kbg = d.kbgMax ? d.kbg + (d.kbgMax - d.kbg) * charge : d.kbg;
@@ -196,6 +201,10 @@ export function applyHit(a, t, d, dirx, dirz, charge) {
   t.hitSide = 0;
   t.hitKind = d === MOVES.jab1 || d === MOVES.jab2 ? 'light' : t.ground ? 'heavy' : 'launch';
   S.hitStop = Math.min(0.22, 0.045 + dmg * 0.009);   // 打擊停格：越重的招式頓得越久
+  { // 手把震動（被打的人）：輕拳一、二段短短一下；其他招式跟擊飛力道成正比，被打飛（離地）最強最長
+    const light = d === MOVES.jab1 || d === MOVES.jab2, s = light ? 0.4 : Math.max(0.45, Math.min(1, 0.3 + kb / 22));
+    rumble(t, s, light ? 0.65 : 0.9, light ? 100 : !t.ground ? 260 + 300 * s : 160 + 160 * s);
+  }
   S.shake = Math.max(S.shake, Math.min(0.45, kb * 0.022));
   if (!t.ground) launchQuake(kb);         // 真的被打飛（離地）才有擊飛的大晃動
   camImpact(dirx, dirz, kb);
@@ -206,7 +215,7 @@ export function applyHit(a, t, d, dirx, dirz, charge) {
     rippleHit(t, t.x - ax / al * 0.22, t.y + hy, t.z - az / al * 0.22, Math.min(1, kb / 14));
   }
   // 2026-12-10 使用者：這一擊「確定」會把對手打出場 → 最後一擊演出的強烈版（fx/finisher.js）＋畫面震動
-  if (game.state === 'play' && !game.clash && t.dead <= 0 && certainKO(t)) startFinisher(a, t, { ko: true });
+  if (game.state === 'play' && !game.clash && t.dead <= 0 && certainKO(t)) { startFinisher(a, t, { ko: true }); rumble(t, 1, 1, 900); rumble(a, 0.7, 0.8, 450); }   // 確定打出場：最長最強的震動
   // 千鈞一髮：這一擊足以出局（或飛到很難回來的位置）→ 短暫慢動作、鏡頭拉近被打飛的人
   if (game.state === 'play' && !t.closeCall && predictDanger(t)) {
     t.closeCall = true; S.slowT = Math.max(S.slowT, 0.45); camFocus.f = t; camFocus.t = 0.9;
@@ -221,7 +230,8 @@ export function startClash(a, v) {
   a.move = null;
   // 在空中打滿：不用落地，兩個人直接停在空中打完（高度以被打的人為準）
   if (!v.ground && v.y > 0.3) { game.clash.air = true; game.clash.airY = Math.max(0.6, v.y); v.ground = false; }
-  human.buf = {}; ai.buf = {};
+  human.buf = {}; human2.buf = {}; ai.buf = {};
+  rumble(v, 0.7, 0.8, 180); rumble(a, 0.5, 0.6, 140);   // 進入 12 連擊：兩人一震
   S.hitStop = 0.12; S.shake = Math.max(S.shake, 0.4); S.slowT = 0;
   spark(v.x, v.y + 1.2, v.z, 16, 0xffffff);
 }
@@ -247,9 +257,10 @@ export function stepClash(dt) {
   if (k.air && !inRange) { a.x += dx / dist * 11 * dt; a.z += dz / dist * 11 * dt; }   // 空中版：直接飛到對手面前
   // 這一步按了什麼：玩家按 A（重擊鍵）或 D（攻擊鍵）；CPU 進攻時自己連按
   let key = null;
-  if (a === player) key = human.take('strong') ? 'A' : human.take('atk') ? 'D' : null;
+  const hc = a === player ? human : TWO_P ? human2 : null;   // 雙人模式：2P 進攻時用第二支手把連打
+  if (hc) key = hc.take('strong') ? 'A' : hc.take('atk') ? 'D' : null;
   else { k.cpuT += dt * (4 + 2.5 * (P.cpuLevel - 1) / 8 - 0.7 * Math.max(0, 1 - (P.cpuLevel - 1) / 3)) * (0.7 + 0.6 * Math.random());   /* 新手等級按得比較慢，12 連擊不一定按得滿 */ if (k.cpuT >= 1) { k.cpuT -= 1; key = Math.random() < 0.5 ? 'A' : 'D'; } }
-  for (const n of ['jump', 'roll', 'taunt', 'lunge', 'strong', 'atk', 'parry']) human.take(n);   // 其他按鍵（和被打的人的按鍵）都不算
+  for (const n of ['jump', 'roll', 'taunt', 'lunge', 'strong', 'atk', 'parry']) { human.take(n); human2.take(n); }   // 其他按鍵（和被打的人的按鍵）都不算
   // 一拳「打到」的那一刻：算一下、對手被打歪、特效和停格。按下後先揮拳（起手很短），拳頭到位才觸發，停格才會停在打中的姿勢
   const dirx = dx / dist, dirz = dz / dist;
   const landPunch = () => {
@@ -258,6 +269,7 @@ export function stepClash(dt) {
     k.hits++; comboHit(a, v); v.hitSeq++; v.hitKind = 'heavy'; v.hitT = 1; v.hitX = dirx * 3; v.hitZ = dirz * 3;
     v.hitSide = m.def.side;                                                          // 左拳、右拳：被打的人往不同邊倒
     camImpact(dirx, dirz, 6); S.shake = Math.max(S.shake, 0.24); S.hitStop = Math.max(S.hitStop, 0.05);
+    { const b = k.hits / CLASH_NEED; rumble(v, 0.5 + 0.35 * b, 0.8, 100); rumble(a, 0.3 + 0.25 * b, 0.55, 80); }   // 每一拳兩人都短震，越後面越強
     hitContact(a, v, 0.62);                                                          // 貼得更近：拳頭是「灌進去」的
     const sx = -dirz * v.hitSide * 0.12, sz = dirx * v.hitSide * 0.12;               // 打在臉的左側或右側
     impactFx(v.x - dirx * 0.2 + sx, v.y + 1.5, v.z - dirz * 0.2 + sz, dirx - sx * 5, dirz - sz * 5, 5, 0xffd27a);
@@ -349,6 +361,7 @@ function endClash(ok, dirx, dirz) {
     if (dirx === undefined) { const d = Math.hypot(v.x - a.x, v.z - a.z) || 1; dirx = (v.x - a.x) / d; dirz = (v.z - a.z) / d; }
     applyHit(a, v, MOVES.clashFinish, dirx, dirz, 0);
     S.hitStop = 0.16; S.shake = Math.max(S.shake, 0.6);
+    rumble(v, 1, 1, 600); rumble(a, 0.85, 0.9, 450);   // 最後一擊大震（確定打出場的話上面已經是更長的 900ms，這裡不會蓋掉）
     startFinisher(a, v);   // 2026-12-10 最後一擊演出（B 精緻版；停格會拉長到 0.45 秒）
   } else {                               // 失敗：這一欄退回一半，被打的人恢復行動、短暫無敵，攻擊方被彈開
     a.move = null;
@@ -359,7 +372,7 @@ function endClash(ok, dirx, dirz) {
     spark(v.x, v.y + 1.1, v.z, 12, 0xbfe3ff);
     saved(v);
   }
-  human.buf = {}; ai.buf = {};
+  human.buf = {}; human2.buf = {}; ai.buf = {};
 }
 // 命中的畫面處理：出招的人往前貼上去（只是畫面，不改變實際位置）、被打的人閃白
 const LEAN_MAX = 0.46, SLIDE_MAX = 0.18, LEAN_H = 1.45;   // 前傾最多補多少距離、最多滑多少、肩膀高度
@@ -387,7 +400,7 @@ export function processHits(a, t) {
   if (dist > d.reach * sz(a) + BODY_R * sz(t)) return;
   if (Math.abs(t.y - (a.y + (d.yOff || 0) * sz(a))) > d.v * Math.max(sz(a), sz(t)) + (counter ? AIR_COUNTER_V : 0)) return;
   if (d.arc < Math.PI && dist > 0.05) {
-    if ((dx * Math.sin(a.yaw) + dz * Math.cos(a.yaw)) / dist < Math.cos(Math.min(Math.PI, d.arc + (ASSIST.on && a === player ? ASSIST.arc : 0)))) return;
+    if ((dx * Math.sin(a.yaw) + dz * Math.cos(a.yaw)) / dist < Math.cos(Math.min(Math.PI, d.arc + (assistOn(a) ? ASSIST.arc : 0)))) return;
   }
   m.hit = true;
   const dirx = dist > 0.05 ? dx / dist : Math.sin(a.yaw), dirz = dist > 0.05 ? dz / dist : Math.cos(a.yaw);
