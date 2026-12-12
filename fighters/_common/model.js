@@ -6,7 +6,7 @@ import { addRipple } from '../../fx/ripple.js';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { CHAR_SCALE, CLASH_STARTUP, CLIMB_DUR, FIN_SNAP, FIN_WIND, GAUGE_MAX, HANG_OFF, INTRO, MOVES, P, PARRY_MISS, PARRY_PEAK, PARRY_RISE, PARRY_WIN } from '../../game/params.js';
+import { CHAR_SCALE, CLASH_STARTUP, CLIMB_DUR, FIN_SNAP, FIN_WIND, GAUGE_MAX, HANG_OFF, INTRO, LEDGE_Y, MOVES, P, PARRY_MISS, PARRY_PEAK, PARRY_RISE, PARRY_WIN } from '../../game/params.js';
 import { S } from '../../game/state.js';
 import { CC_TO_MIXAMO, FLIP_SRC, buildSlamClip, cutClip, findImpact, findPunches, findRunSpeed, hipYaw, loadAnimPack, lockRoot, loopClip, mirrorClip, retargetCC, rigAssets, rigidFace, slamTimes } from './rig.js';
 import { f1Cavity, f1Look, f1ShadowSetup, f1Tex } from '../fighter1/look.js';
@@ -18,7 +18,7 @@ import { ledgeClipTime } from '../../game/combat.js';
 import { game } from '../../game/match.js';
 import { BODY_Y } from './body.js';
 // 從 sumo.html 傳進來的東西（bindModel(...) 一次設定）
-let CHAR_VIEW, cpu, fighters, platform, player;
+let CHAR_VIEW, cpu, fighters, platform, player, edgeDist;
 
 // 合併重複頂點（2026-12-11，修電視上的微卡）：FBX 載入後每個三角形的三個角各存一份頂點、彼此不共用
 //   （鬥士一 21.5 萬面 = 64.5 萬個頂點），顯示卡每格要把同一個點的骨架變形重算好幾次，而且要算三遍（主畫面、燈光陰影、鬥士自己的陰影）
@@ -54,7 +54,7 @@ function indexGeo(g) {
   out.setIndex(new THREE.BufferAttribute(M > 65535 ? remap : new Uint16Array(remap), 1));
   idxCache.set(g, out); return out;
 }
-export function bindModel(o) { ({ CHAR_VIEW, cpu, fighters, platform, player } = o); }
+export function bindModel(o) { ({ CHAR_VIEW, cpu, fighters, platform, player, edgeDist } = o); }
 
 // =====================================================================
 // 網址加 ?char=xbot：改用早期版本的 Mixamo 預設人偶（X Bot）；?char=box：最早期的方塊人。拍迭代對比用
@@ -300,7 +300,365 @@ function attachModel(f) {
   for (const n in CL) actions[n] = mixer.clipAction(CL[n]);
   f.model = { pivot, model, mixer, actions, cur: null, key: '', yawOff: 0, wasGround: true, airSeq: 0 };
   if (/^fighter1/.test(file)) f.model.pinky = setupPinky(model);   // 第一個鬥士：永遠翹小指
+  soleSetup(f, CL.idle);                    // 鞋底貼地：整個人抬到剛好踩在墊子上，並記下鞋底的位置（見 soleSetup）
+  if (CL.climb && !CLIMB_FIX_OFF) climbWarpSetup(f, CL.climb).catch(err => console.warn('爬上平台的位置修正沒算出來：', err));
   f.rig.body.visible = false;               // 隱藏方塊人
+}
+
+// ---- 爬上平台不穿模（2026-12-12）----
+// 問題：爬上來的動作（Mixamo Freehang Climb）是給「很薄的邊緣」用的：掛著時頭和胸口就在邊緣正下方、
+//   甩腿上來時腿從邊緣底下掃過去、蹲在邊上時一條腿垂在邊緣裡面。我們的平台有 35 公分厚 → 這些都穿進平台
+// 解法（不換動作）：載入後把整段攀爬每隔一小段時間擺一次姿勢，算出「身體要往外、往上挪多少才剛好不碰到平台」，
+//   連成一條平滑的曲線（climbWarpSetup）；遊戲裡照動作播到哪裡把身體挪過去，抓著邊緣的手用手臂 IK 留在原處
+// ?climbfix=off 關掉（對照用）
+const CLIMB_FIX_OFF = new URLSearchParams(location.search).get('climbfix') === 'off';
+const CW_GAP = 0.015;                     // 身體和平台之間至少留多少（公尺）
+const CW_SLICE = 4;                       // 載入後在背景算：每一格畫面最多算幾毫秒（畫完這一格才算下一段）
+const cwNextFrame = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
+const ARM_RE = [/Left(Arm|ForeArm|Hand)/, /Right(Arm|ForeArm|Hand)/];
+const LEG_RE = /(Left|Right)(Leg|Foot|ToeBase|Toe_End)$/;   // 小腿、腳（目前只做標記；身體挪動照樣算進去，剩下的由 climbLegs 的腿部 IK 補）
+async function climbWarpSetup(f, clip) {
+  const M = f.model, real = M.model, gs = f.mesh.scale.y, T = P.thick;
+  // 複製一份模型，照遊戲裡掛邊時的擺法放好：角色群組（放大 gs）→ 身體中心（往下、往平台內 HANG_OFF）→ 模型
+  //   群組的原點 = 掛邊點（平台邊緣往外 0.28×CS、高度 LEDGE_Y），群組的 +z = 往平台內
+  const model = SkeletonUtils.clone(real), pv = new THREE.Group(), grp = new THREE.Group();
+  model.position.set(0, -BODY_Y + (M.soleLift || 0), 0); model.quaternion.identity(); model.scale.copy(real.scale);
+  pv.position.set(0, BODY_Y + HANG_OFF.y, HANG_OFF.z); grp.scale.setScalar(gs);
+  pv.add(model); grp.add(pv);
+  const mx = new THREE.AnimationMixer(model); mx.clipAction(clip).play();
+  grp.updateMatrixWorld(true);
+  // 取樣的頂點：每個網格最多約 7000 個；記下綁定姿勢的位置、骨頭、權重，和屬於哪一邊的手臂（手抓著邊緣時手臂不算）
+  const pts = [];                                            // { m（網格）, b（綁定空間位置）, si, sw, arm: 0 身體 / 1 左手臂 / 2 右手臂 }
+  const _b = new THREE.Vector3();
+  grp.traverse(o => {
+    if (!o.isMesh || !o.geometry) return;
+    const pos = o.geometry.attributes.position, N = pos.count, step = Math.max(1, Math.floor(N / 7000));
+    if (o.isSkinnedMesh) {
+      const si = o.geometry.attributes.skinIndex, sw = o.geometry.attributes.skinWeight, bones = o.skeleton.bones;
+      for (let i = 0; i < N; i += step) {
+        _b.fromBufferAttribute(pos, i).applyMatrix4(o.bindMatrix);
+        let bw = 0, bn = ''; const ix = [], wt = [];
+        for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k); ix.push(si.getComponent(i, k)); wt.push(w); if (w > bw) { bw = w; bn = bones[si.getComponent(i, k)].name; } }
+        pts.push({ m: o, b: [_b.x, _b.y, _b.z], ix, wt, arm: ARM_RE[0].test(bn) ? 1 : ARM_RE[1].test(bn) ? 2 : 0, hand: /Hand/.test(bn), shin: LEG_RE.test(bn) });
+      }
+    } else {
+      let bn = ''; for (let a = o.parent; a; a = a.parent) if (a.isBone) { bn = a.name; break; }
+      for (let i = 0; i < N; i += step) pts.push({ m: o, b: [pos.getX(i), pos.getY(i), pos.getZ(i)], ix: null, wt: null, arm: ARM_RE[0].test(bn) ? 1 : ARM_RE[1].test(bn) ? 2 : 0, hand: /Hand/.test(bn), shin: LEG_RE.test(bn) });
+    }
+  });
+  const bone = n => model.getObjectByName('mixamorig' + n);
+  const B = { hand: [bone('LeftHand'), bone('RightHand')], arm: [bone('LeftArm'), bone('RightArm')], fore: [bone('LeftForeArm'), bone('RightForeArm')] };
+  if (!B.hand[0] || !B.hand[1] || !B.arm[0] || !B.arm[1] || !B.fore[0] || !B.fore[1]) return;
+  // 取樣時間：照「實際經過的時間」取（掛邊 3 秒內每 1/30 秒、爬上來 0.35 秒內每 1/60 秒），換成動作檔的時間
+  const samples = [];
+  for (let rt = 0; rt <= P.ledgeWait + 1e-6; rt += 1 / 30) samples.push({ rt, ct: ledgeClipTime({ t: rt }) });
+  const CD = CLIMB_DUR.up;
+  for (let u = 1 / 60; u <= CD + 1e-6; u += 1 / 60) samples.push({ rt: P.ledgeWait + u, ct: 3.6 + 1.8 * (u / CD) });
+  const xIn = z => z - 0.28 * CHAR_SCALE, yTop = y => y + LEDGE_Y;   // 群組座標 → 「離平台側面往內多遠」、「比平台表面高多少」
+  const NB = 200, YB0 = -1.4, BIN = 0.01, maxX = new Float32Array(NB);
+  const WX = Array.from({ length: 31 }, (_, j) => -0.03 * j), WY = Array.from({ length: 46 }, (_, k) => -0.3 + 0.02 * k);   // 往內（負 = 往外）、往上的格點
+  const mats = new Map(), _v = new THREE.Vector3(), _m = new THREE.Matrix4();
+  let t0 = performance.now(), busy = 0; const tStart = t0;
+  for (const sm of samples) {
+    mx.setTime(sm.ct); grp.updateMatrixWorld(true);
+    mats.clear();
+    // 手：手的骨頭離平台表面 0.2 公尺以內、在邊緣附近 → 算「抓著」（1），0.45 公尺以上不算（0）
+    const hd = [0, 1].map(i => {
+      const h = B.hand[i].getWorldPosition(new THREE.Vector3()), a = B.arm[i].getWorldPosition(new THREE.Vector3()), fo = B.fore[i].getWorldPosition(new THREE.Vector3());
+      const yy = yTop(h.y), xx = xIn(h.z), near = xx > -0.35 && xx < 1.6;
+      const w = near ? Math.max(0, Math.min(1, (0.45 - yy) / 0.25)) : 0;
+      return { h, a, len: a.distanceTo(fo) + fo.distanceTo(h), w: w * w * (3 - 2 * w) };
+    });
+    maxX.fill(-Infinity);
+    let minIn = Infinity;                                    // 在平台範圍內（往內 5 公分以上）最低的點：站上來的那一段用來對齊平台表面
+    const handMin = [Infinity, Infinity];                    // 抓著邊緣的手（含手指）在平台範圍內最低的點：手要放到平台表面上
+    for (const p of pts) {
+      let x = 0, y = 0, z = 0;
+      if (p.ix) {
+        for (let k = 0; k < 4; k++) {
+          const w = p.wt[k]; if (!w) continue;
+          const bi = p.ix[k]; let arr = mats.get(p.m); if (!arr) mats.set(p.m, arr = []);   // 每個網格自己的骨頭矩陣（各網格的 boneInverses 可能不同）
+          let me = arr[bi];
+          if (!me) { _m.multiplyMatrices(p.m.skeleton.bones[bi].matrixWorld, p.m.skeleton.boneInverses[bi]); me = arr[bi] = Float32Array.from(_m.elements); }
+          const [bx, by, bz] = p.b;
+          x += w * (me[0] * bx + me[4] * by + me[8] * bz + me[12]); y += w * (me[1] * bx + me[5] * by + me[9] * bz + me[13]); z += w * (me[2] * bx + me[6] * by + me[10] * bz + me[14]);
+        }
+      } else { _v.set(p.b[0], p.b[1], p.b[2]).applyMatrix4(p.m.matrixWorld); x = _v.x; y = _v.y; z = _v.z; }
+      const xi = xIn(z), yt = yTop(y);
+      if (p.arm && hd[p.arm - 1].w > 0.5) { if (p.hand && xi > -0.03 && yt < handMin[p.arm - 1]) handMin[p.arm - 1] = yt; continue; }   // 抓著邊緣的手臂：手由 IK 放在平台上，不跟著身體挪
+      if (xi > 0.05 && yt < minIn) minIn = yt;
+      const bi = Math.floor((yt - YB0) / BIN); if (bi >= 0 && bi < NB && xi > maxX[bi]) maxX[bi] = xi;
+    }
+    if (sm === samples[0]) M.armR = armRadii(pts, mats, B);   // 上臂、前臂的粗細（遊戲裡檢查手臂穿模用）
+    // 每個往上挪的量（dy，-0.3 ～ +0.6，每 2 公分一格）各記下：平台厚度範圍內（含 CW_GAP）最靠平台內的點有多深 → 至少要往外挪多少
+    sm.mxX = new Float32Array(WY.length);
+    for (let k = 0; k < WY.length; k++) {
+      const dy = WY[k], b0 = Math.max(0, Math.floor((-T - CW_GAP - dy - YB0) / BIN)), b1 = Math.min(NB - 1, Math.floor((CW_GAP - dy - YB0) / BIN));
+      let mxX = -Infinity; for (let b = b0; b <= b1; b++) if (maxX[b] > mxX) mxX = maxX[b];
+      sm.mxX[k] = mxX;
+    }
+    // 手要往上抬多少才會在平台表面上（手原本陷在平台角落裡的話）
+    const lift = handMin.map(m => Number.isFinite(m) ? Math.max(0, CW_GAP - m) : 0);
+    sm.lL = lift[0]; sm.lR = lift[1];
+    sm.hd = hd.map((h, i) => ({ w: h.w, hx: h.h.x - h.a.x, hy: h.h.y + lift[i] - h.a.y, hz: h.h.z - h.a.z, len: h.len }));
+    sm.minIn = minIn; sm.wL = hd[0].w; sm.wR = hd[1].w;
+    if (performance.now() - t0 > CW_SLICE) { busy += performance.now() - t0; await cwNextFrame(); t0 = performance.now(); grp.updateMatrixWorld(true); }   // 分段算：每一格畫面只算一小段，不要讓畫面卡住
+  }
+  mx.stopAllAction(); mx.uncacheRoot(model);
+  // 整段一起找一條路徑（動態規劃）：每一格的挪動 (dx, dy) 從格點裡選，
+  //   花費 = 挪動量 + 穿進平台的深度（很重）+ 抓著邊緣的手搆不到 + 站起來最後一段腳沒踩在平台上；相鄰兩格之間挪動的變化也要花費（不能抖、不能跳）
+  const NX = WX.length, NY = WY.length, NS = NX * NY, n = samples.length;
+  let prev = new Float32Array(NS), cur = new Float32Array(NS);
+  const from = samples.map(() => new Int16Array(NS));
+  const nodeCost = (sm, j, k) => {
+    const dx = WX[j], dy = WY[k], dt = sm.dt * 30;
+    const pen = Math.max(0, dx + sm.mxX[k] + CW_GAP);
+    let c = dx * dx + 1.5 * dy * dy + 400 * pen * pen;
+    for (const h of sm.hd) if (h.w > 0.5) { const d = Math.hypot(h.hx, h.hy - dy, h.hz - dx), ex = Math.max(0, d - 0.98 * h.len); c += 60 * ex * ex; }
+    if (sm.ct >= 4.9 && Number.isFinite(sm.minIn)) c += 30 * (sm.minIn + dy - SOLE_Y) ** 2;
+    return c * dt;
+  };
+  for (let i = 0; i < n; i++) samples[i].dt = i ? samples[i].rt - samples[i - 1].rt : 1 / 30;
+  for (let j = 0; j < NX; j++) for (let k = 0; k < NY; k++) prev[j * NY + k] = nodeCost(samples[0], j, k);
+  for (let i = 1; i < n; i++) {
+    const sm = samples[i], fr = from[i], R = 3, wv = 1 / sm.dt;
+    for (let j = 0; j < NX; j++) for (let k = 0; k < NY; k++) {
+      let bc = Infinity, bi = 0;
+      for (let a = Math.max(0, j - R); a <= Math.min(NX - 1, j + R); a++) for (let b = Math.max(0, k - R); b <= Math.min(NY - 1, k + R); b++) {
+        const ddx = WX[j] - WX[a], ddy = WY[k] - WY[b], c = prev[a * NY + b] + (ddx * ddx + ddy * ddy) * wv;
+        if (c < bc) { bc = c; bi = a * NY + b; }
+      }
+      cur[j * NY + k] = bc + nodeCost(sm, j, k); fr[j * NY + k] = bi;
+    }
+    [prev, cur] = [cur, prev];
+    if (performance.now() - t0 > CW_SLICE) { busy += performance.now() - t0; await cwNextFrame(); t0 = performance.now(); }
+  }
+  let bi = 0; for (let q = 1; q < NS; q++) if (prev[q] < prev[bi]) bi = q;
+  for (let i = n - 1; i >= 0; i--) { samples[i].dx = WX[(bi / NY) | 0]; samples[i].dy = WY[bi % NY]; if (i) bi = from[i][bi]; }
+  // 再輕輕抹平（格點是 3 公分、2 公分一格，抹掉階梯感）
+  const blur = key => { const a0 = samples.map(q => q[key]); for (let i = 0; i < n; i++) { let a = 0, w = 0; for (let q = -2; q <= 2; q++) { const ww = Math.exp(-q * q / 2); a += a0[Math.max(0, Math.min(n - 1, i + q))] * ww; w += ww; } samples[i][key] = a / w; } };
+  blur('dx'); blur('dy'); blur('lL'); blur('lR');
+  M.warp = Object.fromEntries(['ct', 'dx', 'dy', 'wL', 'wR', 'lL', 'lR'].map(k => [k, Float32Array.from(samples, q => q[k])]));
+  M.warpRaw = samples;
+  M.warpMs = { busy: Math.round(busy + performance.now() - t0), total: Math.round(performance.now() - tStart) };
+}
+// 手臂粗細：上臂、前臂的頂點離骨頭中線的距離（取 90%，公尺，已含角色放大）
+function armRadii(pts, mats, B) {
+  const seg = [[B.arm, B.fore], [B.fore, B.hand]], out = [[], []], a = new THREE.Vector3(), b = new THREE.Vector3(), p = new THREE.Vector3(), q = new THREE.Vector3();
+  for (const pt of pts) {
+    if (!pt.ix || !pt.arm || pt.hand) continue;
+    const bn = pt.m.skeleton.bones[pt.ix[pt.wt.indexOf(Math.max(...pt.wt))]].name, k = /ForeArm$/.test(bn) ? 1 : /Arm$/.test(bn) ? 0 : -1;
+    if (k < 0) continue;
+    let x = 0, y = 0, z = 0; const arr = mats.get(pt.m);
+    for (let j = 0; j < 4; j++) { const w = pt.wt[j], me = w && arr && arr[pt.ix[j]]; if (!me) continue; const [bx, by, bz] = pt.b; x += w * (me[0] * bx + me[4] * by + me[8] * bz + me[12]); y += w * (me[1] * bx + me[5] * by + me[9] * bz + me[13]); z += w * (me[2] * bx + me[6] * by + me[10] * bz + me[14]); }
+    const side = pt.arm - 1; seg[k][0][side].getWorldPosition(a); seg[k][1][side].getWorldPosition(b);
+    p.set(x, y, z); const l = b.clone().sub(a), u = Math.max(0, Math.min(1, p.clone().sub(a).dot(l) / l.lengthSq()));
+    out[k].push(p.distanceTo(q.copy(a).addScaledVector(l, u)));
+  }
+  const pc = arr => { if (!arr.length) return 0.06; arr.sort((m, n) => m - n); return arr[Math.floor(arr.length * 0.9)]; };
+  return { up: pc(out[0]), fore: pc(out[1]) };
+}
+// 遊戲裡：照「爬上來」動作播到哪裡，查出身體要挪多少（在掛邊位置的座標：往平台內、往上，公尺）
+function warpAt(W, t) {
+  const c = W.ct, n = c.length; if (t <= c[0]) return 0; if (t >= c[n - 1]) return n - 1;
+  let lo = 0, hi = n - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (c[m] <= t) lo = m; else hi = m; }
+  return lo + (t - c[lo]) / Math.max(1e-6, c[hi] - c[lo]);
+}
+const lerpA = (a, u) => { const i = Math.floor(u), j = Math.min(a.length - 1, i + 1), k = u - i; return a[i] + (a[j] - a[i]) * k; };
+function climbWarp(f, dt) {
+  const M = f.model, W = M.warp;
+  let dx = 0, dy = 0, wL = 0, wR = 0, lL = 0, lR = 0;
+  const climbing = f.ledge && W && M.cur && M.cur.getClip().name === 'climb';
+  if (climbing) {
+    const u = warpAt(W, M.cur.time);
+    dx = lerpA(W.dx, u); dy = lerpA(W.dy, u); wL = lerpA(W.wL, u); wR = lerpA(W.wR, u); lL = lerpA(W.lL, u); lR = lerpA(W.lR, u);
+    if (!f.ledge.climb && f.ledge.t < 0.1) { const g = f.ledge.t / 0.1, e = g * g * (3 - 2 * g); dx *= e; dy *= e; }   // 剛抓到：和移到掛邊位置一樣 0.1 秒淡入（game/movement.js），不要跳一下
+    M.wvDone = M.cur.time >= W.ct[W.ct.length - 1] - 0.08;     // 爬到最後了：接下來站上平台的位置已經對準，挪動直接歸零
+  } else if (M.wv && !M.wvDone) {                           // 中途放手、被震下：挪動在 0.12 秒內收回（不要瞬間跳回去）
+    const k = Math.min(1, dt / 0.12); dx = M.wv.dx * (1 - k); dy = M.wv.dy * (1 - k);
+    if (Math.abs(dx) + Math.abs(dy) < 0.003) dx = dy = 0;
+  }
+  if (!dx && !dy && !climbing) { M.wv = null; return; }
+  const gs = f.mesh.scale.y;
+  M.pivot.position.z += dx / gs; M.pivot.position.y += dy / gs;
+  M.wv = { dx, dy, wL, wR, lL, lR, climbing };
+}
+const _wq = new THREE.Quaternion(), _wo = new THREE.Vector3(), _wT = { p: new THREE.Vector3(), q: new THREE.Quaternion() }, _wA = new THREE.Vector3(), _wB = new THREE.Vector3(), _wC = new THREE.Vector3(), _wP = new THREE.Vector3(), _wN = new THREE.Vector3(), _wU = new THREE.Vector3(), _w0 = new THREE.Vector3();
+// 抓著邊緣的手：
+//   1. 手的目標 = 身體挪動之前手在的位置（抓在邊緣上），陷進平台表面的話往上抬
+//   2. 手臂 IK 之後檢查上臂、前臂有沒有穿進平台（平台很厚：身體掛在外面、手抓在上面時，手臂會斜斜穿過平台的角）
+//      有的話把手往外移（手腕扣在平台邊角上，前臂貼著平台側面往下），再做一次 IK；最多三次
+//   往外移的量逐格平滑，不要一格一格跳
+function climbArms(f, dt) {
+  const M = f.model, V = M.wv;
+  if (!V || (V.wL < 0.01 && V.wR < 0.01)) { M.armFix = null; return; }
+  const A = M.arms ??= [['LeftArm', 'LeftForeArm', 'LeftHand'], ['RightArm', 'RightForeArm', 'RightHand']].map(a => a.map(n => M.model.getObjectByName('mixamorig' + n)));
+  if (A.some(a => a.some(b => !b))) return;
+  const L = f.ledge, R = M.armR || { up: 0.06, fore: 0.05 }, T = P.thick, G = CW_GAP;
+  const fix = M.armFix ??= [0, 0];
+  f.mesh.updateMatrixWorld(true);
+  f.mesh.getWorldQuaternion(_wq);
+  _wU.set(0, 1, 0).transformDirection(platform.matrixWorld);
+  if (L) _wN.set(-L.nx, 0, -L.nz).transformDirection(platform.matrixWorld);   // 往平台外（世界座標）
+  [V.wL, V.wR].forEach((w, i) => {
+    if (w < 0.01) return;
+    const [up, el, hand] = A[i];
+    touch(M, up); touch(M, el); touch(M, hand);
+    _wo.set(0, V.dy - (i ? V.lR : V.lL), V.dx).applyQuaternion(_wq);   // 身體被挪了多少，扣掉手要往上抬到平台表面的量（世界座標）
+    hand.getWorldPosition(_w0).addScaledVector(_wo, -w); hand.getWorldQuaternion(_wT.q);
+    let need = 0;
+    for (let it = 0; it < 3; it++) {
+      _wT.p.copy(_w0); if (L) _wT.p.addScaledVector(_wN, Math.max(fix[i], need));
+      legIK(up, el, hand, _wT);
+      if (!L || !edgeDist) break;
+      // 檢查上臂、前臂：中線上各取幾個點，加上手臂粗細
+      platform.worldToLocal(up.getWorldPosition(_wA)); platform.worldToLocal(el.getWorldPosition(_wB)); platform.worldToLocal(hand.getWorldPosition(_wC));
+      let more = 0;
+      const test = (a, b, r, n0) => { for (let k = n0; k <= 4; k++) { _wP.lerpVectors(a, b, k / 4); if (_wP.y < G + r && _wP.y > -T - r - G) { const xi = edgeDist(_wP.x, _wP.z); if (xi > -r - G) more = Math.max(more, xi + r + G); } } };
+      test(_wA, _wB, R.up, 1); test(_wB, _wC, R.fore, 0);
+      if (more < 0.005) break;
+      need = Math.max(fix[i], need) + more;
+    }
+    const k = Math.min(1, dt * 14); fix[i] += (Math.min(0.5, need) - fix[i]) * k;
+  });
+}
+// 掛著、爬的時候：小腿、腳如果穿進平台（平台側面往內、厚度範圍內），把那隻腳往上（放到平台表面）或往外推，用腿部 IK
+//   檢查的點：鞋底的點（soleSetup 記的）＋ 膝蓋到腳踝之間 4 個點（小腿粗細 SHIN_R）
+const SHIN_R = 0.07, _lgA = new THREE.Vector3(), _lgB = new THREE.Vector3(), _lgP = new THREE.Vector3(), _lgN = new THREE.Vector3(), _lgT = { p: new THREE.Vector3(), q: new THREE.Quaternion() };
+function climbLegs(f, dt) {
+  const M = f.model, L = f.ledge;
+  const B = M.lb ??= Object.fromEntries(['Hips', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'RightUpLeg', 'RightLeg', 'RightFoot'].map(n => [n, M.model.getObjectByName('mixamorig' + n)]));
+  for (const n in B) if (!B[n]) return;
+  const fix = M.legFix ??= [{ up: 0, out: 0 }, { up: 0, out: 0 }];
+  const legs = [[B.LeftUpLeg, B.LeftLeg, B.LeftFoot], [B.RightUpLeg, B.RightLeg, B.RightFoot]], T = P.thick, G = CW_GAP;
+  f.mesh.updateMatrixWorld(true);
+  for (let i = 0; i < 2; i++) {
+    let needUp = 0, needOut = 0;
+    const test = (p, r) => {                                   // p：平台座標
+      const xi = edgeDist ? edgeDist(p.x, p.z) : -1;
+      if (xi > -r - G && p.y < G + r && p.y > -T - r - G) { needUp = Math.max(needUp, G + r - p.y); needOut = Math.max(needOut, xi + r + G); }
+    };
+    if (L) {
+      for (const s of M.soles || []) if (s.side === i) test(platform.worldToLocal(_lgP.copy(s.p).applyMatrix4(s.bone.matrixWorld)), 0);
+      platform.worldToLocal(legs[i][1].getWorldPosition(_lgA)); platform.worldToLocal(legs[i][2].getWorldPosition(_lgB));
+      for (let k = 0; k <= 3; k++) test(_lgP.lerpVectors(_lgA, _lgB, k / 3), SHIN_R);
+    }
+    // 往上或往外：選要挪比較少的那個；平滑變化（不要一格一格跳）
+    const wantUp = needUp && needUp <= needOut * 1.3 ? needUp : 0, wantOut = needOut && !wantUp ? needOut : 0;
+    const k = Math.min(1, dt * 18); fix[i].up += (Math.min(0.6, wantUp) - fix[i].up) * k; fix[i].out += (Math.min(0.6, wantOut) - fix[i].out) * k;
+    if (fix[i].up < 0.003 && fix[i].out < 0.003) continue;
+    const [up, knee, foot] = legs[i];
+    touch(M, up); touch(M, knee); touch(M, foot);
+    _lgN.set(0, 1, 0).transformDirection(platform.matrixWorld);
+    foot.getWorldPosition(_lgT.p).addScaledVector(_lgN, fix[i].up); foot.getWorldQuaternion(_lgT.q);
+    if (fix[i].out && L) { _lgN.set(-L.nx, 0, -L.nz).transformDirection(platform.matrixWorld); _lgT.p.addScaledVector(_lgN, fix[i].out); }
+    legIK(up, knee, foot, _lgT);
+  }
+  if (!L && fix[0].up + fix[0].out + fix[1].up + fix[1].out < 0.006) M.legFix = null;   // 爬完、修正收回了：之後不用再檢查
+}
+
+// ---- 鞋底貼地（2026-12-12）----
+// 問題：鬥士一的鞋底比腳的骨頭低很多（厚底鞋），站著時鞋子陷進墊子 5～7 公分、跑步時最多陷 15 公分
+// 解法兩步：
+//   1. 載入時（soleSetup）：擺出站姿（待機動作第一格），量整個人最低的點，把模型上下移到鞋底剛好踩在墊子表面（SOLE_Y）
+//      同時在兩隻腳的鞋底各記十幾個點（從腳跟到腳尖、內側外側），之後每一格拿來檢查
+//   2. 每一格（soleFloor）：鞋底還有點低於墊子表面的話，用腿部 IK 把那隻腳抬上來（膝蓋多彎一點，腳掌角度不變）
+// ?sole=off 關掉（對照用）
+const SOLE_OFF = new URLSearchParams(location.search).get('sole') === 'off';
+const SOLE_Y = 0.02;                      // 鞋底該在的高度（平台座標）：墊子表面鼓起的地方約 +0.02、縫線約 -0.03（arena.js 的 matY）
+const SOLE_BONE = /(Left|Right)(Foot|ToeBase|Toe_End)$/;
+const _soV = new THREE.Vector3(), _soM = new THREE.Matrix4(), _soI = new THREE.Matrix4();
+function soleSetup(f, idle) {
+  const M = f.model, real = M.model;
+  if (SOLE_OFF || !idle) return;
+  const model = SkeletonUtils.clone(real);                 // 在複製品上擺姿勢、量（不動到正在用的模型）
+  model.position.set(0, 0, 0); model.quaternion.identity();
+  const mx = new THREE.AnimationMixer(model); mx.clipAction(idle).play(); mx.update(0);
+  // 注意：要用 updateMatrixWorld（不是 updateWorldMatrix），蒙皮網格才會一起更新反向綁定矩陣，算出來的頂點位置才對
+  model.updateMatrixWorld(true);
+  _soI.copy(model.matrixWorld).invert();                 // 世界座標 → 模型自己的座標
+  let minY = Infinity; const cand = [];                    // cand：腳上的點 [左右, 骨頭, 模型座標 x, y, z, 世界座標]
+  model.traverse(o => {
+    if (!o.isMesh || !o.geometry) return;
+    const pos = o.geometry.attributes.position, N = pos.count;
+    let bone = null; if (!o.isSkinnedMesh) for (let a = o.parent; a; a = a.parent) if (a.isBone) { bone = a; break; }   // 掛在骨頭上的零件
+    const si = o.geometry.attributes.skinIndex, sw = o.geometry.attributes.skinWeight;
+    for (let i = 0; i < N; i += 2) {
+      let b = bone;
+      if (o.isSkinnedMesh) { o.getVertexPosition(i, _soV); let bw = 0; for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k); if (w > bw) { bw = w; b = o.skeleton.bones[si.getComponent(i, k)]; } } }
+      else _soV.fromBufferAttribute(pos, i);
+      _soV.applyMatrix4(o.matrixWorld); const wx = _soV.x, wy = _soV.y, wz = _soV.z;
+      _soV.applyMatrix4(_soI);
+      if (_soV.y < minY) minY = _soV.y;
+      const m = b && SOLE_BONE.exec(b.name);
+      if (m) cand.push([m[1] === 'Left' ? 0 : 1, b, _soV.x, _soV.y, _soV.z, wx, wy, wz]);
+    }
+  });
+  if (!Number.isFinite(minY)) { mx.stopAllAction(); mx.uncacheRoot(model); return; }
+  // 待機動作會上下彈（拳擊手踮腳），整個循環裡鞋底的高度會變：取 12 個時間點各自最低的點，用中間值當基準
+  //   → 大部分時間剛好踩在墊子上，偶爾往下沉的那幾格由 soleFloor 的腿部 IK 抬回來（不會為了最低的那一格讓人整個浮起來）
+  const feet = []; model.traverse(o => { if (o.isSkinnedMesh) feet.push(o); });
+  const footIdx = feet.map(o => { const si = o.geometry.attributes.skinIndex, sw = o.geometry.attributes.skinWeight, out = [];
+    for (let i = 0; i < o.geometry.attributes.position.count; i += 2) { let bw = 0, b = null; for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k); if (w > bw) { bw = w; b = o.skeleton.bones[si.getComponent(i, k)]; } } if (b && SOLE_BONE.test(b.name)) out.push(i); }
+    return out; });
+  const mins = [minY];
+  for (let s = 1; s < 12; s++) {
+    mx.setTime(idle.duration * s / 12); model.updateMatrixWorld(true);
+    let m = Infinity;
+    feet.forEach((o, j) => { for (const i of footIdx[j]) { o.getVertexPosition(i, _soV); _soV.applyMatrix4(o.matrixWorld).applyMatrix4(_soI); if (_soV.y < m) m = _soV.y; } });
+    if (Number.isFinite(m)) mins.push(m);
+  }
+  mins.sort((a, b) => a - b);
+  const refY = mins[mins.length >> 1];
+  mx.setTime(0); model.updateMatrixWorld(true);       // 鞋底的點用第一格的姿勢記（下面）
+  mx.stopAllAction(); mx.uncacheRoot(model);
+  const gs = f.mesh.scale.y, ms = model.scale.y;           // 角色群組的放大倍率、模型本身的縮放
+  M.soleLift = SOLE_Y / gs - ms * refY;                     // 模型要上下移多少（模型上一層的單位）
+  real.position.y = -BODY_Y + M.soleLift;
+  // 鞋底的點：每隻腳從腳跟到腳尖切 10 段 × 內、中、外 3 條，每格取最低的點（就是那一段鞋底的底面）
+  //   不能只取「離最低點幾公分以內」的點：待機是踮腳的，腳跟離地好幾公分，這樣會漏掉腳跟（出拳時腳跟踩下去就陷進墊子）
+  M.soles = [];
+  for (const side of [0, 1]) {
+    const c = cand.filter(p => p[0] === side); if (!c.length) continue;
+    let z0 = Infinity, z1 = -Infinity, x0 = Infinity, x1 = -Infinity;
+    for (const p of c) { z0 = Math.min(z0, p[4]); z1 = Math.max(z1, p[4]); x0 = Math.min(x0, p[2]); x1 = Math.max(x1, p[2]); }
+    const best = new Map();
+    for (const p of c) {
+      const key = Math.min(9, Math.floor((p[4] - z0) / Math.max(1e-6, z1 - z0) * 10)) * 3 + Math.min(2, Math.floor((p[2] - x0) / Math.max(1e-6, x1 - x0) * 3));
+      if (!best.has(key) || p[3] < best.get(key)[3]) best.set(key, p);
+    }
+    for (const p of best.values()) {
+      const rb = real.getObjectByName(p[1].name); if (!rb) continue;
+      _soM.copy(p[1].matrixWorld).invert();
+      // 站姿時的位置 → 骨頭自己的座標：之後骨頭怎麼轉，這個點都跟著鞋子走（換到正在用的模型上同名的骨頭）
+      M.soles.push({ side, bone: rb, p: new THREE.Vector3(p[5], p[6], p[7]).applyMatrix4(_soM) });
+    }
+  }
+}
+const _soUp = new THREE.Vector3(), _soT = [{ p: new THREE.Vector3(), q: new THREE.Quaternion() }, { p: new THREE.Vector3(), q: new THREE.Quaternion() }];
+function soleFloor(f) {
+  const M = f.model;
+  if (!M.soles || !M.soles.length || f.ledge || f.out || f.y > 1.5 || f.y < -0.5) return;
+  const B = M.lb ??= Object.fromEntries(['Hips', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'RightUpLeg', 'RightLeg', 'RightFoot'].map(n => [n, M.model.getObjectByName('mixamorig' + n)]));
+  for (const n in B) if (!B[n]) return;
+  f.mesh.updateMatrixWorld(true);
+  const def = [0, 0];                                        // 兩隻腳各要抬多少（平台座標，公尺）
+  for (const s of M.soles) {
+    platform.worldToLocal(_soV.copy(s.p).applyMatrix4(s.bone.matrixWorld));
+    if (edgeDist && edgeDist(_soV.x, _soV.z) < 0) continue;  // 這個點已經在平台外（踩在邊緣上、掛邊）：底下沒有墊子
+    const d = SOLE_Y - _soV.y; if (d > def[s.side]) def[s.side] = d;
+  }
+  M.soleDef = def;                                           // 這一格兩隻腳各抬了多少（量測用）
+  if (def[0] < 0.002 && def[1] < 0.002) return;
+  _soUp.set(0, 1, 0).transformDirection(platform.matrixWorld);
+  const legs = [[B.LeftUpLeg, B.LeftLeg, B.LeftFoot], [B.RightUpLeg, B.RightLeg, B.RightFoot]];
+  for (let i = 0; i < 2; i++) {
+    if (def[i] < 0.002) continue;
+    const [up, knee, foot] = legs[i], t = _soT[i];
+    touch(M, up); touch(M, knee); touch(M, foot);
+    foot.getWorldPosition(t.p).addScaledVector(_soUp, Math.min(0.3, def[i])); foot.getWorldQuaternion(t.q);
+    legIK(up, knee, foot, t);
+  }
 }
 async function loadRig() {
   try {
@@ -935,6 +1293,7 @@ export function updateModel(f, dt, spinX, spinY) {
   const fk = fa ? M.finK : 0;
   if (fk) M.pivot.rotation.y += fa.yaw * fk;
   M.pivot.position.set(fa ? fa.x * fk : 0, BODY_Y + HANG_OFF.y * hangK, HANG_OFF.z * hangK + Math.sin((M.punchLean || 0) * 0.3) * BODY_Y + (fa ? fa.z * fk : 0));   // 前傾、後收時把身體補回來：腳留在原地不滑
+  climbWarp(f, dt);                                                       // 爬上平台：身體往外、往上挪開，不穿進平台（見 climbWarpSetup）
   M.bobT = (M.bobT || 0) + dt;                                            // 輕微的彈跳：拳擊手不會站死，會在腳尖上輕輕上下
   const bob = legs && !kf ? 0.016 * Math.sin(M.bobT * Math.PI * 2 * 2.8) : 0;
   const stepping = M.feet.some(ft => Math.abs(ft.v) > 0.003 || ft.up > 0.001);
@@ -979,6 +1338,9 @@ export function updateModel(f, dt, spinX, spinY) {
   lookAtOpp(f, M.lookK);
   // 瞄準要在身體都轉完之後做：最後才把出拳的手臂對準對手的臉
   if (!f.kickCombo && game.clash && game.clash.a === f && game.clash.aim && game.clash.aim.w > 0.01) aimPunch(f, game.clash.v, game.clash.aim.side, game.clash.aim.w);
+  if (M.wv) climbArms(f, dt);              // 爬上平台：身體挪開了，抓著邊緣的手留在原處（手臂 IK）
+  if (!CLIMB_FIX_OFF && (f.ledge || M.legFix)) climbLegs(f, dt);   // 爬上平台：小腿、腳不穿進平台（腿部 IK）
+  if (!SOLE_OFF) soleFloor(f);            // 鞋底貼地：腳陷進墊子的話把腳抬上來（見 soleFloor）
   applyPinky(M);                          // 翹小指：最後做，蓋過動作裡的手指
 }
 

@@ -375,7 +375,7 @@ function restoreReal() {
 startMatch();
 
 // 角色模型：開始載入
-bindModel({ CHAR_VIEW, cpu, fighters, platform, player });
+bindModel({ CHAR_VIEW, cpu, fighters, platform, player, edgeDist });
 initModel();
 // 畫格節奏（match/pacing.js）：畫不到螢幕刷新率時，鎖在穩定的「每 k 次刷新畫一格」，避免 16／33／50 ms 混在一起的微卡
 function frame(now) {
