@@ -208,7 +208,7 @@ export function applyHit(a, t, d, dirx, dirz, charge) {
   S.shake = Math.max(S.shake, Math.min(0.45, kb * 0.022));
   if (!t.ground) launchQuake(kb);         // 真的被打飛（離地）才有擊飛的大晃動
   camImpact(dirx, dirz, kb);
-  hitContact(a, t, CONTACT.get(d));
+  hitContact(a, t, d === MOVES.clashFinish && a.alt && a.alt.kick && a.alt.kick.gap ? undefined : CONTACT.get(d));   // 踢腿組的第 12 腳（2026-12-12 鬥士三）：不要「往前貼上去」——腳本來就伸到了，前傾會讓腿在最後一擊定格中穿進對手腰部
   { // 特效打在接觸點：對手身體朝向出招者的那一面
     const ax = t.x - a.x, az = t.z - a.z, al = Math.hypot(ax, az) || 1, hy = (d === MOVES.jab1 || d === MOVES.jab2 ? 1.45 : 1.2) * CS;
     impactFx(t.x - ax / al * 0.22, t.y + hy, t.z - az / al * 0.22, dirx, dirz, kb);
@@ -297,8 +297,13 @@ export function stepClash(dt) {
       k.fin.t += dt;
       const imp = (a.alt && a.alt.comboHits ? a.alt.finImpact : rigAssets.impact.clashR) ?? 0.6, u = k.fin.t;
       const fk = a.kickCombo && a.alt && a.alt.kick && a.alt.kick.finT;                   // 踢的終結技：自己的時間表（見 CHAR_SPEC 的 kick.finT）
-      const W = fk ? fk.wind : FIN_WIND, SN = fk ? fk.snap : FIN_SNAP;
-      if (fk) {                                                                          // 2026-12-08 使用者：最後一腳慢一點、整個伸展開來 —— 從腳往後拉開始蓄力，一路踢到腳最高點才算打中
+      const W = fk ? fk.wind + (fk.pause || 0) : FIN_WIND, SN = fk ? fk.snap : FIN_SNAP;
+      if (fk && fk.pause != null) {                                                      // 2026-12-12 使用者（鬥士三）：「像踢球，先往後有蓄力的感覺，然後用力踢下去」
+        // 往後拉：先快後慢拉到最後面（cock = 腳在最後面那一格）→ 停一下蓄力（只再微微往後一點）→ 出腳越來越快，最快的時候打中
+        if (u < fk.wind) { const e = u / fk.wind; k.finT = fk.from + (fk.cock - fk.from) * (1 - (1 - e) * (1 - e)); }
+        else if (u < W) k.finT = fk.cock + (fk.creep || 0) * (u - fk.wind) / fk.pause;
+        else { const e = Math.min(1, (u - W) / SN), c0 = fk.cock + (fk.creep || 0); k.finT = c0 + (fk.hit - c0) * e * e; }
+      } else if (fk) {                                                                          // 2026-12-08 使用者：最後一腳慢一點、整個伸展開來 —— 從腳往後拉開始蓄力，一路踢到腳最高點才算打中
         const e = u < W ? u / W : Math.min(1, (u - W) / SN), ss = e * e * (3 - 2 * e);
         k.finT = u < W ? fk.from + (fk.cock - fk.from) * ss : fk.cock + (fk.hit - fk.cock) * (1 - (1 - e) * (1 - e));   // 蓄力慢慢拉、出腳先快後慢踢到頂
       } else k.finT = Math.max(0, u < FIN_WIND ? imp - 0.5 + 0.32 * (u / FIN_WIND) : Math.min(imp, imp - 0.18 + 0.18 * (u - FIN_WIND) / FIN_SNAP));

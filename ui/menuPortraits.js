@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import { rng } from './menuArt.js?v=2';
+import { goldHair } from '../fighters/fighter3/hair.js';
 
 async function loadAnimPack(url) {   // = sumo.html 的動作打包檔讀取（同 ui/impact.js）
   const buf = await (await fetch(url)).arrayBuffer(), u8 = new Uint8Array(buf);
@@ -29,13 +30,14 @@ export async function shootPortraits(renderer, specs, base, W = 408 * 2, H = 492
     model.traverse(o => {
       if (!o.isMesh) return; o.frustumCulled = false;
       const conv = m => {
-        const mk = /F([1234])_(\d+)/.exec(m.name || '') || (/^tripo_material/.test(m.name || '') ? [0, '5', '0'] : null), ver = mk ? mk[1] : '2', idx = mk ? +mk[2] : 0;
-        const tp = ver === '5' ? `fighter4/f5_${idx}` : ver === '4' ? `fighter3/f4_${idx}` : ver === '3' ? `fighter2/f3_${idx}` : `fighter1v2/f2_${idx}`;
+        const mk = /F([12346])_(\d+)/.exec(m.name || '') || (/^tripo_material/.test(m.name || '') ? [0, '5', '0'] : null), ver = mk ? mk[1] : '2', idx = mk ? +mk[2] : 0;
+        const tp = ver === '6' ? `fighter5/f6_${idx}` : ver === '5' ? `fighter4/f5_${idx}` : ver === '4' ? `fighter3/f4_${idx}` : ver === '3' ? `fighter2/f3_${idx}` : `fighter1v2/f2_${idx}`;
         if (m.map) { m.map.colorSpace = THREE.SRGBColorSpace; waitImg(m.map); }
         const mat = new THREE.MeshStandardMaterial({ map: m.map || null, roughness: 1, metalness: 0 });
-        if (ver === '5') waits.push(tl.loadAsync(base + `assets/${tp}_basecolor.jpg`).then(t => { t.colorSpace = THREE.SRGBColorSpace; mat.map = t; mat.needsUpdate = true; }).catch(() => {}));   // 新鬥士二：內嵌貼圖路徑壞掉
+        if (ver === '5' || ver === '6') waits.push(tl.loadAsync(base + `assets/${tp}_basecolor.jpg`).then(t => { t.colorSpace = THREE.SRGBColorSpace; mat.map = t; mat.needsUpdate = true; }).catch(() => {}));   // 新鬥士二：內嵌貼圖路徑壞掉
         waits.push(tl.loadAsync(base + `assets/${tp}_normal.jpg`).then(t => { mat.normalMap = t; mat.needsUpdate = true; }).catch(() => {}));
         waits.push(tl.loadAsync(base + `assets/${tp}_orm.jpg`).then(t => { mat.roughnessMap = t; mat.needsUpdate = true; }).catch(() => {}));
+        if (ver === '6') goldHair(o, mat);   // 鬥士三：頭髮稍微調亮金（跟遊戲裡一樣）
         return mat;
       };
       o.material = Array.isArray(o.material) ? o.material.map(conv) : conv(o.material);

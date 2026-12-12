@@ -10,7 +10,7 @@ export const padCount = () => navigator.getGamepads ? [...navigator.getGamepads(
 
 // ---- 選角 ----
 // 選好之後換網址重新載入：?char= 玩家、?foe= 對手（每隻角色的模型、貼圖、動作換算都要重新讀）
-export const PICK_KEYS = ['', 'fighter1', 'fighter2'];
+export const PICK_KEYS = ['', 'fighter1', 'fighter2', 'fighter3'];
 export const pickSel = { char: CHAR_SPEC[CHAR_MODE] ? CHAR_MODE : '', foe: CHAR_SPEC[FOE_MODE] ? FOE_MODE : '', mode: TWO_P ? 'p2' : 'cpu', ready: [false, false] };
 function gameUrl(extra) {
   const q = new URLSearchParams(location.search);

@@ -344,6 +344,8 @@ export const F2_SLASH_GOLD = [0.45, 0.30, 0.03].map((d, k) => d + ([1.0, 0.88, 0
 //   試玩後：細 20%（粗 2.2 → 1.76）、主體完全不透明（mainAlpha 0.7 → 1；使用者在 0.85／1.0 裡選 1.0，dev/f2_slash_thin.jpg）
 SLASH_BUILD.f2 = { ...SLASH_BUILD.heavy, thick: SLASH_BUILD.heavy.thick * 0.8, opt: { ...SLASH_BUILD.heavy.opt, mainAlpha: 1, mainColor: F2_SLASH_GOLD, edgeColor: F2_SLASH_GOLD, sparkFront: F2_SLASH_GOLD },
   moves: { slam: { thick: 0.4 } } };   // 2026-12-08 使用者：跳＋L（Flip Kick）的刀光細 50%，試玩後再細 20%（0.5 → 0.4）
+// 鬥士三（2026-12-12 使用者：「金色特效」）：沿用鬥士二改紫色之前那套亮黃金（上面這組，原本大小）；鬥士二之後的紫霧、縮小只改 f2，不影響 f3
+SLASH_BUILD.f3 = { ...SLASH_BUILD.f2, opt: { ...SLASH_BUILD.f2.opt }, moves: { slam: { ...SLASH_BUILD.f2.moves.slam } } };
 // 2026-12-08 使用者：攻擊特效改紫色，先做「霧」「液體」兩種測試版比較（參考圖 dev/f2_purple_ref.jpg）
 //   網址加 ?f2fx=liquid（紫色液體）或 ?f2fx=gold（金色）可以切回舊的測試版；?f2fx=mist 回到定案的紫霧。選過會記住（換角色、重新整理都還在）
 export const F2_PURPLE_DARK = [0.22, 0.04, 0.38], F2_PURPLE_LIGHT = [0.78, 0.45, 1.0];

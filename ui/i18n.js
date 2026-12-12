@@ -45,7 +45,7 @@ export const I18N = {
     pickBtn: '選角色', pickTitle: '選角色', pickYou: '你', pickFoe: '對手', pickMode: '對手是', pickCpu: '電腦', pick2P: '2P（雙人）', pickP1: '1P', pickP2: '2P', pickReady: '準備好了',
     pickNeedPads: n => `雙人模式要接兩支手把（現在偵測到 ${n} 支）。接上後在手把上按任一鍵，瀏覽器才會偵測到。`,
     pick2PHelp: '1P 用第一支手把、2P 用第二支手把：左右選角色，選好按 A；兩人都按 A 就開始。B 取消。鍵盤不能操作角色。', pickGo: '開始對戰', pickView: '看我的角色', pickCancel: '取消',
-    charNames: ['道服', '第一個鬥士', '第二個鬥士'],
+    charNames: ['道服', '第一個鬥士', '第二個鬥士', '第三個鬥士'],
   },
   en: {
     you: 'YOU', cpu: 'CPU', loading: 'Loading…', paused: 'PAUSED', resume: 'Press Esc to resume<br><span style="font-size:.85em;opacity:.75">Controller: ≡ resume · Y restart · ⧉ frame data · X characters</span>',
@@ -90,7 +90,7 @@ export const I18N = {
     pickBtn: 'Characters', pickTitle: 'CHOOSE FIGHTERS', pickYou: 'You', pickFoe: 'Opponent', pickMode: 'Opponent is', pickCpu: 'CPU', pick2P: '2P (versus)', pickP1: '1P', pickP2: '2P', pickReady: 'READY',
     pickNeedPads: n => `Versus mode needs two controllers (${n} detected). After plugging in, press any button on each so the browser sees it.`,
     pick2PHelp: 'Controller 1 is 1P, controller 2 is 2P: left/right to choose, A when ready; the match starts when both are ready. B cancels. Keyboard does not control fighters.', pickGo: 'Fight', pickView: 'View my fighter', pickCancel: 'Cancel',
-    charNames: ['Gi', 'Fighter 1', 'Fighter 2'],
+    charNames: ['Gi', 'Fighter 1', 'Fighter 2', 'Fighter 3'],
   },
 };
 let LANG = (() => {

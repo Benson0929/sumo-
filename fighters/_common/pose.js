@@ -24,7 +24,7 @@ export function animateFighter(f, dt) {
   f.mesh.position.set(f.x, f.y, f.z);
   f.mesh.rotation.y = f.yaw;
   f.mesh.rotation.order = 'YXZ'; f.mesh.rotation.x = 0;
-  if (f.finHold > 0) f.finHold -= dt;
+  if (f.finHold > 0 && !(S.hitStop > 0 && f.alt && f.alt.kick && f.alt.kick.freeze)) f.finHold -= dt;   // 鬥士三：定格中收招不倒數（停在打中那一格）
   if (f.lunge > 0) {                       // 命中瞬間貼上去：以腳為支點整個人往前傾（腳不動），之後回正
     const e = t - f.lungeAt;
     if (!f.lungeRel && S.hitStop <= 0 && e > 0.07) f.lungeRel = t;
