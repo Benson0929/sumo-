@@ -2,6 +2,7 @@
 // CPU：電腦對手怎麼想、怎麼出招（用和玩家一樣的控制器）
 import * as THREE from 'three';
 import { makeController } from "./controller.js";
+import { CHAR_SCALE } from './params.js';
 // 從 sumo.html 傳進來的東西（bindAI(...) 一次設定）
 let BODY_R, P, PARRY_CPU, PARRY_SKIP, TUT_STEPS, cornerW, corners, cpu, edgeDist, edgeInfo, game, gaugeRow, isInvuln, rhombus, sz, tut;
 export function bindAI(o) { ({ BODY_R, P, PARRY_CPU, PARRY_SKIP, TUT_STEPS, cornerW, corners, cpu, edgeDist, edgeInfo, game, gaugeRow, isInvuln, rhombus, sz, tut } = o); }
@@ -22,7 +23,7 @@ export function updateAI(dt) {
       c.chargeT -= dt; c.strongHeld = c.chargeT > 0; c.tutT = (c.tutT ?? 1.2) - dt;
       const dx = o.x - me.x, dz = o.z - me.z, d = Math.hypot(dx, dz) || 1;
       if (me.ground && !me.move && me.hitstun <= 0 && me.lag <= 0 && me.dead <= 0 && !me.out) {
-        if (d > 1.05) { c.mx = dx / d; c.mz = dz / d; }
+        if (d > 1.05 * CHAR_SCALE) { c.mx = dx / d; c.mz = dz / d; }
         else if (c.tutT <= 0 && o.ground && !(o.hitstun > 0) && !o.parry) { me.yaw = Math.atan2(dx, dz); c.press('strong'); c.chargeT = 0.6; c.strongHeld = true; c.tutT = 2.0; }
       }
       return;
@@ -68,7 +69,8 @@ export function updateAI(dt) {
   }
   if (o.dead > 0 || o.out) { if (cl > 2) { c.mx = tcx; c.mz = tcz; } return; }
 
-  const dx = o.x - me.x, dz = o.z - me.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d;
+  // 2026-12-11 角色放大 1.3 倍：下面所有距離判斷用「角色身長」為單位（d 已除以倍率），CPU 才會在新的攻擊距離出手
+  const dx = o.x - me.x, dz = o.z - me.z, dr = Math.hypot(dx, dz) || 1, ux = dx / dr, uz = dz / dr, d = dr / CHAR_SCALE;
   const om = o.move;
 
   // 剋制循環：對手蓄力 → 翻滾到他背後；對手翻滾剛結束 → 用 D 反擊；對手在 D 距離外起手重擊 → 先用 D 戳

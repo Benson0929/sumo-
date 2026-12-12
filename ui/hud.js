@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { GAUGE_COLS, GAUGE_ROWS, GAUGE_STEP, P, ROW_PTS, TWO_P } from "../game/params.js";
 import { CHAR_MODE, FOE_MODE } from "../fighters/_common/model.js";
 import { tr } from "./i18n.js";
+import { dev, onDev } from "../game/device.js";
 // 從 sumo.html 傳進來的東西（bindHud(...) 一次設定）
 let fighters, game, player, cpu;
 export function bindHud(o) { ({ fighters, game, player, cpu } = o); cards = makeCards(); }
@@ -84,7 +85,7 @@ export function updateHud() {
       c.lastN = key;
       drawBar(c, v, Math.min(lava, GAUGE_ROWS));
       c.el.classList.toggle('clashing', !!pend && (game.clash.a === player || TWO_P));   /* 2026-12-11 雙人模式：2P 進攻時也提示 */    // 玩家是進攻方時，量表下方出現一行小字提示按鍵
-      c.el.dataset.clash = tr(TWO_P ? 'clashAtkPad' : 'clashAtk');   // 雙人模式只用手把
+      c.el.dataset.clash = tr(TWO_P || dev.p1 === 'pad' ? 'clashAtkPad' : 'clashAtk');   // 拿手把（或雙人模式）時提示手把按鍵
     }
     const w = `${c.f.wins}/${P.roundsToWin}`;
     if (w !== c.lastWins) {
@@ -95,3 +96,7 @@ export function updateHud() {
   const sc = `${player.wins} － ${cpu.wins}`;
   if (timerEl.textContent !== sc) timerEl.textContent = sc;   // 有變才改，避免每格重排版面
 }
+
+// 2026-12-11 左上角的按鍵說明：最後用的是手把就顯示手把按鍵（data-i18n 換掉，切換語言時也對）
+function hintDev() { const el = document.getElementById('hint'); if (!el) return; el.dataset.i18n = dev.p1 === 'pad' ? 'hintPad' : 'hint'; el.innerHTML = tr(el.dataset.i18n); for (const c of cards || []) c.lastN = null; }
+onDev(hintDev); hintDev();

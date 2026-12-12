@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { LEG, FOOT_H, UPPER_ARM, FORE_ARM } from '../fighters/_common/body.js';
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
-import { P, BEAR_K, UNDER, sz } from "../game/params.js";
+import { P, BEAR_K, UNDER, sz, CHAR_SCALE as CS } from "../game/params.js";
 import { S } from "../game/state.js";
 import { puff } from "../fx/particles.js";
 import { debrisAtCorner } from '../fx/debris.js';
@@ -573,7 +573,7 @@ export function updateGrip(f) {
   G.g.visible = !!L && !L.climb && f.dead <= 0;
   if (!G.g.visible) return;
   const k = Math.min(1, L.t / Math.max(0.01, P.ledgeWait));       // 0 → 1：填滿就可以上來
-  platform.localToWorld(G.g.position.set(f.x, f.y + 3.1, f.z));
+  platform.localToWorld(G.g.position.set(f.x, f.y + 3.1 * CS, f.z));   // CS：角色放大後，掛邊進度條也往上移
   G.g.quaternion.copy(camera.quaternion);
   G.fill.scale.set(1.2 * k, 0.09, 1);
   G.fill.position.x = -0.6 * (1 - k);

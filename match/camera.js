@@ -2,7 +2,7 @@
 // 鏡頭：自動把雙方框在畫面裡、電影感運鏡、事件鏡頭（KO、勝負時切側面遠景）
 import * as THREE from 'three';
 import { V } from './view.js';
-import { CLASH_TIME, INTRO, P, VIEW_Q } from '../game/params.js';
+import { CLASH_TIME, INTRO, P, VIEW_Q, CHAR_SCALE as CS } from '../game/params.js';   // CS：角色放大倍率（2026-12-11）
 import { S } from '../game/state.js';
 import { KOFX } from '../fx/koDissolve.js';
 import { QUAKE, quake, someoneHanging, vigEl } from '../game/combat.js';
@@ -47,7 +47,7 @@ const _camN = new THREE.Vector3(), _camD = new THREE.Vector3();
 const CAM_MIN_OVER = Math.sin(3.5 * Math.PI / 180);   // 視線至少要比平台表面高這個角度（平台水平時的側面視角是 4 度，不受影響）
 export function updateCamera(dt) {
   const pts = fighters.filter(f => !f.out && f.dead <= 0)
-    .map(f => platform.localToWorld(_v.set(f.x, Math.max(f.y, -4) + 0.9, f.z).clone()));
+    .map(f => platform.localToWorld(_v.set(f.x, Math.max(f.y, -4) + 0.9 * CS, f.z).clone()));
   const mid = new THREE.Vector3();
   let spreadW = 0;
   if (pts.length) {
@@ -105,7 +105,7 @@ export function updateCamera(dt) {
     if (fly.length) {
       // 取景範圍：從飛出去的人，到平台另一側（越過中心再 11 的距離）→ 人和整個平台都在畫面裡
       const a = camLock.f || fly[0], fl = Math.hypot(a.x, a.z) || 1;
-      const fw = platform.localToWorld(_v.set(a.x, Math.max(a.y, -4) + 0.9, a.z).clone());
+      const fw = platform.localToWorld(_v.set(a.x, Math.max(a.y, -4) + 0.9 * CS, a.z).clone());
       const qw = platform.localToWorld(_v.set(-a.x / fl * 11, 0.9, -a.z / fl * 11).clone());
       zoomT = Math.max(0.95, Math.min(3.0, (fw.distanceTo(qw) + 7) / CAM_REF_W)); rate = 6;
       mid.copy(fw).add(qw).multiplyScalar(0.5);
@@ -113,7 +113,7 @@ export function updateCamera(dt) {
     // 有人掛在邊緣（慢動作）：鏡頭偏向掛著的人並再放大
     const hang = fighters.find(f => f.ledge && !f.ledge.climb && f.dead <= 0);
     if (hang && game.state === 'play') {
-      const hp = platform.localToWorld(_v.set(hang.x, Math.max(hang.y, -4) + 0.9, hang.z).clone());
+      const hp = platform.localToWorld(_v.set(hang.x, Math.max(hang.y, -4) + 0.9 * CS, hang.z).clone());
       mid.lerp(hp, 0.3); zoomT = Math.max(0.32, zoomT * 0.8);   // 幅度以「對手仍留在畫面內」為限
       dramaT = 0.35;
     }
@@ -134,20 +134,20 @@ export function updateCamera(dt) {
   // 千鈞一髮：短暫把鏡頭偏向被打飛的人並再拉近一點
   camFocus.t -= dt;
   if (camFocus.t > 0 && camFocus.f && camFocus.f.dead <= 0) {
-    const fp = platform.localToWorld(_v.set(camFocus.f.x, Math.max(camFocus.f.y, -4) + 0.9, camFocus.f.z).clone());
+    const fp = platform.localToWorld(_v.set(camFocus.f.x, Math.max(camFocus.f.y, -4) + 0.9 * CS, camFocus.f.z).clone());
     mid.lerp(fp, 0.5); zoomT = Math.max(0.28, zoomT * 0.7); rate = 8;
     dramaT = 1;
   }
   // 蓄力重擊：慢慢推近蓄力的人，透視逐漸變強
   const charger = game.state === 'play' && fighters.find(f => f.move && f.move.id === 'strong' && f.move.phase === 'charge' && f.dead <= 0);
   if (charger && !camLock.f) {
-    const ch = charger.move.charge, cp = platform.localToWorld(_v.set(charger.x, charger.y + 1.0, charger.z).clone());
+    const ch = charger.move.charge, cp = platform.localToWorld(_v.set(charger.x, charger.y + 1.0 * CS, charger.z).clone());
     mid.lerp(cp, 0.25 * ch); zoomT *= 1 - 0.2 * ch; dramaT = Math.max(dramaT, 0.25 + 0.5 * ch);
   }
   if (S.slowT > 0 && game.state === 'play') dramaT = Math.max(dramaT, 0.8);
   // 分出勝負：大特寫贏家
   if (showWin) {
-    mid.copy(platform.localToWorld(_v.set(winner.x, winner.y + 1.25, winner.z).clone()));
+    mid.copy(platform.localToWorld(_v.set(winner.x, winner.y + 1.25 * CS, winner.z).clone()));
     zoomT = 0.25; dramaT = 0.9; rate = 2.2;
   }
   if (game.clash) {
@@ -271,7 +271,7 @@ function cineCamera(dt) {
     const lo = game.roundWinner ? game.roundWinner.opp : null;
     if (lo) {
       if (CINE.t <= dt * 1.5) { CINE.from = camera.position.clone(); CINE.fromT = (CINE.lastT || _cnT).clone(); }
-      const p = platform.localToWorld(_cnT.set(lo.x, lo.y + 0.9, lo.z));
+      const p = platform.localToWorld(_cnT.set(lo.x, lo.y + 0.9 * CS, lo.z));
       if (!CINE.ft) CINE.ft = p.clone(); CINE.ft.lerp(p, 1 - Math.exp(-dt * 5));   // 目標平滑跟隨
       const dir = _cnP.copy(CINE.from).sub(CINE.ft); dir.y = 0; dir.normalize();
       const want = CINE.ft.clone().addScaledVector(dir, 11 - 1.2 * Math.min(1, CINE.t / 2)).add(new THREE.Vector3(0, 3, 0));

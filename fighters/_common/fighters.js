@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { platform } from '../../match/arena.js';
 import { BODY_Y, FORE_ARM, LEG, UPPER_ARM } from './body.js';
+import { CHAR_SCALE } from '../../game/params.js';
 
 
 // =====================================================================
@@ -23,6 +24,7 @@ function limb(parent, len, radius, mat) {
 
 function makeFighter(o) {
   const g = new THREE.Group();
+  g.scale.setScalar(CHAR_SCALE);   // 2026-12-11 角色整體放大 1.3 倍（模型、骨架、掛邊位置都在這個群組裡，一起放大）
   const M = c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.75 });
   const skin = M(o.skin), top = M(o.top), bottom = M(o.bottom), shoe = M(o.shoe), hair = M(o.hair);
   const mats = [skin, top, bottom, shoe, hair];
@@ -84,7 +86,7 @@ function makeFighter(o) {
 
   platform.add(g);
   return {
-    name: o.name, mesh: g, accent: o.accent, weight: o.weight || 1, look: o, model: null, hitSeq: 0,
+    name: o.name, mesh: g, size: CHAR_SCALE, accent: o.accent, weight: o.weight || 1, look: o, model: null, hitSeq: 0,
     rig: { body, hips, spine, neck, legs, arms, bubble }, mats, glow: 0,
     x: 0, z: 0, y: 0, vx: 0, vz: 0, vy: 0, yaw: 0, ground: true,
     pct: 0, calm: 0, locked: 0, wins: 0, out: false, dead: 0,

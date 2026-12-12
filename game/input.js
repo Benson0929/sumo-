@@ -6,6 +6,7 @@ import { makeController } from "./controller.js";
 import { P, ASSIST, TWO_P } from "./params.js";
 import { getLang } from "../ui/i18n.js";
 import { S } from "./state.js";
+import { dev, setDev, onDev } from "./device.js";   // 2026-12-11 最後用的是鍵盤還是手把
 // 從 sumo.html 傳進來的東西（bindInput(...) 一次設定）
 let PICK_KEYS, fpsEl, framesOpen, game, openPick, isPaused, pickSel, renderPick, setPickMode, screenDir, setPaused, startMatch, toggleFrames;
 export function bindInput(o) { ({ PICK_KEYS, fpsEl, framesOpen, game, openPick, isPaused, pickSel, renderPick, setPickMode, screenDir, setPaused, startMatch, toggleFrames } = o); }
@@ -31,6 +32,7 @@ addEventListener('keydown', e => {
   keys.add(e.code);
   if (!e.repeat) {
     const kb = !TWO_P;   // 雙人模式：鍵盤不能操作角色（只用手把），其他按鍵（R、Esc、H…）照常
+    if (kb && (KEYMAP[e.code] || DIRKEYS[e.code])) setDev('kb');
     // 快速按兩下同一個方向鍵（0.28 秒內），接著 0.4 秒內按 J = 往那個方向突進
     if (kb && ARROWS.includes(e.code)) {
       const now = performance.now();
@@ -57,8 +59,10 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => keys.delete(e.code));
 // 2026-12-09 輔助瞄準：左下角按鈕（和 O 鍵同效果），按鈕上寫目前開或關
 function assistLabel() { const b = document.getElementById('assistBtn'); if (!b) return;
-  const zh = getLang() !== 'en'; b.textContent = (zh ? '輔助瞄準：' : 'Aim assist: ') + (ASSIST.on ? (zh ? '開' : 'ON') : (zh ? '關' : 'OFF')) + '（O）'; b.classList.toggle('on', ASSIST.on); }
-function toggleAssist(who = 1) { if (who === 2) ASSIST.on2 = !ASSIST.on2; else ASSIST.on = !ASSIST.on; assistLabel(); assistToast(who); }
+  const zh = getLang() !== 'en'; b.textContent = (zh ? '輔助瞄準：' : 'Aim assist: ') + (ASSIST.on ? (zh ? '開' : 'ON') : (zh ? '關' : 'OFF')) + (dev.p1 === 'pad' ? (zh ? '（右搖桿）' : ' (R3)') : '（O）'); b.classList.toggle('on', ASSIST.on); }
+function toggleAssist(who = 1) { if (who === 2) { ASSIST.on2 = !ASSIST.on2; ASSIST.manual2 = true; } else { ASSIST.on = !ASSIST.on; ASSIST.manual = true; } assistLabel(); assistToast(who); }
+// 2026-12-11 使用者：拿手把玩時輔助瞄準預設開、用鍵盤預設關；自己按過開關（O、按鈕、右搖桿）之後就照自己的選擇
+onDev(d => { if (!ASSIST.manual) { ASSIST.on = d === 'pad'; assistLabel(); } });
 { const b = document.getElementById('assistBtn'); if (b) b.addEventListener('click', e => { e.currentTarget.blur(); toggleAssist(); }); assistLabel();
   document.getElementById('langBtn')?.addEventListener('click', () => setTimeout(assistLabel, 0)); }
 // 輔助瞄準開關的提示：左下角淡淡一行，1.6 秒後淡出
@@ -67,7 +71,7 @@ function assistToast(who = 1) {
   if (!el) { el = document.createElement('div'); el.id = 'assistToast';
     el.style.cssText = 'position:fixed;left:16px;bottom:12px;font:600 15px/1.4 ui-monospace,monospace;color:#fff;background:rgba(0,0,0,.6);padding:4px 10px;border-radius:4px;pointer-events:none;z-index:50;transition:opacity .4s'; document.body.appendChild(el); }
   const on = who === 2 ? ASSIST.on2 : ASSIST.on, zh = getLang() !== 'en';
-  el.textContent = (TWO_P ? (who === 2 ? '2P ' : '1P ') : '') + (zh ? '輔助瞄準：' : 'Aim assist: ') + (on ? (zh ? '開' : 'ON') : (zh ? '關' : 'OFF')) + (TWO_P ? (zh ? '（按右搖桿）' : ' (R3)') : '（O）');
+  el.textContent = (TWO_P ? (who === 2 ? '2P ' : '1P ') : '') + (zh ? '輔助瞄準：' : 'Aim assist: ') + (on ? (zh ? '開' : 'ON') : (zh ? '關' : 'OFF')) + (TWO_P || dev.p1 === 'pad' ? (zh ? '（按右搖桿）' : ' (R3)') : '（O）');
   el.style.left = who === 2 ? 'auto' : '16px'; el.style.right = who === 2 ? '16px' : 'auto'; el.style.opacity = 1;
   clearTimeout(el._t); el._t = setTimeout(() => { el.style.opacity = 0; }, 1600);
 }
@@ -145,29 +149,38 @@ function pollMenuPad() {
   padWaitCheck();
 }
 requestAnimationFrame(pollMenuPad);
-// 一支手把 → 一個控制器（搖桿方向回傳 [螢幕右, 螢幕下]；按鍵直接 press 到控制器）
-//   Xbox 手把（瀏覽器的標準配置；PS 手把位置相同）：左搖桿／十字鍵 移動（推一半走、推到底跑）、A 跳躍（空中再按＝上升技）、
+// 一支手把 → 一個控制器
+//   Xbox 手把（瀏覽器的標準配置；PS 手把位置相同）：左搖桿／十字鍵 移動（推到約六成就是全速）、A 跳躍（空中再按＝上升技）、
 //   X 攻擊、Y 重擊（按住蓄力；RT 也可以）、B 翻滾（LB 也可以）、RB 彈反、LT 嘲諷（按住繼續跳）；快速把搖桿推到底 + X ＝ 突進
 //   右搖桿按下（R3）＝自己的輔助瞄準開關（2026-12-11 雙人模式各自開關）
+// 2026-12-11 使用者：電視上用手把很難打到人 → 按鍵改成高頻率讀取（setInterval 4ms，跟畫面幾格無關、打擊停格時也照讀），
+//   一按下就放進控制器的緩衝（跟鍵盤事件一樣），快速點按和停格中按的鍵不會再漏掉。搖桿方向還是每一步讀最新的
+const PAD_FULL = 0.6;                           // 搖桿推到這個量就是全速（原本要推到 0.9）
+const PAD_MAP = [[0, 'jump'], [2, 'atk'], [3, 'strong'], [7, 'strong'], [1, 'roll'], [4, 'roll'], [5, 'parry'], [6, 'taunt'], [11, 'assist']];
 const padStates = [{ b: [], full: false, calmT: 0, flickT: -1e9, flickDir: [0, 0] }, { b: [], full: false, calmT: 0, flickT: -1e9, flickDir: [0, 0] }];
-function readPad(gp, ctl, st, who) {
-  const b = i => !!(gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.5));
-  let ax = gp.axes[0] || 0, ay = gp.axes[1] || 0, sx = 0, sy = 0;
-  const dx = (b(15) ? 1 : 0) - (b(14) ? 1 : 0), dy = (b(13) ? 1 : 0) - (b(12) ? 1 : 0);
+const padBtn = (gp, i) => !!(gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.5));
+function padStick(gp) {                         // 左搖桿（十字鍵優先）→ [螢幕右, 螢幕下, 原始推的量, 原始 x, 原始 y]
+  let ax = gp.axes[0] || 0, ay = gp.axes[1] || 0;
+  const dx = (padBtn(gp, 15) ? 1 : 0) - (padBtn(gp, 14) ? 1 : 0), dy = (padBtn(gp, 13) ? 1 : 0) - (padBtn(gp, 12) ? 1 : 0);
   if (dx || dy) { ax = dx; ay = dy; }
-  let mag = Math.hypot(ax, ay);
-  if (mag < PAD_DEAD) mag = 0; else { const k = Math.min(1, (mag - PAD_DEAD) / (0.9 - PAD_DEAD)) / Math.hypot(ax, ay); sx = ax * k; sy = ay * k; }
-  // 彈搖桿：從中間在 0.12 秒內推到底 → 0.4 秒內按 X 就是突進（往推的方向）
-  const now = performance.now();
+  const mag = Math.hypot(ax, ay);
+  if (mag < PAD_DEAD) return [0, 0, mag, ax, ay];
+  const k = Math.min(1, (mag - PAD_DEAD) / (PAD_FULL - PAD_DEAD)) / mag;
+  return [ax * k, ay * k, mag, ax, ay];
+}
+function padEdges(gp, ctl, st, who, live) {     // 按鍵「剛按下」→ 放進控制器；彈搖桿偵測也在這裡（要準確的時間）
+  const now = performance.now(), [, , mag, ax, ay] = padStick(gp);
   if (mag < 0.3) st.calmT = now;
   const full = mag > 0.85;
-  if (full && !st.full && now - (st.calmT || 0) < 120) { st.flickT = now; st.flickDir = [ax / mag, ay / mag]; }
+  if (full && !st.full && now - (st.calmT || 0) < 120) { st.flickT = now; st.flickDir = [ax / mag, ay / mag]; }   // 從中間在 0.12 秒內推到底
   st.full = full;
-  const MAP = [[0, 'jump'], [2, 'atk'], [3, 'strong'], [7, 'strong'], [1, 'roll'], [4, 'roll'], [5, 'parry'], [6, 'taunt'], [11, 'assist']];
-  for (const [i, act] of MAP) {
-    const down = b(i);
+  let used = mag > 0.5;
+  for (const [i, act] of PAD_MAP) {
+    const down = padBtn(gp, i);
     if (down && !st.b[i]) {
-      if (act === 'assist') toggleAssist(who);
+      used = true;
+      if (!live) { /* 暫停、選角中：不放進遊戲 */ }
+      else if (act === 'assist') toggleAssist(who);
       else if (act === 'atk' && now - (st.flickT || -1e9) < 400) {
         const [lx, lz] = screenDir(st.flickDir[0], st.flickDir[1]);
         ctl.lungeDir = { x: lx, z: lz }; ctl.press('lunge'); st.flickT = -1e9;
@@ -175,11 +188,19 @@ function readPad(gp, ctl, st, who) {
     }
     st.b[i] = down;
   }
-  if (b(3) || b(7)) ctl.strongHeld = true;
-  if (b(6)) ctl.tauntHeld = true;
-  return [sx, sy, mag > 0];
+  if (used && who === 1 && !TWO_P) setDev('pad');
 }
+function pollPadButtons() {
+  if (!game) return;                            // 還沒 bindInput
+  const live = !isPaused() && !pickOpen();
+  const gp = padFor(0);
+  if (gp) padEdges(gp, human, padStates[0], 1, live); else padStates[0].b = [];
+  const gp2 = TWO_P ? padFor(1) : null;
+  if (gp2) padEdges(gp2, human2, padStates[1], 2, live); else padStates[1].b = [];
+}
+setInterval(pollPadButtons, 4);
 export function updateHuman(dt) {
+  pollPadButtons();                             // 這一步也讀一次（計時器被瀏覽器延後時不會漏）
   human.tick(dt); human2.tick(dt);
   let sx = 0, sy = 0;
   if (!TWO_P) for (const k in DIRKEYS) if (keys.has(k)) { sx += DIRKEYS[k][0]; sy += DIRKEYS[k][1]; }
@@ -189,13 +210,20 @@ export function updateHuman(dt) {
   human2.strongHeld = false; human2.tauntHeld = false;
   const live = !isPaused() && !pickOpen();
   const gp = padFor(0);
-  if (gp && live) { const [px, py, moved] = readPad(gp, human, padStates[0], 1); if (moved) { sx = px; sy = py; } }
-  else padStates[0].b = [];
+  if (gp && live) {
+    const [px, py, mag] = padStick(gp);
+    if (mag >= PAD_DEAD) { sx = px; sy = py; }
+    if (padBtn(gp, 3) || padBtn(gp, 7)) human.strongHeld = true;
+    if (padBtn(gp, 6)) human.tauntHeld = true;
+  }
   setMove(human, sx, sy);
   let tx = 0, ty = 0;
   const gp2 = TWO_P ? padFor(1) : null;
-  if (gp2 && live) [tx, ty] = readPad(gp2, human2, padStates[1], 2);
-  else padStates[1].b = [];
+  if (gp2 && live) {
+    [tx, ty] = padStick(gp2);
+    if (padBtn(gp2, 3) || padBtn(gp2, 7)) human2.strongHeld = true;
+    if (padBtn(gp2, 6)) human2.tauntHeld = true;
+  }
   setMove(human2, tx, ty);
 }
 function setMove(c, sx, sy) {

@@ -22,7 +22,11 @@ import { S } from '../game/state.js';
 // =====================================================================
 // 場景
 // =====================================================================
-export const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });   // 有獨立顯示卡的電腦：要求使用獨立顯示卡
+// 效能（2026-12-11）：畫布本身不開 4× 多重取樣抗鋸齒（MSAA）。每一格都走後製，最後一步是一個蓋滿整個畫面的三角形，
+//   抗鋸齒由 FXAA 負責 —— 畫布的多重取樣對它完全沒作用（三角形內部每個取樣點顏色都一樣），只是每個像素多存四份、每格還要合併一次。
+//   畫面逐像素一樣。比對用：網址加 ?aa 改回原本（開多重取樣）
+export const CANVAS_AA = new URLSearchParams(location.search).has('aa');
+export const renderer = new THREE.WebGLRenderer({ antialias: CANVAS_AA, powerPreference: 'high-performance' });   // 有獨立顯示卡的電腦：要求使用獨立顯示卡
 // 實際的畫面解析度倍率：
 //   2 以下：不超過螢幕本身的像素密度（一般螢幕是 1、Retina 是 2），超過也只是白算
 //   超過 2：刻意用比螢幕更高的解析度來畫再縮小（超取樣），邊緣和細紋更細緻，但像素數是平方成長，非常吃顯示卡
@@ -34,7 +38,7 @@ export const diag = { gl: 0, cam: 0, pos: 0 };
 renderer.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); diag.gl++; });      // 允許瀏覽器之後把繪圖環境還回來
 renderer.domElement.addEventListener('webglcontextrestored', () => { diag.gl += 1000; });
 renderer.shadowMap.type = THREE.BasicShadowMap;    // 效能：2026-12-08 使用者看過對比圖選「陰影硬邊」（原本 PCF：每個像素多取樣幾次讓邊緣柔一點；整片平台每個像素都要算陰影）
-renderer.shadowMap.autoUpdate = false;             // 效能：陰影每兩格更新一次（見 draw）
+renderer.shadowMap.autoUpdate = false;             // 陰影的更新時機由 draw 控制（每格都更新，見 draw）
 document.body.appendChild(renderer.domElement);
 // ---- 畫面質感（後製）：調色用 CSS 濾鏡套在畫布上，顆粒和暗角是蓋在畫面上的一層，不進 WebGL，幾乎不花效能。
 //   之後電梯、夜店選單的背景圖和影片也套同一個 filmLook()，兩邊的色調、顆粒才會一致
@@ -77,14 +81,11 @@ export function stepFilmFx(now) {
   }
 }
 // 跟瀏覽器濾鏡同樣的公式（Filter Effects 規範的矩陣，在 sRGB 數值上算；Chrome 把連續的濾鏡合成一個矩陣，中間不截斷，最後才截在 0~1）＋暗角（radial-gradient 45%→100%、最深 0.85）＋顆粒（overlay 混合）
-const GradeShader = {
-  uniforms: { tDiffuse: { value: null }, uSat: { value: 1 }, uCon: { value: 1 }, uBri: { value: 1 }, uHue: { value: 0 }, uVig: { value: 0 }, uGrain: { value: 0 },
-    tGrain: { value: null }, uGrainOff: { value: grainOff }, uPR: { value: 1 }, uRes: { value: new THREE.Vector2(1, 1) }, uOutSRGB: { value: 0 } },
-  vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: `
-    uniform sampler2D tDiffuse, tGrain; uniform float uSat, uCon, uBri, uHue, uVig, uGrain, uPR, uOutSRGB; uniform vec2 uGrainOff, uRes; varying vec2 vUv;
-    void main() {
-      vec3 c = texture2D(tDiffuse, vUv).rgb;
+// 調色函式：舊的分開步驟（GradeShader）和合併後的最後一步（FinalShader）共用同一段程式，公式保證一樣
+//   c = 這個像素的顏色（線性），uv = 畫面座標 0～1，fc = 像素座標（跟 gl_FragCoord 一樣，像素中心是 .5）
+const GRADE_DECL = 'uniform sampler2D tGrain; uniform float uSat, uCon, uBri, uHue, uVig, uGrain, uPR, uOutSRGB; uniform vec2 uGrainOff, uRes;';
+const GRADE_FN = `
+    vec3 gradeColor(vec3 c, vec2 uv, vec2 fc) {
       // 效能：原本另外一步「輸出轉換」（OutputPass：線性 → sRGB）併進這裡，少一次全畫面讀寫。公式跟 three.js 的 sRGBTransferOETF 一字不差
       if (uOutSRGB > 0.5) c = mix(pow(c, vec3(0.41666)) * 1.055 - vec3(0.055), c * 12.92, vec3(lessThanEqual(c, vec3(0.0031308))));
       c = clamp(c, 0.0, 1.0);
@@ -105,19 +106,49 @@ const GradeShader = {
                       0.715 - co * 0.715 - si * 0.715, 0.715 + co * 0.285 + si * 0.140, 0.715 - co * 0.715 + si * 0.715,
                       0.072 - co * 0.072 + si * 0.928, 0.072 - co * 0.072 - si * 0.283, 0.072 + co * 0.928 + si * 0.072);
       c = clamp(HUE * c, 0.0, 1.0);
-      vec2 d = (vUv - 0.5) * 2.0; float t = length(d) / sqrt(2.0);              // 橢圓、通過四個角（farthest-corner）
+      vec2 d = (uv - 0.5) * 2.0; float t = length(d) / sqrt(2.0);              // 橢圓、通過四個角（farthest-corner）
       c *= 1.0 - uVig * 0.85 * clamp((t - 0.45) / 0.55, 0.0, 1.0);
-      vec2 px = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y) / uPR - uGrainOff;  // CSS 像素、跟畫面左上角對齊
+      vec2 px = vec2(fc.x, uRes.y - fc.y) / uPR - uGrainOff;  // CSS 像素、跟畫面左上角對齊
       float g = texture2D(tGrain, px / 256.0).r;
       vec3 ov = mix(2.0 * c * g, 1.0 - 2.0 * (1.0 - c) * (1.0 - g), step(0.5, c));
-      c = mix(c, ov, uGrain);
-      gl_FragColor = vec4(c, 1.0);
-    }`,
+      return mix(c, ov, uGrain);
+    }`;
+const gradeUniforms = () => ({ uSat: { value: 1 }, uCon: { value: 1 }, uBri: { value: 1 }, uHue: { value: 0 }, uVig: { value: 0 }, uGrain: { value: 0 },
+  tGrain: { value: null }, uGrainOff: { value: grainOff }, uPR: { value: 1 }, uRes: { value: new THREE.Vector2(1, 1) }, uOutSRGB: { value: 0 } });
+const GradeShader = {
+  uniforms: { tDiffuse: { value: null }, ...gradeUniforms() },
+  vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `
+    uniform sampler2D tDiffuse; ${GRADE_DECL} varying vec2 vUv;
+    ${GRADE_FN}
+    void main() { gl_FragColor = vec4(gradeColor(texture2D(tDiffuse, vUv).rgb, vUv, gl_FragCoord.xy), 1.0); }`,
 };
-let gradePass = null, outputPass = null, fxaaPass = null;
+// 效能（2026-12-11）：最後三步 ——「泛光疊回畫面」「調色＋暗角＋顆粒」「FXAA 抗鋸齒」—— 原本各自把整個畫面讀一次、寫一次
+//   （×1.50 時每次約 470 萬個像素）。合併成一步：FXAA 要看某個鄰近像素時，就當場算出那個像素「疊上泛光、調完色」的顏色。
+//   每個像素算出來的結果跟原本三步一樣（FXAA 程式直接用 three.js 原本的，只換掉讀取像素的那一行）。
+//   比對用：網址加 ?nofinal 改回分開三步
+let FinalShader = null;
+try {
+  const FX = FXAAShader.fragmentShader, TOP = '#define FxaaTexTop(t, p) texture2D(t, p, -100.0)', OFF = '#define FxaaTexOff(t, p, o, r) texture2D(t, p + (o * r), -100.0)', DECL = 'uniform sampler2D tDiffuse;';
+  if (!FX.includes(TOP) || !FX.includes(OFF) || !FX.includes(DECL)) throw new Error('FXAA 程式跟預期的不一樣');
+  FinalShader = {
+    uniforms: { tDiffuse: { value: null }, tBloom: { value: null }, uBloomOn: { value: 0 }, resolution: { value: new THREE.Vector2(1, 1) }, ...gradeUniforms() },
+    vertexShader: FXAAShader.vertexShader,
+    fragmentShader: FX.replace(DECL, `uniform sampler2D tDiffuse, tBloom; uniform float uBloomOn; ${GRADE_DECL}
+      ${GRADE_FN}
+      // 某個像素「疊上泛光、調完色」的顏色。泛光：原本是用加法混合（SRC_ALPHA, ONE）疊回畫面 → 畫面 + 泛光.rgb × 泛光.a
+      vec4 G(vec2 p) {
+        vec3 c = texture2D(tDiffuse, p).rgb;
+        if (uBloomOn > 0.5) { vec4 b = texture2D(tBloom, p); c += b.rgb * b.a; }
+        return vec4(gradeColor(c, p, floor(p * uRes) + 0.5), 1.0);   // 像素座標取到像素中心，跟原本每個像素自己的 gl_FragCoord 一樣
+      }`).replace(TOP, '#define FxaaTexTop(t, p) G(p)').replace(OFF, '#define FxaaTexOff(t, p, o, r) G(p + (o * r))'),
+  };
+} catch (e) { console.warn('合併後製無法使用，改用分開的步驟', e); }
+const FINAL_OFF = new URLSearchParams(location.search).has('nofinal');
+let gradePass = null, outputPass = null, fxaaPass = null, finalPass = null, skipBloomBlend = false;
 if (new URLSearchParams(location.search).has('nomerge')) window.__noMergeOut = true;   // 比對用：網址加 ?nomerge = 改回分開兩步
 // 泛光（後製）：只有「比白色還亮」的東西會發光 —— 命中閃光、衝擊環、光條、被打中的閃白、霸體金光。
-//   一般的場景和角色亮度不超過門檻，所以不會整個畫面糊成一片。P.bloom = 0 時完全不走後製（效能和原本一樣）
+//   一般的場景和角色亮度不超過門檻，所以不會整個畫面糊成一片。P.bloom = 0 時不算泛光（畫布沒開多重取樣時仍走後製做調色和 FXAA）
 const BLOOM_T = 3.2;                     // 泛光門檻：白色道服在最亮的燈光下也不會超過，只有特效會
 export const FX_GLOW = 4.6;                     // 發光特效的亮度倍率（超過 1 的部分才會被泛光抓到）
 export let composer = null, bloomPass = null;
@@ -130,7 +161,7 @@ export function sizeComposer(w, h) {
   const bp = Math.min(pr, 2) * 0.25;                   // 泛光解析度：2026-12-08 使用者選「四分之一」（原本 0.5）。泛光本來就是模糊的
   bloomPass.setSize(w * bp, h * bp);
 }
-let shadowTick = 0;
+let shadowTick = 0; const SHADOW_HALF = new URLSearchParams(location.search).has('shadow2');
 // 效能：泛光的後製很貴（整個畫面要多處理好幾次，高解析度時 FPS 會直接減半）。
 //   但會發光的只有命中的閃光、衝擊環、光條，而且只出現一瞬間 —— 所以畫面上沒有發光特效時直接畫，不走後製；有的時候才走
 // 畫面上還活著的發光特效數量 → fx/glow.js（glowAdd 加一、glowRelease 減一）
@@ -138,14 +169,18 @@ export let postActive = false, postWarm = false;   // 這一格有沒有走後�
 export function draw() {
   stepKoFx(); stepStage();
   renderF1Shadows();   // 鬥士自己的高解析陰影（要在主陰影的更新旗標設定之前畫，不然會被清掉）
-  renderer.shadowMap.needsUpdate = (shadowTick++ & 1) === 0;   // 陰影每兩格更新一次
+  // 陰影每格都更新。2026-12-11 修：原本為了效能每兩格才更新一次，結果跑動、出招時隔一格的陰影停在上一格的位置
+  //   → 手臂、頭投在背上的影子一格錯、一格對，背部一直閃（電視上 30 FPS 時更明顯）。每格多約 1.2 ms
+  //   ?shadow2 = 回到舊的每兩格更新（對照用）
+  renderer.shadowMap.needsUpdate = !SHADOW_HALF || (shadowTick++ & 1) === 0;
   // 光影氛圍：輪廓光、光柱裡的霧和灰塵（顏色跟頂光一樣）
   RIM.uRimK.value = P.rimLight ?? 0; RIM.uRimC.value.copy(boxCol);
   stepHaze(scene, performance.now() / 1000, boxCol, P.boxH, Math.max(P.platW, P.platD) * 0.55, renderer.getPixelRatio());
   // 高光光暈（P.hiGlow）：平常也走後製，用比較低的門檻讓最亮的地方（道服高光、光柱）微微暈開；有命中特效時換回特效的門檻
   const amb = (P.hiGlow ?? 0) > 0.01 && P.bloom > 0.01;
   const sl = slashCopyList(), slOn = !!(sl && sl.length);         // 測試中的空間模糊刀光：要走後製那條路
-  if (!(P.bloom > 0.01) || (glowFx <= 0 && postWarm && !amb && !slOn)) { postActive = false; gradeGL = false; renderer.render(scene, camera); return; }
+  // 畫布沒開多重取樣（CANVAS_AA，見最上面）時一律走後製，抗鋸齒才有 FXAA 負責（預設的設定本來就每格都走後製）
+  if (CANVAS_AA && (!(P.bloom > 0.01) || (glowFx <= 0 && postWarm && !amb && !slOn))) { postActive = false; gradeGL = false; renderer.render(scene, camera); return; }
   postActive = glowFx > 0; postWarm = true;
   if (!composer) {
     try {
@@ -160,9 +195,19 @@ export function draw() {
       gradePass.uniforms.tGrain.value = gt;
       composer.addPass(gradePass);
       fxaaPass = new ShaderPass(FXAAShader); composer.addPass(fxaaPass);   // 抗鋸齒放在最後（FXAA 本來就是設計給最終畫面用的）
+      if (FinalShader) {                                   // 合併後的最後一步（見 FinalShader）：調色數值、FXAA 解析度跟舊的步驟共用同一份
+        finalPass = new ShaderPass(FinalShader);
+        if (GRADE_P3) { finalPass.material.defines.GRADE_P3 = ''; finalPass.material.needsUpdate = true; }
+        for (const k in gradeUniforms()) finalPass.uniforms[k] = gradePass.uniforms[k];
+        finalPass.uniforms.resolution = fxaaPass.uniforms.resolution;
+        finalPass.enabled = false; composer.addPass(finalPass);
+        const q = bloomPass.fsQuad, r0 = q.render.bind(q);   // 合併模式：泛光只算到它自己的小圖，不疊回畫面（改由最後一步疊）
+        q.render = rr => { if (skipBloomBlend && q.material === bloomPass.blendMaterial) return; r0(rr); };
+      }
       sizeComposer(innerWidth || 2, innerHeight || 2);
     } catch (err) { console.warn('泛光無法使用，改用一般畫面', err); P.bloom = 0; composer = null; gradeGL = false; renderer.render(scene, camera); return; }
   }
+  bloomPass.enabled = P.bloom > 0.01;                // 泛光強度 0：不算泛光（只剩調色和 FXAA）
   if (glowFx > 0 || !amb) { bloomPass.strength = P.bloom; bloomPass.threshold = BLOOM_T; bloomPass.radius = 0.4; }
   else { bloomPass.strength = P.hiGlow; bloomPass.threshold = P.hiT; bloomPass.radius = 0.6; }
   if (slOn) {                                                       // 先拍一張不含刀光的畫面副本，刀光讀它來抹開背後
@@ -181,11 +226,16 @@ export function draw() {
   if (gOn) {
     U.uSat.value = P.fxSat * GRADE_SAT_K; U.uCon.value = P.fxCon; U.uBri.value = P.fxBri; U.uHue.value = (P.fxHue || 0) * Math.PI / 180;
     U.uVig.value = P.fxVig; U.uGrain.value = P.fxGrain; U.uPR.value = renderer.getPixelRatio();
-    renderer.getDrawingBufferSize(U.uRes.value);
   }
+  renderer.getDrawingBufferSize(U.uRes.value);
   // 輸出轉換併進調色：沒有色調映射、輸出是 sRGB 時，調色那一步順便做線性 → sRGB，OutputPass 關掉（調色關掉時照舊由 OutputPass 負責）
   const mergeOut = gradePass.enabled && renderer.toneMapping === THREE.NoToneMapping && renderer.outputColorSpace === THREE.SRGBColorSpace && !window.__noMergeOut;
   outputPass.enabled = !mergeOut; U.uOutSRGB.value = mergeOut ? 1 : 0;
+  // 合併最後三步（見 FinalShader）：一般比賽畫面（有調色、輸出 sRGB）才用；其他情況照舊分開
+  const fin = !!finalPass && mergeOut && !FINAL_OFF && !window.__noFinal;   // __noFinal：除錯用，執行中切回分開三步（逐像素比對）
+  if (finalPass) finalPass.enabled = fin;
+  fxaaPass.enabled = !fin; skipBloomBlend = fin;
+  if (fin) { gradePass.enabled = false; finalPass.uniforms.tBloom.value = bloomPass.renderTargetsHorizontal[0].texture; finalPass.uniforms.uBloomOn.value = bloomPass.enabled ? 1 : 0; }
   composer.render();
   gradeGL = gOn;
 }

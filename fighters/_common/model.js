@@ -6,7 +6,7 @@ import { addRipple } from '../../fx/ripple.js';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { CLASH_STARTUP, CLIMB_DUR, FIN_SNAP, FIN_WIND, GAUGE_MAX, HANG_OFF, INTRO, MOVES, P, PARRY_MISS, PARRY_PEAK, PARRY_RISE, PARRY_WIN } from '../../game/params.js';
+import { CHAR_SCALE, CLASH_STARTUP, CLIMB_DUR, FIN_SNAP, FIN_WIND, GAUGE_MAX, HANG_OFF, INTRO, MOVES, P, PARRY_MISS, PARRY_PEAK, PARRY_RISE, PARRY_WIN } from '../../game/params.js';
 import { S } from '../../game/state.js';
 import { CC_TO_MIXAMO, FLIP_SRC, buildSlamClip, cutClip, findImpact, findPunches, findRunSpeed, hipYaw, loadAnimPack, lockRoot, loopClip, mirrorClip, retargetCC, rigAssets, rigidFace, slamTimes } from './rig.js';
 import { f1Cavity, f1Look, f1ShadowSetup, f1Tex } from '../fighter1/look.js';
@@ -19,6 +19,41 @@ import { game } from '../../game/match.js';
 import { BODY_Y } from './body.js';
 // 從 sumo.html 傳進來的東西（bindModel(...) 一次設定）
 let CHAR_VIEW, cpu, fighters, platform, player;
+
+// 合併重複頂點（2026-12-11，修電視上的微卡）：FBX 載入後每個三角形的三個角各存一份頂點、彼此不共用
+//   （鬥士一 21.5 萬面 = 64.5 萬個頂點），顯示卡每格要把同一個點的骨架變形重算好幾次，而且要算三遍（主畫面、燈光陰影、鬥士自己的陰影）
+//   → 兩個鬥士吃掉每格約 9 ms。這裡只合併「每個屬性的數值都一模一樣」的頂點（位置、法線、貼圖座標、骨架權重…逐位元比對），
+//   三角形和順序都不變，所以畫面完全一樣（逐像素比對 0 差異），頂點運算量約剩 1/3～1/5。?noidx = 不合併（對照用）
+const IDX_OFF = new URLSearchParams(location.search).has('noidx');
+const idxCache = new WeakMap();           // 同一個模型檔兩邊都選（鏡像對戰）時共用同一份合併結果
+function indexGeo(g) {
+  if (IDX_OFF || g.index || Object.keys(g.morphAttributes).length) return g;
+  if (idxCache.has(g)) return idxCache.get(g);
+  const names = Object.keys(g.attributes), N = g.attributes.position.count, views = [];
+  for (const n of names) {
+    const a = g.attributes[n]; if (a.isInterleavedBufferAttribute || a.count !== N) return g;
+    const arr = a.array; views.push([arr instanceof Float32Array ? new Uint32Array(arr.buffer, arr.byteOffset, arr.length) : arr, a.itemSize]);   // 浮點數用位元比對：一模一樣才合併
+  }
+  let cap = 1; while (cap < N * 2) cap <<= 1;
+  const table = new Int32Array(cap).fill(-1), mask = cap - 1, remap = new Uint32Array(N), rep = [];
+  const same = (a, b) => { for (const [v, s] of views) { const oa = a * s, ob = b * s; for (let k = 0; k < s; k++) if (v[oa + k] !== v[ob + k]) return false; } return true; };
+  for (let i = 0; i < N; i++) {
+    let h = 2166136261; for (const [v, s] of views) { const o = i * s; for (let k = 0; k < s; k++) h = Math.imul(h ^ v[o + k], 16777619); }
+    let p = (h >>> 0) & mask;
+    for (;;) { const j = table[p]; if (j < 0) { table[p] = i; remap[i] = rep.length; rep.push(i); break; } if (same(i, j)) { remap[i] = remap[j]; break; } p = (p + 1) & mask; }
+  }
+  const M = rep.length; if (M > N * 0.9) { idxCache.set(g, g); return g; }   // 本來就沒什麼重複：不用換
+  const out = new THREE.BufferGeometry(); out.name = g.name; out.userData = JSON.parse(JSON.stringify(g.userData));
+  for (const gr of g.groups) out.addGroup(gr.start, gr.count, gr.materialIndex);   // 多材質（身體／臉／圍兜／帽子）的分段：三角形順序沒變，原本的範圍照用
+  out.setDrawRange(g.drawRange.start, g.drawRange.count);
+  for (const n of names) {
+    const a = g.attributes[n], s = a.itemSize, src = a.array, dst = new src.constructor(M * s);
+    for (let m = 0; m < M; m++) { const o = rep[m] * s, d = m * s; for (let k = 0; k < s; k++) dst[d + k] = src[o + k]; }
+    out.setAttribute(n, new THREE.BufferAttribute(dst, s, a.normalized));
+  }
+  out.setIndex(new THREE.BufferAttribute(M > 65535 ? remap : new Uint16Array(remap), 1));
+  idxCache.set(g, out); return out;
+}
 export function bindModel(o) { ({ CHAR_VIEW, cpu, fighters, platform, player } = o); }
 
 // =====================================================================
@@ -216,6 +251,7 @@ function attachModel(f) {
   if (A && A.parts) { attachParts(model, A.parts, F_BONE_REF[A.file]); setupTail(f, model); }
   model.traverse(o => {
     if (!o.isMesh) return;
+    if (o.geometry) o.geometry = indexGeo(o.geometry);   // 合併重複頂點（見 indexGeo）：要在下面各種處理之前做，之後的處理都在合併後的模型上
     if (o.isSkinnedMesh) rigidFace(o);
     o.castShadow = true; o.frustumCulled = false;
     const src = Array.isArray(o.material) ? o.material[0] : o.material;
@@ -294,7 +330,7 @@ async function loadRig() {
         if (spec.idle) A.idle = spec.idle;
         if (spec.jabs) A.jabs = spec.jabs;
         if (spec.win) A.win = spec.win;
-        who.alt = A; who.kickCombo = !!spec.kick; who.size = spec.size; who.heavy = !!spec.heavy; who.slashBuild = spec.slash || (spec.heavy ? 'heavy' : null);   // 刀光體型（fx/slashvfx.js 的 SLASH_BUILD）
+        who.alt = A; who.kickCombo = !!spec.kick; who.size = (spec.size || 1) * CHAR_SCALE; who.heavy = !!spec.heavy; who.slashBuild = spec.slash || (spec.heavy ? 'heavy' : null);   // 刀光體型（fx/slashvfx.js 的 SLASH_BUILD）
       }
       catch (err) { console.warn(`角色 ${spec.file}.fbx 載入失敗，改用道服角色`, err); }
     }

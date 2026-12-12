@@ -97,6 +97,9 @@ export const UNDER = () => P.thick + (UNDER_ON ? P.wedgeH : 0);        // 平台
 export const BEAR_K = () => UNDER_ON ? P.platInset : 1;                 // 扛擂台的人站的位置：菱形縮放比例
 
 export const BODY_R = 0.38;        // 身體互相擠開的半徑
+// 2026-12-11 使用者：擂台太大、容易變成追逐戰 → 所有角色放大 1.3 倍（外觀、身體半徑、攻擊距離、掛邊高度一起）；移動速度、跳躍、擊飛照舊（公尺）
+//   f.size 已經包含這個倍率（fighters.js、model.js 設定）；寫死的身體高度（特效位置、鏡頭看的高度…）乘 CHAR_SCALE
+export const CHAR_SCALE = +(new URLSearchParams(location.search).get('cs')) || 1.3;   // 網址 ?cs=1 看原本大小（比較用）
 export const sz = f => f.size || 1;   // 角色體型倍率（第一個鬥士 = F1_SIZE）：身體半徑、攻擊距離、拳頭伸到的位置都跟著放大
 export const MAX_FALL = 13;
 const BLAST_DOWN = 12, BLAST_UP = 34;   // 往下、往上的出界線
@@ -107,7 +110,7 @@ export const outOfBounds = (x, y, z) => edgeDist(x, z) < -P.blastDist || y < flo
 // 掉到鏡面地板就出局（相撲：落地即輸）；地板關掉時照舊掉到深處才出局
 function floorKOY() { const FLOOR = window.__FLOOR; return (FLOOR && FLOOR.fit && P.floorOn >= 0.5 && P.floorKO >= 0.5) ? FLOOR.y + 0.12 : -BLAST_DOWN; }
 export const EDGE_HOLD = 0.3;      // 走到邊緣時的保護時間（秒）
-export const LEDGE_Y = -2.0;
+export const LEDGE_Y = -2.0 * CHAR_SCALE;   // 掛邊時腳底的高度（角色放大，手才搆得到平台）
 // 開場：兩人從天而降（下墜重擊的動作），落地重擊後接 Sumo High Pull 站穩，比賽才開始
 export const INTRO = { height: 22, cpuDelay: 0, smash: 0.22, pullSpeed: 0.8, after: 0.15, maxTime: 6 };   // height：開場從多高落下（2026-12-07 使用者：從更高的地方跳下來 → 11 → 22 → 32 → 30 → 22；同一天：兩人要同時落地 → cpuDelay 0.22 → 0）
 export const CLIMB_DUR = { up: 0.35, atk: 0.2, roll: 0.2 };   // 攀爬時間到之後，最後一步站上平台的時間（全程無敵）：一般／出擊／翻滾
@@ -170,5 +173,5 @@ export const MOVES = {
 // 2026-12-11 使用者：雙人同機模式（兩支外接手把才能玩）：網址 ?p2=1（選角畫面把「對手」切成 2P 會自動加上）
 //   第一支手把＝1P、第二支＝2P（取代 CPU）；鍵盤不能操作角色；輔助瞄準各自開關（手把按右搖桿 R3）
 export const TWO_P = new URLSearchParams(location.search).get('p2') === '1';
-export const ASSIST = { on2: false, on: new URLSearchParams(location.search).has('assist'),   /* 2026-12-11 使用者：輔助瞄準預設關（O 打開；網址 ?assist 預設開） */ range: 3.0, turn: 2.1, arc: 0.22 };
+export const ASSIST = { manual: new URLSearchParams(location.search).has('assist'), manual2: false, on2: TWO_P, on: TWO_P || new URLSearchParams(location.search).has('assist'),   /* 2026-12-11 使用者：拿手把預設開（雙人模式兩人都開；單人看最後用的裝置，game/device.js） */   /* 2026-12-11 使用者：輔助瞄準預設關（O 打開；網址 ?assist 預設開） */ range: 3.0, turn: 2.1, arc: 0.22 };
 export const ASSIST_MOVES = new Set(['jab1', 'jab2', 'jab3', 'dash', 'strong', 'air', 'grab', 'getupAtk']);

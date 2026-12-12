@@ -299,6 +299,7 @@ import { PICK_KEYS, charViewUrl, openPick, pickSel, renderPick, setPickMode } fr
 import { VIEW_MODE, VIEW_ONLY, CHAR_VIEW, charViewSim, initCharView, stepCharCam, stepPlatformView } from './dev/preview.js';
 // 效能：幀數顯示（F 鍵）、卡頓時自動降低解析度 → dev/perf.js
 import { autoRes, fpsEl, fpsStat, stepAutoRes, updateFps } from './dev/perf.js';
+import { paceFence, paceRendered, paceSkip } from './match/pacing.js';
 // 角色 → fighters/（共用的動作資料、各角色會晃的零件）
 import { rigAssets, mirrorClip, lockRoot, findPunches, findRunSpeed, findImpact, SLAM_SRC, buildSlamClip, CC_TO_MIXAMO, retargetCC, PACK_MAGIC, loadAnimPack, makeAnimPack, rigidFace } from './fighters/_common/rig.js';
 import { setupBib, stepBib, useParams as bibParams } from './fighters/fighter1/bib.js';
@@ -376,7 +377,15 @@ startMatch();
 // 角色模型：開始載入
 bindModel({ CHAR_VIEW, cpu, fighters, platform, player });
 initModel();
+// 畫格節奏（match/pacing.js）：畫不到螢幕刷新率時，鎖在穩定的「每 k 次刷新畫一格」，避免 16／33／50 ms 混在一起的微卡
 function frame(now) {
+  if (paceSkip(now)) { requestAnimationFrame(frame); return; }   // 這次刷新不畫，等下一次
+  paceRendered(now);
+  frameBody(now);
+  paceFence();                              // 畫完放記號：之後檢查顯示卡做完沒（判斷能不能升一檔）
+  requestAnimationFrame(frame);
+}
+function frameBody(now) {
   stepFilmFx(now);
   stepAutoRes(now - fpsStat.last, now);
   updateFps(now);
@@ -392,11 +401,11 @@ function frame(now) {
       startMatch();
       if (CHAR_VIEW) initCharView();
       if (tutWanted() && !VIEW_ONLY && !CHAR_VIEW && !TWO_P) beginTutorial();      // 第一次打開：先玩教程
-    } else { draw(); requestAnimationFrame(frame); return; }
+    } else { draw(); return; }
   }
-  if (VIEW_ONLY) { stepPlatformView(); draw(); requestAnimationFrame(frame); return; }
+  if (VIEW_ONLY) { stepPlatformView(); draw(); return; }
   if (CHAR_VIEW && paused) setPaused(false);
-  if (paused) { draw(); requestAnimationFrame(frame); return; }
+  if (paused) { draw(); return; }
 
   if (!Number.isFinite(S.hitStop)) S.hitStop = 0;
   if (!Number.isFinite(S.slowT)) S.slowT = 0;
@@ -430,7 +439,7 @@ function frame(now) {
     if (![f.x, f.y, f.z, f.vx, f.vy, f.vz, f.yaw].every(Number.isFinite)) { f.x = f.z = f.y = f.vx = f.vz = f.vy = 0; f.yaw = 0; f.ground = true; f.move = null; diag.pos++; }
   }
   if (![tilt.x, tilt.z, tilt.y].every(Number.isFinite)) { Object.assign(tilt, { x: 0, z: 0, y: 0, vx: 0, vz: 0, vy: 0 }); diag.pos++; }
-  if (CHAR_VIEW) { platform.rotation.set(0, 0, 0); platform.position.y = 0; animateFighter(player, dt); stepCharCam(); draw(); requestAnimationFrame(frame); return; }
+  if (CHAR_VIEW) { platform.rotation.set(0, 0, 0); platform.position.y = 0; animateFighter(player, dt); stepCharCam(); draw(); return; }
   updateGame(dt);
   if (tut.active) stepTutorial(realDt);
   applyInterp(Math.min(1, acc / STEP));   // 以下都是畫面：用兩步之間的位置畫
@@ -446,7 +455,6 @@ function frame(now) {
   updateHud(); updateCombo(); updateTags(); stepRipple(fighters);
   draw();
   restoreReal();
-  requestAnimationFrame(frame);
 }
 bindPause({ FLOOR, applyLighting, autoRes, buildLightBox, buildMats, buildSlab, camera, getComposer: () => composer, floorApply, heriMat, loadTatami, makeHeriTex, renderer, sizeComposer, targetPR, updateCamBase });
 initPause();

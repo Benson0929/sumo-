@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { tr, getLang } from "./i18n.js";
 import { spark } from "../fx/particles.js";
+import { dev, onDev } from "../game/device.js";   // 2026-12-11 拿手把時改顯示手把按鍵
 // 從 sumo.html 傳進來的東西（bindTutorial(...) 一次設定）
 let CLASH_NEED, ROW_PTS, cpu, edgeDist, fromUV, game, human, keys, player, resetFighter, startMatch, toU;
 export function bindTutorial(o) { ({ CLASH_NEED, ROW_PTS, cpu, edgeDist, fromUV, game, human, keys, player, resetFighter, startMatch, toU } = o); }
@@ -12,18 +13,18 @@ export function bindTutorial(o) { ({ CLASH_NEED, ROW_PTS, cpu, edgeDist, fromUV,
 //   對手站著不動當沙包，雙方的量表不會累積，掉出平台會被放回來，所以教程中不會分出勝負
 // =====================================================================
 export const TUT_STEPS = [
-  { id: 'move',   keys: ['W', 'A', 'S', 'D'], need: 1 },   // need：要做幾次（沒寫 = TUT_NEED 次）
-  { id: 'jump',   keys: ['Space'] },
-  { id: 'up',     keys: ['Space', '+', 'Space'] },
-  { id: 'roll',   keys: ['K'] },
-  { id: 'jab',    keys: ['J', 'J', 'J'] },
-  { id: 'strong', keys: ['L'] },
-  { id: 'charge', keys: ['L'], hold: true },
-  { id: 'dash',   keys: ['D', 'D', 'J'] },
-  { id: 'air',    keys: ['Space', '+', 'J'] },
-  { id: 'slam',   keys: ['Space', '+', 'L'] },
-  { id: 'parry',  keys: ['I'] },
-  { id: 'clash',  keys: ['J', '/', 'L'], times: 12 },
+  { id: 'move',   keys: ['W', 'A', 'S', 'D'], pad: ['LS'], need: 1 },   // need：要做幾次（沒寫 = TUT_NEED 次）
+  { id: 'jump',   keys: ['Space'], pad: ['A'] },
+  { id: 'up',     keys: ['Space', '+', 'Space'], pad: ['A', '+', 'A'] },
+  { id: 'roll',   keys: ['K'], pad: ['B'] },
+  { id: 'jab',    keys: ['J', 'J', 'J'], pad: ['X', 'X', 'X'] },
+  { id: 'strong', keys: ['L'], pad: ['Y'] },
+  { id: 'charge', keys: ['L'], pad: ['Y'], hold: true },
+  { id: 'dash',   keys: ['D', 'D', 'J'], pad: ['LS!', '+', 'X'] },
+  { id: 'air',    keys: ['Space', '+', 'J'], pad: ['A', '+', 'X'] },
+  { id: 'slam',   keys: ['Space', '+', 'L'], pad: ['A', '+', 'Y'] },
+  { id: 'parry',  keys: ['I'], pad: ['RB'] },
+  { id: 'clash',  keys: ['J', '/', 'L'], pad: ['X', '/', 'Y'], times: 12 },
 ];
 export const ROLL_A_LAG = 0.03, ROLL_A_FROM = 0.1;   // 翻滾後接 A 的空檔（秒）；翻滾開始多久之後按的 A 才會被記下來
 const TUT_NEED = 2;                      // 除了移動以外，每個動作要做幾次才算過
@@ -41,10 +42,13 @@ export function renderTut() {
   const need = end ? 1 : st.need || TUT_NEED;
   tutEl.querySelector('.tstep').textContent = tr('tutStep')(Math.min(tut.step + 1, TUT_STEPS.length), TUT_STEPS.length) + (need > 1 ? `　·　${Math.min(tut.count, need)} / ${need}` : '');
   tutEl.querySelector('.ttitle').textContent = end ? tr('tutEnd') : tr('tut')[st.id][0];
-  tutEl.querySelector('.tdesc').textContent = end ? tr('tutEndD') : tr('tut')[st.id][1];
+  const pad = dev.p1 === 'pad';
+  tutEl.querySelector('.tdesc').textContent = end ? tr('tutEndD') : pad ? tr('tutPad')[st.id] : tr('tut')[st.id][1];
+  const sk = document.getElementById('tutSkip'); sk.dataset.i18n = pad ? 'tutSkipPad' : 'tutSkip'; sk.textContent = tr(sk.dataset.i18n);
   const kb = tutEl.querySelector('.tkeys'); kb.textContent = '';
   if (!end) {
-    st.keys.forEach(k => { const e = document.createElement(k === '+' || k === '/' ? 'span' : 'kbd'); e.textContent = k; kb.appendChild(e); });
+    const zh = getLang() === 'zh', padName = { LS: zh ? '左搖桿' : 'L-Stick', 'LS!': zh ? '左搖桿推到底' : 'Flick L-Stick' };
+    (pad ? st.pad.map(k => padName[k] || k) : st.keys).forEach(k => { const e = document.createElement(k === '+' || k === '/' ? 'span' : 'kbd'); e.textContent = k; kb.appendChild(e); });
     if (st.hold) { const e = document.createElement('span'); e.textContent = getLang() === 'zh' ? '按住' : 'hold'; kb.insertBefore(e, kb.firstChild); }
     if (st.times) { const e = document.createElement('span'); e.textContent = '× ' + st.times; kb.appendChild(e); }
   }
@@ -122,3 +126,5 @@ export function stepTutorial(dt) {
 }
 document.getElementById('tutSkip').addEventListener('click', e => { endTutorial(); e.currentTarget.blur(); });
 document.getElementById('tutBtn').addEventListener('click', e => { e.currentTarget.blur(); startMatch(); beginTutorial(); });
+
+onDev(() => renderTut());   // 換了鍵盤／手板：教程上的按鍵跟著換

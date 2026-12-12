@@ -73,7 +73,9 @@ export function f1Cavity(geo) {
     let u = map.get(k); if (u === undefined) { u = U++; map.set(k, u); } ids[i] = u;
   }
   const P0 = new Float32Array(U * 3), Nn = new Float32Array(U * 3);
-  for (let i = 0; i < N; i++) { const u = ids[i] * 3; P0[u] = pos.getX(i); P0[u + 1] = pos.getY(i); P0[u + 2] = pos.getZ(i); if (nor) { Nn[u] += nor.getX(i); Nn[u + 1] += nor.getY(i); Nn[u + 2] += nor.getZ(i); } }
+  for (let i = 0; i < N; i++) { const u = ids[i] * 3; P0[u] = pos.getX(i); P0[u + 1] = pos.getY(i); P0[u + 2] = pos.getZ(i); }
+  // 法線按「三角形的角」累加（不是按頂點）：模型合併重複頂點之後（model.js 的 indexGeo），算出來的凹陷值跟合併前一模一樣
+  if (nor) for (let j = 0, T0 = idx ? idx.count : N; j < T0; j++) { const i = idx ? idx.getX(j) : j, u = ids[i] * 3; Nn[u] += nor.getX(i); Nn[u + 1] += nor.getY(i); Nn[u + 2] += nor.getZ(i); }
   const T = idx ? idx.count : N, deg = new Int32Array(U + 1);
   const tri = j => ids[idx ? idx.getX(j) : j];
   for (let j = 0; j < T; j += 3) { const a = tri(j), b = tri(j + 1), c = tri(j + 2); deg[a] += 2; deg[b] += 2; deg[c] += 2; }

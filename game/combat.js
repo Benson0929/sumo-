@@ -7,7 +7,7 @@ import { startFinisher } from '../fx/finisher.js';
 import { rippleHit } from '../fx/ripple.js';
 import { AIR_COUNTER_V, BODY_R, CLASH_NEED, CLASH_STARTUP, CLASH_STOP, CLASH_TIME, FIN_SNAP, FIN_WIND, GAUGE_MAX, GAUGE_ROWS, HANG_OFF, LEDGE_Y, MAX_FALL, MOVES, P, PARRY_DMG, PARRY_HOP, PARRY_PUSH, PARRY_SKIP, PARRY_STUN, PARRY_WIN, ROW_PTS, addDamage, gaugeRow, outOfBounds, sz } from './params.js';
 import { S } from './state.js';
-import { ASSIST, ASSIST_MOVES, TWO_P } from './params.js';
+import { ASSIST, ASSIST_MOVES, TWO_P, CHAR_SCALE as CS } from './params.js';
 import { makeController } from './controller.js';
 import { ai } from './ai.js';
 import { human, human2 } from './input.js';
@@ -147,7 +147,7 @@ export function stepMove(f, c, dt) {
       f.move = { id: 'throwRec', def: { recovery: 0.28 }, phase: 'recovery', pt: 0, hit: true };
       if (t.grabbedBy === f) {
         t.grabbedBy = null;
-        t.x = f.x + dx * 0.7; t.z = f.z + dz * 0.7; t.y = f.y + 0.3; t.ground = false;
+        t.x = f.x + dx * 0.7 * CS; t.z = f.z + dz * 0.7 * CS; t.y = f.y + 0.3 * CS; t.ground = false;
         applyHit(f, t, MOVES.throw, dx, dz, 0);
       }
     }
@@ -171,7 +171,7 @@ export function applyHit(a, t, d, dirx, dirz, charge) {
   }
   if (d.light && isArmored(t)) {         // 蓄力過半的重擊：被 D 系列打中只受傷、不會被打斷
     S.hitStop = 0.05; S.shake = Math.max(S.shake, 0.12);
-    spark((a.x + t.x) / 2, t.y + 1.1, (a.z + t.z) / 2, 2, 0xffd27a);
+    spark((a.x + t.x) / 2, t.y + 1.1 * CS, (a.z + t.z) / 2, 2, 0xffd27a);
     rumble(t, 0.3, 0.5, 90);              // 霸體擋下：輕輕一下
     return;
   }
@@ -210,7 +210,7 @@ export function applyHit(a, t, d, dirx, dirz, charge) {
   camImpact(dirx, dirz, kb);
   hitContact(a, t, CONTACT.get(d));
   { // 特效打在接觸點：對手身體朝向出招者的那一面
-    const ax = t.x - a.x, az = t.z - a.z, al = Math.hypot(ax, az) || 1, hy = d === MOVES.jab1 || d === MOVES.jab2 ? 1.45 : 1.2;
+    const ax = t.x - a.x, az = t.z - a.z, al = Math.hypot(ax, az) || 1, hy = (d === MOVES.jab1 || d === MOVES.jab2 ? 1.45 : 1.2) * CS;
     impactFx(t.x - ax / al * 0.22, t.y + hy, t.z - az / al * 0.22, dirx, dirz, kb);
     rippleHit(t, t.x - ax / al * 0.22, t.y + hy, t.z - az / al * 0.22, Math.min(1, kb / 14));
   }
@@ -229,11 +229,11 @@ export function startClash(a, v) {
   v.yaw = Math.atan2(a.x - v.x, a.z - v.z); v.hitSeq++; v.hitKind = 'heavy'; v.hitSide = 0;
   a.move = null;
   // 在空中打滿：不用落地，兩個人直接停在空中打完（高度以被打的人為準）
-  if (!v.ground && v.y > 0.3) { game.clash.air = true; game.clash.airY = Math.max(0.6, v.y); v.ground = false; }
+  if (!v.ground && v.y > 0.3) { game.clash.air = true; game.clash.airY = Math.max(0.6 * CS, v.y); v.ground = false; }
   human.buf = {}; human2.buf = {}; ai.buf = {};
   rumble(v, 0.7, 0.8, 180); rumble(a, 0.5, 0.6, 140);   // 進入 12 連擊：兩人一震
   S.hitStop = 0.12; S.shake = Math.max(S.shake, 0.4); S.slowT = 0;
-  spark(v.x, v.y + 1.2, v.z, 16, 0xffffff);
+  spark(v.x, v.y + 1.2 * CS, v.z, 16, 0xffffff);
 }
 // 12 連擊的每一拳：連段動作不經過 startMove，刀光要自己叫（左拳 clashA、右拳 clashB；2026-12-07 使用者：每一拳也要有）
 function clashSlash(a, side) { slashFx(a, (a.kickCombo ? 'kick' : 'clash') + (side < 0 ? 'A' : 'B'), side < 0 ? MOVES.clashA : MOVES.clashB, 0); }   // 踢的連段：刀光改成立起來、從下往上掃
@@ -247,8 +247,8 @@ export function stepClash(dt) {
     a.y += (k.airY - a.y) * Math.min(1, dt * 12); a.vy = 0; a.vx = a.vz = 0; a.ground = false; a.helpless = false;
   } else { if (v.y > 0) { v.y = Math.max(0, v.y - 22 * dt); v.vy = 0; } if (v.y <= 0) { v.y = 0; v.ground = true; } }
   const KG = a.kickCombo && a.alt && a.alt.kick && a.alt.kick.gap;                       // 踢的角色站遠一點（2026-12-08 使用者：12 連擊不要穿模）
-  const dx = v.x - a.x, dz = v.z - a.z, dist = Math.hypot(dx, dz) || 1, c = k.ctl, inRange = dist < (KG ? KG + 0.05 : 1.15);
-  if (KG && dist < KG) { const o = (KG - dist) * Math.min(1, dt * 12); a.x -= dx / dist * o; a.z -= dz / dist * o; }   // 太近就往後退到踢得剛好碰到的距離
+  const dx = v.x - a.x, dz = v.z - a.z, dist = Math.hypot(dx, dz) || 1, c = k.ctl, inRange = dist < (KG ? KG * CS + 0.05 : 1.15 * CS);
+  if (KG && dist < KG * CS) { const o = (KG * CS - dist) * Math.min(1, dt * 12); a.x -= dx / dist * o; a.z -= dz / dist * o; }   // 太近就往後退到踢得剛好碰到的距離
   c.tick(dt);
   c.mx = inRange ? 0 : dx / dist; c.mz = inRange ? 0 : dz / dist;
   if (!inRange && !a.move && a.ground) { a.vx = dx / dist * 11; a.vz = dz / dist * 11; }
@@ -272,8 +272,8 @@ export function stepClash(dt) {
     { const b = k.hits / CLASH_NEED; rumble(v, 0.5 + 0.35 * b, 0.8, 100); rumble(a, 0.3 + 0.25 * b, 0.55, 80); }   // 每一拳兩人都短震，越後面越強
     hitContact(a, v, 0.62);                                                          // 貼得更近：拳頭是「灌進去」的
     const sx = -dirz * v.hitSide * 0.12, sz = dirx * v.hitSide * 0.12;               // 打在臉的左側或右側
-    impactFx(v.x - dirx * 0.2 + sx, v.y + 1.5, v.z - dirz * 0.2 + sz, dirx - sx * 5, dirz - sz * 5, 5, 0xffd27a);
-    rippleHit(v, v.x - dirx * 0.2 + sx, v.y + 1.5, v.z - dirz * 0.2 + sz, 5 / 14);   // 12 連擊每一拳也有肌肉波紋（強度同 impactFx 的 kb 5）
+    impactFx(v.x - dirx * 0.2 + sx, v.y + 1.5 * CS, v.z - dirz * 0.2 + sz, dirx - sx * 5, dirz - sz * 5, 5, 0xffd27a);
+    rippleHit(v, v.x - dirx * 0.2 + sx, v.y + 1.5 * CS, v.z - dirz * 0.2 + sz, 5 / 14);   // 12 連擊每一拳也有肌肉波紋（強度同 impactFx 的 kb 5）
     return k.hits >= CLASH_NEED;
   };
   // ---- 連段演出（有 Punch Combo 動作時）----
@@ -287,8 +287,8 @@ export function stepClash(dt) {
       camImpact(dirx, dirz, 8); S.shake = Math.max(S.shake, 0.3); S.hitStop = Math.max(S.hitStop, CLASH_STOP);
       hitContact(a, v, 0.62);
       const sx = -dirz * side * 0.12, sz = dirx * side * 0.12;
-      impactFx(v.x - dirx * 0.2 + sx, v.y + 1.42, v.z - dirz * 0.2 + sz, dirx - sx * 5, dirz - sz * 5, 5, 0xffd27a);
-      rippleHit(v, v.x - dirx * 0.2 + sx, v.y + 1.42, v.z - dirz * 0.2 + sz, 5 / 14);   // 12 連擊每一拳也有肌肉波紋（2026-12-07 使用者）
+      impactFx(v.x - dirx * 0.2 + sx, v.y + 1.42 * CS, v.z - dirz * 0.2 + sz, dirx - sx * 5, dirz - sz * 5, 5, 0xffd27a);
+      rippleHit(v, v.x - dirx * 0.2 + sx, v.y + 1.42 * CS, v.z - dirz * 0.2 + sz, 5 / 14);   // 12 連擊每一拳也有肌肉波紋（2026-12-07 使用者）
     };
     a.move = null;
     if (!k.anim && inRange && (k.air ? Math.abs(a.y - k.airY) < 0.35 : a.ground)) { k.anim = true; k.animT = Math.max(0, H[0].t - 0.22); k.seq = 0; k.jumps = 0; k.alt = false; }
@@ -369,13 +369,13 @@ function endClash(ok, dirx, dirz) {
     v.invuln = 1.0; v.hitstun = 0;
     const d = Math.hypot(a.x - v.x, a.z - v.z) || 1;
     a.vx = (a.x - v.x) / d * 9; a.vz = (a.z - v.z) / d * 9; a.lag = 0.45;
-    spark(v.x, v.y + 1.1, v.z, 12, 0xbfe3ff);
+    spark(v.x, v.y + 1.1 * CS, v.z, 12, 0xbfe3ff);
     saved(v);
   }
   human.buf = {}; human2.buf = {}; ai.buf = {};
 }
 // 命中的畫面處理：出招的人往前貼上去（只是畫面，不改變實際位置）、被打的人閃白
-const LEAN_MAX = 0.46, SLIDE_MAX = 0.18, LEAN_H = 1.45;   // 前傾最多補多少距離、最多滑多少、肩膀高度
+const LEAN_MAX = 0.46 * CS, SLIDE_MAX = 0.18 * CS, LEAN_H = 1.45 * CS;   // 前傾最多補多少距離、最多滑多少、肩膀高度
 function hitContact(a, t, contact) {
   const dx = t.x - a.x, dz = t.z - a.z, dist = Math.hypot(dx, dz);
   t.flashAt = performance.now() / 1000;
@@ -424,11 +424,11 @@ export function processHits(a, t) {
     m.extraLag = m.id === 'strong' ? 0.22 : 0.25;   // A 被擋下：多 0.22 秒收招（仍然來得及被 D 反擊）
     S.hitStop = 0.07; S.shake = Math.max(S.shake, 0.2);
     hitContact(a, t, (CONTACT.get(d) ?? 0.85) + 0.3); t.flashAt = 0;
-    impactFx(t.x - dirx * 0.55, t.y + 1.15, t.z - dirz * 0.55, -dirx, -dirz, 5, 0xbfe3ff);
+    impactFx(t.x - dirx * 0.55, t.y + 1.15 * CS, t.z - dirz * 0.55, -dirx, -dirz, 5, 0xbfe3ff);
     return;
   }
   applyHit(a, t, d, dirx, dirz, m.charge);
-  if (counter && !game.clash) { S.hitStop = Math.max(S.hitStop, 0.14); S.shake = Math.max(S.shake, 0.3); spark(t.x, t.y + 1.1, t.z, 12, 0xfff2c0); }   // 克制成功：停格和火花加重一點
+  if (counter && !game.clash) { S.hitStop = Math.max(S.hitStop, 0.14); S.shake = Math.max(S.shake, 0.3); spark(t.x, t.y + 1.1 * CS, t.z, 12, 0xfff2c0); }   // 克制成功：停格和火花加重一點
 }
 // 彈反成功：出招的人被彈開一小段（短暫硬直）、吃到自己這一擊一半的傷害；彈的人馬上可以行動
 //   反彈的傷害不會把量表集滿一欄，所以不會觸發 12 連擊（最多停在差一點集滿）
@@ -446,8 +446,8 @@ function parryHit(a, t, d, m, dirx, dirz) {
   t.parry = null; t.parryOk = 0.4; t.lag = 0;                 // 不給無敵（無敵會讓角色閃爍，看不到彈反的姿勢）；對手被彈開後有硬直，來不及馬上再打
   S.hitStop = 0.13; S.shake = Math.max(S.shake, 0.32);
   camImpact(-dirx, -dirz, PARRY_PUSH);
-  impactFx(t.x - dirx * 0.5, t.y + 1.2, t.z - dirz * 0.5, -dirx, -dirz, 8, 0xbfe3ff);
-  spark(t.x - dirx * 0.5, t.y + 1.2, t.z - dirz * 0.5, 10, 0xbfe3ff);
+  impactFx(t.x - dirx * 0.5, t.y + 1.2 * CS, t.z - dirz * 0.5, -dirx, -dirz, 8, 0xbfe3ff);
+  spark(t.x - dirx * 0.5, t.y + 1.2 * CS, t.z - dirz * 0.5, 10, 0xbfe3ff);
 }
 function breakShield(f) {                // 破防：彈起後暈眩
   f.shielding = false; f.shieldStun = 0; f.shield = 40;
@@ -486,17 +486,17 @@ export function tryLedge(f, dt) {
   if (f.move && f.move.id === 'slam') return;
   const ed = edgeDist(f.x, f.z);
   // 吸附：下墜時靠近邊緣，會被輕輕拉向抓邊的位置
-  if (f.vy < 0 && ed < 0 && ed > -2.2 && f.y < 0.4 && f.y > LEDGE_Y - 2) {
+  if (f.vy < 0 && ed < 0 && ed > -2.2 && f.y < 0.4 && f.y > LEDGE_Y - 2 * CS) {
     const l = Math.hypot(f.x, f.z) || 1;
     f.vx -= f.x / l * 9 * dt; f.vz -= f.z / l * 9 * dt;
   }
-  if (f.y < LEDGE_Y - 1.3 || f.y > LEDGE_Y + 1.7) return;       // 上下範圍（原本 -0.7 ～ +1.2）
+  if (f.y < LEDGE_Y - 1.3 * CS || f.y > LEDGE_Y + 1.7 * CS) return;       // 上下範圍（原本 -0.7 ～ +1.2）
   if (ed > 0.1 || ed < -1.2) return;                             // 左右範圍（原本 0.75）
   const o = f.opp;
   if (o.ledge && Math.hypot(o.x - f.x, o.z - f.z) < 1.5) return;   // 邊緣已經有人
   const E = edgeInfo(f.x, f.z), px = E.px, pz = E.pz;
   const nx = -E.nx, nz = -E.nz;           // 往平台內的方向（和邊垂直）
-  f.ledge = { t: 0, climb: false, ct: 0, getup: null, hx: px - nx * 0.28, hz: pz - nz * 0.28, ix: px + nx * 0.8, iz: pz + nz * 0.8, nx, nz,
+  f.ledge = { t: 0, climb: false, ct: 0, getup: null, hx: px - nx * 0.28 * CS, hz: pz - nz * 0.28 * CS, ix: px + nx * 0.8 * CS, iz: pz + nz * 0.8 * CS, nx, nz,
     sx: f.x, sy: f.y, sz: f.z };          // sx/sy/sz：抓到時的位置，用來平滑移到掛邊位置
   f.vx = f.vz = f.vy = 0; f.move = null; f.dodge = null; f.hitstun = 0;
   f.airJumps = 1; f.specUsed = false; f.dodgeUsed = false; f.helpless = false; f.launched = false;
@@ -524,8 +524,8 @@ export function releaseLedgeVisual(f) {
   if (!L || L.climb || !f.model || !rigAssets.climbRoot) return;
   const off = rigAssets.climbRoot(ledgeClipTime(L));
   const k = Math.min(1, L.t / 0.1);
-  f.y = LEDGE_Y + (HANG_OFF.y * k + off.dy);
-  const fwd = Math.min(HANG_OFF.z * k + off.dz, 0.25);      // 不要直接把人放進平台裡
+  f.y = LEDGE_Y + (HANG_OFF.y * k + off.dy) * CS;
+  const fwd = Math.min(HANG_OFF.z * k + off.dz, 0.25) * CS;      // 不要直接把人放進平台裡
   f.x = L.hx + L.nx * fwd; f.z = L.hz + L.nz * fwd;
 }
 // 攀爬時間內播放到「爬上來」動作的哪裡：拉上去（約一半時間）→ 跪在邊緣、準備站起
@@ -558,7 +558,7 @@ export function certainKO(t) {
     else if (y <= 0 && py >= 0 && k <= 1 && vy <= 0) return false;        // 落回平台
     else if (y < 0 && k < 1) { const sc = 1.001 / k; x *= sc; z *= sc; }  // 撞到平台側面：推回外面
     if (outOfBounds(x, y, z)) {
-      const ed = edgeDist(x, z), canGrab = hs <= 0.15 && ed > -2.2 && y < 0.4 && y > LEDGE_Y - 2;
+      const ed = edgeDist(x, z), canGrab = hs <= 0.15 && ed > -2.2 && y < 0.4 && y > LEDGE_Y - 2 * CS;
       return !canGrab;
     }
   }

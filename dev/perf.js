@@ -6,6 +6,7 @@ import { tr } from '../ui/i18n.js';
 import { loadDone } from '../match/bearers.js';
 import { paused, resize } from '../ui/pause.js';
 import { diag, postActive, renderer, targetPR } from '../match/arena.js';
+import { pace } from '../match/pacing.js';
 
 // 幀數顯示（F 鍵開關）：每 0.5 秒更新一次平均 FPS 與最慢的一格
 export const fpsEl = document.getElementById('fps');
@@ -15,7 +16,7 @@ export function updateFps(now) {
   const ms = now - fpsStat.last; fpsStat.last = now;
   fpsStat.n++; fpsStat.t += ms; fpsStat.worst = Math.max(fpsStat.worst, ms);
   if (fpsStat.t >= 500) {
-    fpsEl.textContent = `${Math.round(fpsStat.n * 1000 / fpsStat.t)} FPS　${tr('worst')} ${fpsStat.worst.toFixed(0)} ms` + `　×${renderer.getPixelRatio().toFixed(2)}` + (diag.gl || diag.cam || diag.pos ? `　⚠ GL${diag.gl} cam${diag.cam} pos${diag.pos}` : '');
+    fpsEl.textContent = `${Math.round(fpsStat.n * 1000 / fpsStat.t)} FPS　${tr('worst')} ${fpsStat.worst.toFixed(0)} ms` + `　×${renderer.getPixelRatio().toFixed(2)}` + (pace.mode === 'off' ? `　${tr('paceOff')}` : `　${tr('pace')} ${Math.round(pace.fps)}／${Math.round(pace.hz)}Hz`) + (diag.gl || diag.cam || diag.pos ? `　⚠ GL${diag.gl} cam${diag.cam} pos${diag.pos}` : '');
     fpsStat.n = 0; fpsStat.t = 0; fpsStat.worst = 0;
   }
 }

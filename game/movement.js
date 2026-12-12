@@ -1,7 +1,7 @@
 // 2026-12-01 從 sumo.html 搬出來（內容沒改）
 // 角色移動：每一步的速度、重力、落地、出界、翻滾、掛邊、身體互相擠開
 import * as THREE from 'three';
-import { BODY_R, CLIMB_DUR, EDGE_HOLD, GAUGE_DECAY, GAUGE_REST, GAUGE_STEP, LEDGE_Y, MAX_FALL, OFF_AIR, OFF_FALL, P, PARRY_MISS, PARRY_WIN, ROW_PTS, outOfBounds, sz } from './params.js';
+import { CHAR_SCALE as CS, BODY_R, CLIMB_DUR, EDGE_HOLD, GAUGE_DECAY, GAUGE_REST, GAUGE_STEP, LEDGE_Y, MAX_FALL, OFF_AIR, OFF_FALL, P, PARRY_MISS, PARRY_WIN, ROW_PTS, outOfBounds, sz } from './params.js';
 import { S } from './state.js';
 import { puff } from '../fx/particles.js';
 import { ROLL_A_FROM, ROLL_A_LAG } from '../ui/tutorial.js';
@@ -35,7 +35,7 @@ export function stepFighter(f, c, dt, active) {
   }
   if (f.grabbedBy) {                     // 被抓住：固定在對方身前
     const g = f.grabbedBy;
-    f.x = g.x + Math.sin(g.yaw) * 0.8; f.z = g.z + Math.cos(g.yaw) * 0.8; f.y = g.y + 0.15;
+    f.x = g.x + Math.sin(g.yaw) * 0.8 * CS; f.z = g.z + Math.cos(g.yaw) * 0.8 * CS; f.y = g.y + 0.15 * CS;
     f.vx = f.vz = f.vy = 0; f.yaw = g.yaw + Math.PI; f.ground = false;
     return;
   }
@@ -108,7 +108,7 @@ export function stepFighter(f, c, dt, active) {
   if (f.parry) { f.parry.t += dt; if (f.parry.t >= PARRY_WIN + PARRY_MISS) f.parry = null; }
   else if (active && !stunned && !f.move && !f.roll && !f.dodge && f.lag <= 0 && !f.shielding && c.take('parry')) {
     f.parry = { t: 0, uid: ++S.moveSeq }; f.parryUid = f.parry.uid;
-    puff(f.x, f.y + 1.15, f.z, { color: 0xbfe3ff, size: 0.5, life: 0.2, grow: 2.2 });   // 按下的瞬間：身前一圈淡藍色的光，讓人看得出「現在在彈」
+    puff(f.x, f.y + 1.15 * CS, f.z, { color: 0xbfe3ff, size: 0.5, life: 0.2, grow: 2.2 });   // 按下的瞬間：身前一圈淡藍色的光，讓人看得出「現在在彈」
   }
 
   // ---- 可自由行動時：移動與出招 ----
@@ -219,7 +219,7 @@ export function stepFighter(f, c, dt, active) {
     f.trailT -= dt;
     // 擊飛軌跡（大亂鬥的做法、寫實的素材）：身後拖出一道水氣／灰塵，飛得越快越濃、越長
     if (f.trailT <= 0) { const sp = Math.hypot(f.vx, f.vy, f.vz), k = Math.min(1, (sp - 8) / 14); f.trailT = 0.025;
-      puff(f.x + (Math.random() - 0.5) * 0.3, f.y + 0.8 + Math.random() * 0.6, f.z + (Math.random() - 0.5) * 0.3, { color: 0xd3d9dc, size: 0.2 + k * 0.15, life: 0.5 + k * 0.4, grow: 1.8, opacity: 0.16 + k * 0.16, vy: 0.3, drag: 1 }); }
+      puff(f.x + (Math.random() - 0.5) * 0.3, f.y + (0.8 + Math.random() * 0.6) * CS, f.z + (Math.random() - 0.5) * 0.3, { color: 0xd3d9dc, size: 0.2 + k * 0.15, life: 0.5 + k * 0.4, grow: 1.8, opacity: 0.16 + k * 0.16, vy: 0.3, drag: 1 }); }
   }
 
   // ---- 出界 ----
