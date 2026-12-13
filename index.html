@@ -82,7 +82,8 @@
   ev.addEventListener('ended', toArrival);
   // ?draft：撞擊草稿（給 Runway 的底稿），右上角有調整面板，播完不接電梯
   const panel = DRAFT ? (await import('./dev/impactPanel.js?v=7')).initImpactPanel() : null;
-  const ARR_TEST = new URLSearchParams(location.search).has('elevator');
+  // 2026-12-13 使用者：「線上把警告卡那邊拿掉，一進遊戲就是電梯」→ 預設直接播電梯（?warn＝舊的警告卡＋撞螢幕開場；?elevator 同預設）
+  const Qo = new URLSearchParams(location.search), ARR_TEST = Qo.has('elevator') || (!Qo.has('warn') && !Qo.has('arcade') && !DRAFT);
   // ?arcade：跳過警告卡和電梯，直接從走到遊戲機開始（測試用）；有預先載入時先等比賽頁把角色以外的東西載好，走路才不會卡
   const ARC = new URLSearchParams(location.search).has('arcade');
   if (ARC) { const go = () => { if (arr.contentWindow && arr.contentWindow.__arr && (!match || M.pre)) toArrival(); else setTimeout(go, 100); }; go(); }
@@ -98,7 +99,15 @@
     imp.play().catch(() => { imp.muted = true; imp.play().catch(() => {}); }); });
   addEventListener('keydown', e => { if ((e.key === 'r' || e.key === 'R') && ev.style.visibility === 'visible') location.reload(); });
   // ?elevator：跳過警告卡和撞碎螢幕，只播電梯 → 地下室遊戲機
-  if (ARR_TEST) { ev.style.visibility = 'visible'; ev.muted = true; ev.play().catch(() => {}); }   // 2026-12-08 使用者：只看「電梯 → 地下室遊戲機」，從電梯第 0 秒開始
+  // 2026-12-08 使用者：只看「電梯 → 地下室遊戲機」，從電梯第 0 秒開始
+  // 2026-12-13 變成正式開場：
+  //   ・沒有警告卡＝使用者還沒按過任何東西，瀏覽器不准影片出聲 → 先靜音播；一按任何鍵／點畫面就把聲音接上
+  //   ・以前警告卡那幾秒剛好讓背景先載；現在等電梯影片能順順播、地下室也載好才開始（最多等 8 秒，黑畫面）
+  if (ARR_TEST) { const t0 = performance.now();
+    const go = () => { if ((ev.readyState >= 3 && arr.contentWindow && arr.contentWindow.__arr) || performance.now() - t0 > 8000) {
+        ev.style.visibility = 'visible'; ev.muted = true; ev.play().catch(() => {}); } else setTimeout(go, 100); }; go();
+    const unmute = () => { if (!cut) { ev.muted = false; ev.volume = 1; } removeEventListener('keydown', unmute); removeEventListener('pointerdown', unmute); };
+    addEventListener('keydown', unmute); addEventListener('pointerdown', unmute); }
 </script>
 </body>
 </html>
