@@ -58,6 +58,9 @@ function kickTilt(x, z, amt, cornerAmt = 0) {
   hurtBearers(x, z, cornerAmt);          // 角落壓力（站著、普通落地不算）
 }
 
+// 收招時間：打空（整段都沒打中）多加 whiff 的破綻；被防禦擋下另加 extraLag。rec：角色指定的收招（鬥士四的 J）
+//   freeChain（鬥士四的 J1、J2，2026-12-13 使用者：「連段中不罰」）：已經按了下一段就不加打空的破綻 → 打空時三下也連成一串；沒接下一段照樣罰
+export const recTime = m => { const d = m.def, r = m.rec ?? d.recovery ?? 0.3; return r + (d.whiff && !m.hit && !(m.freeChain && m.queued) ? d.whiff - (d.recovery ?? r) + (m.wl || 0) : 0) + (m.extraLag || 0); };
 export const isInvuln = f => f.invuln > 0 ||
   (f.roll && f.roll.t > 0.04 && f.roll.t < 0.27) ||
   (f.dodge && f.dodge.t > 0.03 && f.dodge.t < 0.3) ||
@@ -66,6 +69,16 @@ export const isInvuln = f => f.invuln > 0 ||
 // 出招序號 → S.moveSeq
 // 角色專屬的招式時間：第一個鬥士手長，輕拳一、二段起手慢幾格、輕拳打空多幾格破綻（su、wl 單位：秒）
 export function moveTune(f, id) {
+  const jt = f.jabT && f.jabT[id];
+  if (jt) {   // 指定時間的 J（鬥士四）：照動作檔的節奏 —— 起手＝第一拳之前的動作、判定涵蓋每一拳（每拳各開 active 秒）、收招＝最後一拳到收回；打兩拳的每拳傷害減半
+    const d = MOVES[id], h = jt.hits, last = h[h.length - 1] - h[0];
+    const su = jt.su ?? h[0] - jt.from;
+    return { su: su - d.startup, wl: 0, act: last + d.active, rec: Math.max(0.05, jt.to - h[h.length - 1] - d.active),
+      hits: h.map(x => x - h[0]), win: 0, hitK: -1, dmgK: 1 / h.length,
+      noLean: !!jt.noLean,                                           // 打中時不要「往前貼上去」（見 hitContact）
+      freeChain: !!jt.freeChain,                                     // 連段中打空不罰（見 recTime）
+      glide: jt.glide || 0, gT: jt.glide ? su + (jt.glideAfter ?? 0.25) : 0, gt: 0 };   // 整段平順往前滑（取代開頭那一推，見 stepMove）
+  }
   if (f.kickCombo) return { su: id === 'jab1' || id === 'jab2' ? P.f2JabSU / 60 : 0, wl: 0 };   // 鬥士二：J 一、二段是迴旋踢，起手慢幾格（2026-12-08 使用者「踢得太急」→ A）
   if (!f.heavy) return { su: 0, wl: 0 };
   return { su: id === 'jab1' || id === 'jab2' ? P.f1JabSU / 60 : 0, wl: id === 'jab1' || id === 'jab2' || id === 'jab3' ? P.f1Whiff / 60 : 0 };
@@ -86,7 +99,7 @@ export function startMove(f, id) {
   f.move = { id, def: d, phase: 'startup', pt: 0, hit: false, charge: 0, queued: false, uid: ++S.moveSeq, ...moveTune(f, id) };
   assistAim(f);
   if (id === 'slam') { f.vy = 2.5; f.vx *= 0.4; f.vz *= 0.4; }
-  if (d.step && f.ground) { f.vx += Math.sin(f.yaw) * d.step; f.vz += Math.cos(f.yaw) * d.step; }
+  if (d.step && f.ground && !f.move.glide) { f.vx += Math.sin(f.yaw) * d.step; f.vz += Math.cos(f.yaw) * d.step; }
 }
 function enterActive(f, c) {
   const m = f.move, d = m.def;
@@ -109,6 +122,13 @@ function releaseGrab(f) {
 export function stepMove(f, c, dt) {
   const m = f.move, d = m.def;
   m.pt += dt;
+  // 整段平順往前滑（鬥士四的 J3，2026-12-12 使用者：「很卡的瞬間往前位移，應該要流暢有全程」）：
+  //   原本是出招第一格給一個速度（瞬間全速、之後慢慢停）＋打中時瞬間貼上去。改成從出招到打中後 glideAfter 秒，
+  //   照 smoothstep 走完 glide 公尺：慢慢加速、出拳的時候最快、之後慢慢停
+  if (m.glide && m.gt < m.gT && f.ground) {
+    const e = x => x * x * (3 - 2 * x), a = e(m.gt / m.gT); m.gt = Math.min(m.gT, m.gt + dt);
+    const dd = m.glide * (e(m.gt / m.gT) - a); f.x += Math.sin(f.yaw) * dd; f.z += Math.cos(f.yaw) * dd;
+  }
   if (m.id === 'taunt') {                 // 嘲諷：跳到放開 P（至少 min 秒），或整段跳完
     m.phase = 'active';
     const len = (rigAssets.clips.taunt ? rigAssets.clips.taunt.duration / (d.speed || 1) : 1.6) * (d.loops || 1) - 0.1;   // 按住 P 最多連續跳 loops 次
@@ -130,10 +150,11 @@ export function stepMove(f, c, dt) {
     if (d.next && c.take('atk')) m.queued = true;
     if (m.id === 'slam') {
       if (f.ground) { m.phase = 'recovery'; m.pt = 0; shakeLedge(f); kickTilt(f.x, f.z, d.stomp, 1.2); S.shake = Math.max(S.shake, 0.3); puff(f.x, 0.1, f.z, { size: 0.5, life: 0.3, grow: 6, opacity: 0.5 }); }
-    } else if (m.pt >= d.active) { m.phase = 'recovery'; m.pt = 0; }
+    } else if (m.pt >= (m.act ?? d.active)) { m.phase = 'recovery'; m.pt = 0; }
+    else if (m.hits && m.win < m.hits.length - 1 && m.pt >= m.hits[m.win + 1]) { m.win++; slashFx(f, m.id, d, 0); }   // 一段裡的下一拳：再一道刀光
   } else if (m.phase === 'recovery') {
     if (d.next && c.take('atk')) m.queued = true;
-    if (m.pt >= (d.whiff && !m.hit ? d.whiff + (m.wl || 0) : d.recovery) + (m.extraLag || 0)) {     // 重擊打空、被防禦擋下：收招更久
+    if (m.pt >= recTime(m)) {     // 重擊打空、被防禦擋下：收招更久
       if (m.queued && d.next && f.ground) startMove(f, d.next);
       else f.move = null;
     }
@@ -161,7 +182,7 @@ const armorCharge = d => Math.max(0, d.armorAt - d.startup);   // 霸體需要�
 export const isArmored = f => f.move && f.move.id === 'strong' && f.move.phase === 'charge' && f.move.pt >= armorCharge(f.move.def);
 export function applyHit(a, t, d, dirx, dirz, charge) {
   comboHit(a, t);                         // 連擊計數（game/combo.js）
-  const dmg = (d.dmgMax ? d.dmg + (d.dmgMax - d.dmg) * charge : d.dmg) * P.dmgScale;
+  const dmg = (d.dmgMax ? d.dmg + (d.dmgMax - d.dmg) * charge : d.dmg) * P.dmgScale * (a.move && a.move.def === d && a.move.dmgK || 1);   // dmgK：一段打兩拳的每拳傷害減半
   const row = gaugeRow(t);               // 被打之前已經集滿幾欄（決定跨欄加成）
   addDamage(t, dmg);
   // 這一擊剛好把一欄集滿：不擊飛，進入連打對決（對手要在平台上才會觸發；在場外就先停在差一點集滿）
@@ -185,6 +206,7 @@ export function applyHit(a, t, d, dirx, dirz, charge) {
   const [skx, skz] = sinkAt(t.x, t.z);   // 被打向塌陷的角，飛得更遠
   const along = dirx * -Math.sin(tilt.z) + dirz * Math.sin(tilt.x) + (dirx * skx + dirz * skz) * 0.5;
   kb *= Math.max(0.7, Math.min(1.6, 1 + P.tiltKB * along));
+  if (a.move && a.move.def === d && a.move.dmgK) kb *= a.move.dmgK;   // 一段打兩拳（鬥士四的 J）：每拳擊退也減半，兩拳加起來跟別人打一拳一樣遠（不然 J3 時對手已經被推太遠）
   if (!Number.isFinite(kb)) { kb = 0; diag.pos++; }      // 防護：招式資料不完整時不會把無效數字帶進速度和畫面震動
   const ang = (d.angle || 0) * Math.PI / 180;
   const kh = P.kbH ?? 1;                  // 2026-12-07 使用者：飛出去的水平距離太遠 → 只縮水平速度，往上飛的高度不變
@@ -295,8 +317,8 @@ export function stepClash(dt) {
     if (key && inRange && k.presses < CLASH_NEED) k.presses++;
     if (k.fin) {                                                                         // 終結技：蓄力（慢）→ 灌出去（快）
       k.fin.t += dt;
-      const imp = (a.alt && a.alt.comboHits ? a.alt.finImpact : rigAssets.impact.clashR) ?? 0.6, u = k.fin.t;
-      const fk = a.kickCombo && a.alt && a.alt.kick && a.alt.kick.finT;                   // 踢的終結技：自己的時間表（見 CHAR_SPEC 的 kick.finT）
+      const imp = (a.alt && (a.alt.comboHits || a.alt.fin) ? a.alt.finImpact : rigAssets.impact.clashR) ?? 0.6, u = k.fin.t;
+      const fk = (a.kickCombo && a.alt && a.alt.kick && a.alt.kick.finT) || (a.alt && a.alt.fin && a.alt.fin.finT) || null;   // 自己的第 12 下時間表（踢的見 kick.finT；鬥士四見 fin.finT）
       const W = fk ? fk.wind + (fk.pause || 0) : FIN_WIND, SN = fk ? fk.snap : FIN_SNAP;
       if (fk && fk.pause != null) {                                                      // 2026-12-12 使用者（鬥士三）：「像踢球，先往後有蓄力的感覺，然後用力踢下去」
         // 往後拉：先快後慢拉到最後面（cock = 腳在最後面那一格）→ 停一下蓄力（只再微微往後一點）→ 出腳越來越快，最快的時候打中
@@ -384,7 +406,7 @@ const LEAN_MAX = 0.46 * CS, SLIDE_MAX = 0.18 * CS, LEAN_H = 1.45 * CS;   // 前�
 function hitContact(a, t, contact) {
   const dx = t.x - a.x, dz = t.z - a.z, dist = Math.hypot(dx, dz);
   t.flashAt = performance.now() / 1000;
-  if (contact === undefined || dist < 0.05 || Math.abs(t.y - a.y) > 0.9) { a.lunge = 0; return; }
+  if (contact === undefined || dist < 0.05 || Math.abs(t.y - a.y) > 0.9 || (a.move && a.move.noLean)) { a.lunge = 0; return; }   // noLean：鬥士四的 J（一段兩拳，每拳一前傾一回正 → 身體前後晃；使用者：手短打不到沒關係）
   // 拳頭和對手之間的空隙：先用「身體往前傾」補（腳留在原地，不會滑），補不滿的部分才稍微往前移一點點
   const gap = Math.max(0, dist - (contact * sz(a) + BODY_R * (sz(t) - 1)));
   a.leanAmt = Math.min(gap, LEAN_MAX); a.lunge = Math.min(gap - a.leanAmt, SLIDE_MAX) + 1e-4; a.lungeX = dx / dist; a.lungeZ = dz / dist;
@@ -392,8 +414,11 @@ function hitContact(a, t, contact) {
 }
 export function processHits(a, t) {
   const m = a.move;
-  if (!m || m.phase !== 'active' || m.hit) return;
+  if (!m || m.phase !== 'active') return;
   const d = m.def;
+  let k = -1;                             // 一段打兩拳（鬥士四的 J）：現在是第幾拳的判定（每拳各開 active 秒），每拳只能打中一次
+  if (m.hits) { for (let i = m.hits.length - 1; i >= 0; i--) if (m.pt >= m.hits[i]) { k = i; break; } if (k < 0 || m.pt > m.hits[k] + d.active || k <= m.hitK) return; }
+  else if (m.hit) return;
   if (!d.dmg && !d.grab) return;
   if (t.dead > 0 || t.out || t.grabbedBy || isInvuln(t)) return;
   if (t.ledge && m.id === 'slam') return;   // 下墜重擊對掛邊的人只有「震落」，不造成傷害
@@ -407,7 +432,7 @@ export function processHits(a, t) {
   if (d.arc < Math.PI && dist > 0.05) {
     if ((dx * Math.sin(a.yaw) + dz * Math.cos(a.yaw)) / dist < Math.cos(Math.min(Math.PI, d.arc + (assistOn(a) ? ASSIST.arc : 0)))) return;
   }
-  m.hit = true;
+  m.hit = true; if (m.hits) m.hitK = k;
   const dirx = dist > 0.05 ? dx / dist : Math.sin(a.yaw), dirz = dist > 0.05 ? dz / dist : Math.cos(a.yaw);
   if (game.clash) return;                // 集滿演出中的出拳只是演出，下數由按鍵決定
   if (d.grab) {                          // 抓取：無視防禦

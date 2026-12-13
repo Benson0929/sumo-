@@ -39,6 +39,8 @@ const MAIN_FS = `
   uniform sampler2D tMain, tDiss, tMask;
   uniform float uTime, uAge, uOpacity, uVA, uSmooth;   // uAge = 粒子年齡 0..1（custom1.xy 都等於它）
   uniform vec3 uCol, uBg, uCoreCol, uDarkCol;
+  uniform float uRim, uRimPx, uRimSide; uniform vec3 uRimCol;   // uRim > 0：實心刀光外緣一圈固定像素寬的細線（2026-12-13 CORVUS：黑＋咖啡色刀光要「很細微的白邊」才看得出來）
+  uniform float uMetalBand;   // 反光帶強度（1 = 熔金原本那條亮帶；CORVUS 的黑咖啡不要亮帶 → 0）
   uniform float uMetal; uniform vec3 uMetalDark, uMetalLight;   // uMetal > 0：熔金（2026-12-08 鬥士二對比 B）—— 不透明、用畫面上的厚度起伏算假反光
   uniform float uCore, uDark, uShadow;   // uShadow > 0：這是壓在地板上的影子那一份（只輸出深色）   // 自己加的（0 = 原版）：uCore 中心白熱、uDark 外緣深色描邊（在紅地板上把刀光切出來）
   in vec2 vUv; out vec4 outColor;
@@ -71,10 +73,16 @@ const MAIN_FS = `
       float env = smoothstep(-0.35, 0.55, r.y);                              // 上亮下暗（暗部用中古銅 uMetalDark，不會黑成影子）
       float band = exp(-pow((r.y - 0.18) / 0.07, 2.0));                      // 一條亮的反光帶（像擂台正上方的燈）
       vec3 gold = mix(uMetalDark * 0.6, uMetalLight, env);
-      gold += vec3(1.0, 0.93, 0.75) * band * 1.4;
+      gold += vec3(1.0, 0.93, 0.75) * band * 1.4 * uMetalBand;
       gold = mix(gold, uMetalDark * 0.5, pow(1.0 - tube, 3.0) * 0.4);         // 兩緣收暗，看得出厚度
       float aM = smoothstep(0.08, 0.25, shape) * (1.0 - smoothstep(0.74, 0.8, vUv.y));   // 外形照原本的月牙（尾巴有流紋）；最外圈凸起的邊不畫
       outColor = vec4(gold * uMetal, aM);
+      if (uRim > 0.0) {   // 細白邊：沿著外形的等高線畫一條固定像素寬的線（跟刀光大小、鏡頭遠近無關，永遠一樣細）
+        //   用整個外形（aM：含外弧那道截斷）的 0.5 等高線 → 外弧、內弧、尾巴都有線（只用 shape 的話外弧沒有線）
+        float e = abs(aM - 0.5) / max(fwidth(aM), 1e-4);
+        float line = (1.0 - smoothstep(uRimPx * 0.5, uRimPx, e)) * uRim * mix(1.0, smoothstep(0.6, 0.74, vUv.y), uRimSide);   // uRimSide 1：只留外弧（刀鋒）那一道
+        outColor = vec4(mix(outColor.rgb, uRimCol, line), max(aM, line));
+      }
     }
     if (uShadow > 0.0) {   // 影子：主紋理做大範圍平均（很糊）→ 一塊柔軟的暗影，不帶刀光的條紋
       vec2 uv0 = vUv + vec2(uAge, 0.0); float acc = 0.0;
@@ -353,19 +361,50 @@ export const F2_PURPLE = F2_PURPLE_DARK.map((d, k) => d + (F2_PURPLE_LIGHT[k] - 
 const F2_FX = (() => {
   try {
     const q = new URLSearchParams(location.search).get('f2fx');
-    if (q) localStorage.setItem('sumo_f2fx2', q);                 // 2026-12-08 定案後換新的記憶名稱，測試時選過的舊版本不再沿用
-    return q || localStorage.getItem('sumo_f2fx2') || 'mist';
-  } catch { return 'mist'; }
+    if (q) localStorage.setItem('sumo_f2fx3', q);                 // 2026-12-13 預設改成 kai 後再換一次記憶名稱（之前選過的 mist 不沿用）
+    return q || localStorage.getItem('sumo_f2fx3') || 'kai';
+  } catch { return 'kai'; }
 })();
 // 2026-12-08 使用者定案：紫霧（預設）。煙選「1 淡霧」（煙的濃度約減半，dev/f2_smoke_light_compare.jpg），
 //   刀光要有實體感 → 選「B 實心紫」：亮度 8.6 → 1.6（中間不再發白）、完全不透明、亮邊減半（dev/f2_smoke_solid_compare.jpg）
 //   之後：「霧裡像筆刷的太強烈，透明度調低、柔和一點、融在霧裡」→ 選「B 再淡加柔邊」：主體 1 → 0.45、柔邊 0.5（dev/f2_brush_soft_compare.jpg）
-if (F2_FX === 'mist') SLASH_BUILD.f2.opt = { preset: 'smoke', opacity: 8, mainAlpha: 0.45, smooth: 0.5, colorHDR: 1.6, edgeAlpha: 0.5, mainColor: F2_PURPLE, edgeColor: F2_PURPLE_LIGHT,
-  sparkCount: 0, smokeRGB: [0.62, 0.40, 0.85], smokeAlpha: 0.3, density: 0.7 };
+// 2026-12-13 使用者：「RYZEN 的刀光我想做白紫色」→ 主體改成帶一點紫的白、亮邊留亮紫、霧改淡紫白（?f2col=old 回原本的中紫）
+const F2_COL_OLD = /f2col=old/.test(location.search);
+export const F2_WHITE_PURPLE = [0.94, 0.90, 1.0];
+if (F2_FX === 'mist') SLASH_BUILD.f2.opt = { preset: 'smoke', opacity: 8, mainAlpha: 0.45, smooth: 0.5, colorHDR: 1.6, edgeAlpha: 0.5, mainColor: F2_COL_OLD ? F2_PURPLE : F2_WHITE_PURPLE, edgeColor: F2_PURPLE_LIGHT,
+  sparkCount: 0, smokeRGB: F2_COL_OLD ? [0.62, 0.40, 0.85] : [0.80, 0.70, 0.96], smokeAlpha: 0.3, density: 0.7 };
 // 2026-12-08 使用者：鬥士二的特效（月牙＋紫煙）整體縮小 → 在 現在／85%／75%／65% 裡選 65%（dev/f2_size_compare.jpg）；每招的大小比例不變
 SLASH_BUILD.f2.size = 0.65;
+// 2026-12-13 使用者：「RYZEN 的特效應該要跟 KAI 一樣，但是改成白紫色」→ 預設（kai）：整套照 KAI（光版月牙、同粗細、同大小、同光點數），只換顏色：
+//   主體＝帶一點紫的白、亮邊和光點＝亮紫。大小也回到跟 KAI 一樣（1；0.65 是當初紫霧版的縮小）。?f2fx=mist 回白紫霧、?f2fx=gold 金色
+//   ?f2col=lilac：主體改淡紫（白紫在光版裡亮到接近純白，紫只剩尾端；給使用者比較用）
+if (F2_FX === 'kai') { SLASH_BUILD.f2.opt = { ...SLASH_BUILD.f3.opt, mainColor: /f2col=lilac/.test(location.search) ? [0.80, 0.62, 1.0] : F2_WHITE_PURPLE, edgeColor: F2_PURPLE_LIGHT, sparkFront: F2_PURPLE_LIGHT }; SLASH_BUILD.f2.size = 1; }
 if (F2_FX === 'liquid') SLASH_BUILD.f2.opt = { ...F2_GOLD_VARIANTS.B, mainColor: F2_PURPLE, edgeColor: F2_PURPLE, sparkFront: F2_PURPLE,
   metalDark: [0.20, 0.04, 0.33], metalLight: [0.85, 0.6, 1.0] };
+// 角色五（藍紋光頭，2026-12-13 使用者：「角色特效跟他發光的顏色一樣」）：整套照 KAI（光版月牙、同粗細、同大小），只換顏色：
+//   主體＝淺藍（下面 F5_LIGHT_BLUE，跟藍紋發光同色）、亮邊和光點＝較深的藍
+//   跳＋L 用 BULK 的下墜重擊，不套 KAI 那個踢腿變細的設定
+export const F5_BLUE = [0.22, 0.5, 1.0], F5_BLUE_WHITE = [0.72, 0.86, 1.0];
+// 2026-12-13 使用者：「特效太偏白了，再淺藍一點」→ 主體改淺藍。光版刀光亮度乘 8.6 倍，藍白的紅綠也一起爆掉變白；
+//   淺藍要把紅壓低（紅 0.30）才會留住藍色。?f5col=white 回原本的藍白、?f5col=deep 更藍一點（給使用者比較）
+const F5_COL = (location.search.match(/f5col=(\w+)/) || [])[1];
+export const F5_LIGHT_BLUE = F5_COL === 'white' ? F5_BLUE_WHITE : F5_COL === 'deep' ? [0.15, 0.48, 1.0] : [0.30, 0.62, 1.0];
+SLASH_BUILD.f5 = { ...SLASH_BUILD.f3, opt: { ...SLASH_BUILD.f3.opt, mainColor: F5_LIGHT_BLUE, edgeColor: F5_BLUE, sparkFront: F5_BLUE }, moves: {} };
+// 鬥士四 CORVUS（2026-12-13 使用者：「黑色與咖啡色，但要加很細微的白邊，不然看不出來」）：
+//   實心兩色刀光（熔金那套 metal：暗部＝近黑、亮部＝咖啡色，不透明、不發光）＋外面一圈很細的白色亮邊；體型照 heavy（?f4col=off 回沒有專屬刀光）
+export const F4_BLACK = [0.03, 0.025, 0.02], F4_BROWN = [0.38, 0.21, 0.09];
+//   粗細跟 KAI、RYZEN 一樣（heavy 的 80%）：實心深色不透光，太粗會整片蓋住角色的頭（J 第三段）
+// 2026-12-13 使用者：「CORVUS 白邊太顯眼了，但如果沒白邊會不會看不到特效？」→ 邊線做成幾種可以切換比較（?f4rim=…），預設先用 soft：
+//   old ＝原本的純白整圈；soft＝奶茶色、細一點、淡一點（整圈都還有輪廓）；edge＝只留外弧（刀鋒）一條細線；off＝沒有邊、咖啡色提亮三成
+const F4_RIMS = {
+  old:  { rim: 0.85, rimPx: 1.6, rimColor: [1, 1, 1] },
+  soft: { rim: 0.5, rimPx: 1.1, rimColor: [0.80, 0.66, 0.50] },
+  edge: { rim: 0.6, rimPx: 1.2, rimColor: [0.85, 0.72, 0.56], rimSide: 1 },
+  off:  { rim: 0, mainColor: F4_BROWN.map(v => v * 1.3), metalLight: F4_BROWN.map(v => v * 1.3) },
+};
+export const F4_RIM = (() => { const q = (location.search.match(/[?&]f4rim=(\w+)/) || [])[1]; return F4_RIMS[q] ? q : 'soft'; })();
+SLASH_BUILD.f4 = { ...SLASH_BUILD.heavy, thick: SLASH_BUILD.heavy.thick * 0.8, opt: { opacity: 4, mainAlpha: 1, metal: 1, metalBand: 0, smooth: 1, colorHDR: 1, mainColor: F4_BROWN, metalDark: F4_BLACK, metalLight: F4_BROWN,
+  edgeColor: [1, 1, 1], edgeAlpha: 0, floorShadow: 0.8, sparkCount: 8, sparkFront: [0.55, 0.36, 0.2], sparkHDR: 1.0, ...F4_RIMS[F4_RIM] } };
 export const PRESETS = {
   // 白煙版（Slash VFX）
   smoke: {
@@ -424,6 +463,7 @@ export class SlashVfx {
         uLen: { value: P.blurLen ?? 0 }, uHaze: { value: P.haze ?? 0 },
         uTint: { value: new THREE.Vector3(...srgbToLin(P.tint ?? [1, 1, 1]).toArray()) }, uTintK: { value: P.tintK ?? 0 }, ...this.sceneU,
         uCore: { value: P.core ?? 0 }, uCoreCol: { value: new THREE.Vector3(...srgbToLin(P.coreColor ?? [1, 0.92, 0.9]).toArray()).multiplyScalar(P.coreHDR ?? 2) },
+        uRim: { value: P.rim ?? 0 }, uRimPx: { value: P.rimPx ?? 1.5 }, uRimSide: { value: P.rimSide ?? 0 }, uRimCol: { value: new THREE.Vector3(...srgbToLin(P.rimColor ?? [1, 1, 1]).toArray()) }, uMetalBand: { value: P.metalBand ?? 1 },
         uMetal: { value: P.metal ?? 0 }, uMetalDark: { value: new THREE.Vector3(...srgbToLin(P.metalDark ?? [0.3, 0.13, 0.01]).toArray()) }, uMetalLight: { value: new THREE.Vector3(...srgbToLin(P.metalLight ?? [1, 0.78, 0.22]).toArray()) },
         uDark: { value: P.dark ?? 0 }, uShadow: { value: 0 }, uDarkCol: { value: new THREE.Vector3(...srgbToLin(P.darkColor ?? [0.12, 0.0, 0.02]).toArray()) },
       },

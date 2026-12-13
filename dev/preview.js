@@ -52,6 +52,7 @@ export function initCharView() {
   orbit.enableDamping = true; orbit.dampingFactor = 0.12; orbit.target.set(player.x, 0.95, player.z); orbit.minDistance = 0.5; orbit.maxDistance = 40; orbit.zoomSpeed = 3;
   orbit.maxPolarAngle = Math.PI / 2 - 0.02;                 // 鏡頭不鑽到地面下
   _cvPrev.set(player.x, 0, player.z);
+  if (/[?&]pick=1/.test(location.search)) player.showPick = true;   // 預覽選角亮相動作（2026-12-13）
 }
 export function charViewSim() {                    // 每個物理步：只有玩家在動；走到平台邊緣前就擋住，不會掉下去
   game.state = 'play'; game.clash = null;

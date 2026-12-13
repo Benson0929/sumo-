@@ -9,7 +9,7 @@ import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { PW, PH, MODES, GRID, cellRect, drawModePage, drawCastPage, drawScrap, redCircle, redTick, hand, loadFonts, RED, rng } from './menuArt.js?v=2';
 import { makeSheet, SW, SH } from './menuPaper.js?v=3';
-import { shootPortraits } from './menuPortraits.js?v=2';
+import { shootPortraits } from './menuPortraits.js?v=3';
 
 const Q = new URLSearchParams(location.search);
 const BASE = '../';
@@ -20,11 +20,12 @@ const easeOut = t => 1 - Math.pow(1 - clamp01(t), 3);
 const easeIn = t => Math.pow(clamp01(t), 2.2);
 function bez(p0, p1, p2, p3, t) { const u = 1 - t; return p0.clone().multiplyScalar(u * u * u).add(p1.clone().multiplyScalar(3 * u * u * t)).add(p2.clone().multiplyScalar(3 * u * t * t)).add(p3.clone().multiplyScalar(t * t * t)); }
 
-// 角色名單（九格的前三格；其他是 TBA）
+// 角色名單（九格的前四格；其他是 TBA）
 const ROSTER = [
   { key: 'fighter1', file: 'fighter1v2', height: 2.05, tag: 'No.01', line: 'No.01 — Fighter One (205 cm)', shot: { lift: 0.12, zoom: 1.12, drop: 0.03, seed: 3, bg: 0x8b8f92 } },
-  { key: 'fighter2', file: 'fighter4', height: 1.80, tag: 'No.02', line: 'No.02 — Fighter Two (180 cm)', shot: { lift: 0.04, zoom: 1.05, drop: 0.06, seed: 5, bg: 0x93979a } },
-  { key: 'fighter3', file: 'fighter5', height: 1.80, tag: 'No.03', line: 'No.03 — Fighter Three (180 cm)', shot: { lift: 0.04, zoom: 1.05, drop: 0.06, seed: 7, bg: 0x8f9396 } },
+  { key: 'fighter2', file: 'fighter7', height: 1.78, headScale: 0.95, tag: 'No.02', line: 'No.02 — Fighter Two (178 cm)', shot: { lift: 0.04, zoom: 1.05, drop: 0.06, seed: 5, bg: 0x93979a } },
+  { key: 'fighter3', file: 'fighter5', height: 1.68, tag: 'No.03', line: 'No.03 — Fighter Three (168 cm)', shot: { lift: 0.04, zoom: 1.05, drop: 0.06, seed: 7, bg: 0x8f9396 } },
+  { key: 'fighter4', file: 'fighter6', height: 1.90, headScale: 0.9, tag: 'No.04', line: 'No.04 — Fighter Four (190 cm)', shot: { lift: 0.14, zoom: 1.2, drop: 0.06, seed: 9, bg: 0x6f7274, expo: 1.3 } },   // 2026-12-13 CORVUS：個子高、羽毛領高 → 鏡頭往上（不然頭頂被切掉）；深膚色＋全黑服裝印出來糊成一片 → 提亮 1.3 倍、背景先調暗同樣倍數（印出來跟其他格一樣灰）
 ];
 
 export async function runMenu() {
@@ -129,7 +130,7 @@ export async function runMenu() {
     }
   }
   // 大頭照晚一點拍好再換上去（不擋開場）
-  shootPortraits(renderer, ROSTER.map(r => ({ file: r.file, height: r.height, ...r.shot })), BASE).then(ph => {
+  shootPortraits(renderer, ROSTER.map(r => ({ file: r.file, height: r.height, headScale: r.headScale, ...r.shot })), BASE).then(ph => {
     const photos = Array(9).fill(null); ph.forEach((c, i) => photos[i] = c);
     s2.setArt(drawCastPage(photos, ROSTER)); drawMarks2();
   }).catch(e => console.warn('大頭照失敗', e));

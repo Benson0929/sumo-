@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import { rng } from './menuArt.js?v=2';
 import { goldHair } from '../fighters/fighter3/hair.js';
+import { hideMonocleSpokes } from '../fighters/fighter4/monocle.js';
 
 async function loadAnimPack(url) {   // = sumo.html 的動作打包檔讀取（同 ui/impact.js）
   const buf = await (await fetch(url)).arrayBuffer(), u8 = new Uint8Array(buf);
@@ -30,14 +31,16 @@ export async function shootPortraits(renderer, specs, base, W = 408 * 2, H = 492
     model.traverse(o => {
       if (!o.isMesh) return; o.frustumCulled = false;
       const conv = m => {
-        const mk = /F([12346])_(\d+)/.exec(m.name || '') || (/^tripo_material/.test(m.name || '') ? [0, '5', '0'] : null), ver = mk ? mk[1] : '2', idx = mk ? +mk[2] : 0;
-        const tp = ver === '6' ? `fighter5/f6_${idx}` : ver === '5' ? `fighter4/f5_${idx}` : ver === '4' ? `fighter3/f4_${idx}` : ver === '3' ? `fighter2/f3_${idx}` : `fighter1v2/f2_${idx}`;
+        const mk = /F([1234679])_(\d+)/.exec(m.name || '') || (/^tripo_material/.test(m.name || '') ? [0, '5', '0'] : null), ver = mk ? mk[1] : '2', idx = mk ? +mk[2] : 0;
+        const tp = ver === '9' ? `fighter7/f9_${idx}` : ver === '7' ? `fighter6/f7_${idx}` : ver === '6' ? `fighter5/f6_${idx}` :   // F9＝RYZEN、F7＝CORVUS（2026-12-12）
+           ver === '5' ? `fighter4/f5_${idx}` : ver === '4' ? `fighter3/f4_${idx}` : ver === '3' ? `fighter2/f3_${idx}` : `fighter1v2/f2_${idx}`;
         if (m.map) { m.map.colorSpace = THREE.SRGBColorSpace; waitImg(m.map); }
         const mat = new THREE.MeshStandardMaterial({ map: m.map || null, roughness: 1, metalness: 0 });
-        if (ver === '5' || ver === '6') waits.push(tl.loadAsync(base + `assets/${tp}_basecolor.jpg`).then(t => { t.colorSpace = THREE.SRGBColorSpace; mat.map = t; mat.needsUpdate = true; }).catch(() => {}));   // 新鬥士二：內嵌貼圖路徑壞掉
+        if (ver === '5' || ver === '6' || ver === '7' || ver === '9') waits.push(tl.loadAsync(base + `assets/${tp}_basecolor.jpg`).then(t => { t.colorSpace = THREE.SRGBColorSpace; mat.map = t; mat.needsUpdate = true; }).catch(() => {}));   // 新鬥士二：內嵌貼圖路徑壞掉
         waits.push(tl.loadAsync(base + `assets/${tp}_normal.jpg`).then(t => { mat.normalMap = t; mat.needsUpdate = true; }).catch(() => {}));
         waits.push(tl.loadAsync(base + `assets/${tp}_orm.jpg`).then(t => { mat.roughnessMap = t; mat.needsUpdate = true; }).catch(() => {}));
         if (ver === '6') goldHair(o, mat);   // 鬥士三：頭髮稍微調亮金（跟遊戲裡一樣）
+        if (ver === '7' && o.geometry) hideMonocleSpokes(o.geometry);   // CORVUS：拿掉單片眼鏡裡的 X 支架（跟遊戲裡一樣）
         return mat;
       };
       o.material = Array.isArray(o.material) ? o.material.map(conv) : conv(o.material);
@@ -49,6 +52,7 @@ export async function shootPortraits(renderer, specs, base, W = 408 * 2, H = 492
     const sc = new THREE.Scene(); sc.add(model);
     // 姿勢：站著（idle 的某一格），不要 T-pose
     const clip = clips.idle; if (clip) { const mx = new THREE.AnimationMixer(model); mx.clipAction(clip).play(); mx.setTime(sp.poseT ?? 0.4); }
+    if (sp.headScale) { const hb = model.getObjectByName('mixamorigHead'); if (hb) hb.scale.setScalar(sp.headScale); }   // 頭縮小（跟遊戲 CHAR_SPEC.headScale 一樣）
     model.rotation.y = sp.yaw || 0; model.updateMatrixWorld(true);
     const head = model.getObjectByName('mixamorigHead') || model, neck = model.getObjectByName('mixamorigNeck') || head;
     const hp = head.getWorldPosition(new THREE.Vector3()), np = neck.getWorldPosition(new THREE.Vector3());
@@ -65,7 +69,7 @@ export async function shootPortraits(renderer, specs, base, W = 408 * 2, H = 492
     cam.lookAt(aim.clone().add(new THREE.Vector3(0, -(sp.drop ?? 0.08), 0)));
     renderer.setRenderTarget(rt); renderer.render(sc, cam); renderer.setRenderTarget(null);
     const px = new Uint8Array(W * H * 4); renderer.readRenderTargetPixels(rt, 0, 0, W, H, px);
-    out.push(sp.color ? toColor(px, W, H) : toPrint(px, W, H, sp.seed || 1));   // color：彩色原片（2026-12-08 大頭貼測試用）
+    out.push(sp.color ? toColor(px, W, H) : toPrint(px, W, H, sp.seed || 1, sp.expo || 1));   // color：彩色原片（2026-12-08 大頭貼測試用）
     model.traverse(o => { if (o.isMesh) { o.geometry.dispose(); [].concat(o.material).forEach(m => m.dispose()); } });
   }
   rt.dispose();
@@ -79,12 +83,12 @@ function toColor(px, W, H) {
   g.putImageData(id, 0, 0); return c;
 }
 // 黑白照片：轉灰階（略偏紅通道＝膚色亮一點）、S 曲線、暗角、顆粒
-function toPrint(px, W, H, seed) {
+function toPrint(px, W, H, seed, expo = 1) {   // expo：轉黑白前先提亮幾倍（深膚色＋全黑服裝的角色印出來會糊成一片黑）
   const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
   const id = g.createImageData(W, H), d = id.data, r = rng(seed);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const s = ((H - 1 - y) * W + x) * 4, t = (y * W + x) * 4;   // WebGL 讀出來是上下顛倒
-    let v = (px[s] * 0.42 + px[s + 1] * 0.46 + px[s + 2] * 0.12) / 255;
+    let v = Math.min(1, (px[s] * 0.42 + px[s + 1] * 0.46 + px[s + 2] * 0.12) / 255 * expo);
     v = v < 0.5 ? 2 * v * v : 1 - 2 * (1 - v) * (1 - v);        // S 曲線（對比）
     v = v * 0.55 + Math.pow(v, 0.9) * 0.45;
     const dx = x / W - 0.5, dy = y / H - 0.45, vig = 1 - Math.min(1, (dx * dx + dy * dy) * 0.9);

@@ -1,5 +1,6 @@
 // 2026-12-01 從 sumo.html 搬出來（內容沒改）
 // 骨架人物：載入 Mixamo 模型與動作、套到選手身上，每格更新姿勢（誇張化、出拳瞄準、看對手、腳步 IK、翹小指）
+import { STRIPE, newStripe, dropStripe } from '../fighter5/stripes.js';
 import * as THREE from 'three';
 import { addRim } from '../../shared/rim.js';
 import { addRipple } from '../../fx/ripple.js';
@@ -9,15 +10,25 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { CHAR_SCALE, CLASH_STARTUP, CLIMB_DUR, FIN_SNAP, FIN_WIND, GAUGE_MAX, HANG_OFF, INTRO, LEDGE_Y, MOVES, P, PARRY_MISS, PARRY_PEAK, PARRY_RISE, PARRY_WIN } from '../../game/params.js';
 import { S } from '../../game/state.js';
 import { goldHair } from '../fighter3/hair.js';
-import { CC_TO_MIXAMO, FLIP_SRC, buildSlamClip, cutClip, findImpact, findPunches, findRunSpeed, hipYaw, loadAnimPack, lockRoot, loopClip, mirrorClip, retargetCC, rigAssets, rigidFace, slamTimes } from './rig.js';
-import { f1Cavity, f1Look, f1ShadowSetup, f1Tex } from '../fighter1/look.js';
+import { CC_TO_MIXAMO, FLIP_SRC, buildSlamClip, cutClip, findImpact, findPunches, findRunSpeed, hipYaw, loadAnimPack, lockRoot, loopClip, straightenHips, mirrorClip, retargetCC, rigAssets, rigidFace, slamTimes } from './rig.js';
+import { f1Cavity, f1Look, f1ShadowSetup, f1Tex, f1TexDrop, f1TexFetch } from '../fighter1/look.js';
 import { setupBib } from '../fighter1/bib.js';
 import { F_BONE_REF, attachParts, setupTail } from '../fighter2/ponytail.js';
 import { f2PushVest, setupSkirt } from '../samurai/hakama.js';
+import { setupF4Cloth } from '../fighter4/cloth.js';
+import { setupRyzenTail } from '../fighter2/ryzenTail.js';
+import { setupStripeRing } from '../fighter5/ring.js';
+import { makeFist } from '../fighter5/fist.js';
+import { setupRyzenCloth, fixRyzenCrotch } from '../fighter2/ryzenCloth.js';
+import { hideMonocleSpokes } from '../fighter4/monocle.js';
 import { loadDone } from '../../match/bearers.js';
-import { ledgeClipTime } from '../../game/combat.js';
+import { ledgeClipTime, recTime } from '../../game/combat.js';
 import { game } from '../../game/match.js';
 import { BODY_Y } from './body.js';
+const JGAP_OLD = /jgap=old/.test(location.search);   // 鬥士四 J2→J3 間隔：舊版對照
+const F4_J12 = /jreach=old/.test(location.search) ? { lean: 0.16, fwd: 0.06 }
+  : { lean: 0.26, fwd: 0.16, hold: 0.7, reach: { body: 0.23, max: 0.55, air: 0.3 }, far: { near: 0.88, far: 1.38, lean: 0.42, fwd: 0.34 } };
+  // far：對手越遠、身體送得越前面（near～far：兩人相距幾公尺，未乘角色放大；到 far 時前傾、前送用這組）—— 手臂伸直最多到 0.9 公尺，判定最遠 1.8 公尺，剩下的靠身體   // reach（公尺、未乘角色放大）：body＝手腕停在離對手中心多遠、max＝最多伸多少、air＝前面沒人時伸多少
 // 從 sumo.html 傳進來的東西（bindModel(...) 一次設定）
 let CHAR_VIEW, cpu, fighters, platform, player, edgeDist;
 
@@ -27,6 +38,31 @@ let CHAR_VIEW, cpu, fighters, platform, player, edgeDist;
 //   三角形和順序都不變，所以畫面完全一樣（逐像素比對 0 差異），頂點運算量約剩 1/3～1/5。?noidx = 不合併（對照用）
 const IDX_OFF = new URLSearchParams(location.search).has('noidx');
 const idxCache = new WeakMap();           // 同一個模型檔兩邊都選（鏡像對戰）時共用同一份合併結果
+// 換網格（2026-12-13 鬥士四）：Blender 輸出的 F4G1 檔（位置、法線、UV、權重、骨頭名稱、圍裙標記 aTag），骨架和綁定姿勢用 FBX 原本的
+//   產生方式：character_src/fighter4/apron_fix/（Blender 背景模式腳本）；重綁骨架後要用新的 FBX 重跑一次
+async function swapGeo(base, url) {
+  let mesh = null; base.traverse(o => { if (o.isSkinnedMesh && (!mesh || o.geometry.attributes.position.count > mesh.geometry.attributes.position.count)) mesh = o; });
+  if (!mesh) return;
+  try {
+    const buf = await (await fetch(url)).arrayBuffer(), dv = new DataView(buf);
+    if (String.fromCharCode(...new Uint8Array(buf, 0, 4)) !== 'F4G1') throw new Error('格式不對');
+    const hl = dv.getUint32(4, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, hl))), M = H.verts;
+    let off = 8 + hl; const take = (T, n) => { const a = new T(buf, off, n); off += a.byteLength; off += (4 - off % 4) % 4; return a; };
+    const pos = take(Float32Array, M * 3), nor = take(Int16Array, M * 3), uv = take(Uint16Array, M * 2), sw = take(Uint8Array, M * 4), si8 = take(Uint8Array, M * 4), tg = take(Uint8Array, M), idx = take(Uint32Array, H.idx);
+    const names = mesh.skeleton.bones.map(b => b.name), map = H.bones.map(n => { const k = names.indexOf(n.replace(/:/g, '')); if (k < 0) console.warn('換網格：找不到骨頭', n); return Math.max(0, k); });
+    const si = new Uint16Array(M * 4); for (let i = 0; i < M * 4; i++) si[i] = map[si8[i]];
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(nor, 3, true));
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2, true));
+    g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4));
+    g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4, true));
+    g.setAttribute('aTag', new THREE.BufferAttribute(tg, 1));
+    g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeBoundingBox(); g.computeBoundingSphere();
+    mesh.geometry.dispose(); mesh.geometry = g;
+  } catch (e) { console.warn('換網格失敗，用 FBX 原本的：', url, e); }
+}
+
 function indexGeo(g) {
   if (IDX_OFF || g.index || Object.keys(g.morphAttributes).length) return g;
   if (idxCache.has(g)) return idxCache.get(g);
@@ -59,11 +95,13 @@ export function bindModel(o) { ({ CHAR_VIEW, cpu, fighters, platform, player, ed
 
 // =====================================================================
 // 網址加 ?char=xbot：改用早期版本的 Mixamo 預設人偶（X Bot）；?char=box：最早期的方塊人。拍迭代對比用
-export const CHAR_MODE = new URLSearchParams(location.search).get('char');
+export let CHAR_MODE = new URLSearchParams(location.search).get('char');   // let：?prewarm 時由 setFighters 晚一點才設定（其他檔案 import 的是即時的值）
 const CHAR_FILES = CHAR_MODE === 'xbot' ? ['character'] : ['gi', 'character'];   // 角色模型檔（assets/ 裡），依序嘗試
 // 「踢腿組」動作（2026-12-08 原本是鬥士二的，使用者要留給鬥士三）：12 連擊踢、跳＋L Flip Kick、跑步 Sprint、J 迴旋踢×2＋MMA、L 跳踢
 //   注意：gap（12 連擊距離）和 finAim（第 12 腳對準）是依模型身材量出來的，換模型要重量（dev/f2kick_shots.js 的 measure、finAim）
 // kick：12 連擊改成踢（2026-12-08 使用者）：前 11 下用 Kicking 的左右兩腳輪流（停在空中踢），停頓後第 12 下用 Goalkeeper Drop Kick
+// RYZEN 跳＋L（Martelo do Chão，2.07 秒）的時間點：蹲低開始起腳（0.55）→ 右腳舉到最高（1.05）→ 往下砸到地（1.22）→ 轉一圈收招（2.05）
+const F2N_SLAM_SRC = { start: 0.55, apex: 1.05, impact: 1.22, end: 2.05 };
 const KICKER_KIT = { kick: { combo: 'f2kick', fin: 'f2fin', slam: 'f2flip',
     finT: { from: 0.13, cock: 0.40, hit: 0.62, wind: 0.42, snap: 0.22, hold: 0.7 }, gap: 1.55,
     finAim: { yaw: -0.675, x: 1.31, z: -0.09 } },   // 第 12 腳對準對手：Drop Kick 原檔身體偏在旁邊、腳斜斜踢出去 → 整個人轉 -39°、平移，讓腳尖正好踢在對手身體前緣（2026-12-08 量測）   // gap：12 連擊時兩人的距離（公尺；出拳的是 1.1，踢的腳伸得遠，太近會穿進對手身體）
@@ -72,11 +110,45 @@ const KICKER_KIT = { kick: { combo: 'f2kick', fin: 'f2fin', slam: 'f2flip',
     win: { strong: { start: 0.45, charge: 0.72, lead: 0.02 } } };   // L 的蓄力停在起跳前蹲最低（0.72 秒），放開才跳起來踢   // 跑步（2026-12-08 使用者）：Sprint Turn 開頭直跑的一步循環當普通跑步；方向急轉時播後段的轉身（往右轉用左右相反版）   // 第 12 腳（Drop Kick 原檔秒數）：from 球已放下、cock 腳拉到最後面、hit 腳踢到最高；wind 蓄力、snap 出腳、hold 收招各幾秒   // slam：跳＋L（下墜重擊）的動作換成 Flip Kick；開場落地照舊
 // ?char=fighter1：玩家用第一個鬥士（牛角飛行帽＋圍兜），對手照舊用道服角色。鬥士的體型放大 F1_SIZE 倍（只是外觀，碰撞範圍不變）
 // 選角：?char= 是玩家的角色、?foe= 是對手的角色（沒寫 = 道服角色）。fighter1：第一個鬥士（第二版身體），fighter1old：舊版
-export const CHAR_SPEC = { fighter1: { file: 'fighter1v2', size: 2.05 / 1.85, heavy: true },   // 第一個鬥士：總高 205 公分（含牛角帽）
+// pick：選角時的亮相動作（2026-12-13 使用者給的動作檔；RIG_CLIPS 裡的名字）—— BULK＝戰吼、RYZEN＝鞠躬、KAI＝街舞、CORVUS＝站著端詳
+export const CHAR_SPEC = { fighter1: { file: 'fighter1v2', size: 2.05 / 1.85, heavy: true, pick: 'f1pick' },   // 第一個鬥士：總高 205 公分（含牛角帽）
   fighter1old: { file: 'fighter1', size: 1.25 },
+  // 角色五（藍紋光頭，2026-12-13，名字待定）：Tripo（正背兩張圖多視角＋8K 貼圖）→ Mixamo，模型檔 fighter8、材質 F10_0；身高 175 公分
+  //   招式先借 BULK（heavy：BULK 那套動作、走路稍慢、BULK 的刀光體型；使用者「借 bulk」）；選角亮相也先借 BULK 的戰吼
+  //   身上藍色顏料在每次攻擊出手時發光（fighters/fighter5/stripes.js）
+  fighter5: { file: 'fighter8', size: 1.85 / 1.85, heavy: true,   // 2026-12-13 使用者：175 → 185 公分
+              pick: 'f1pick', handsStill: true, slash: 'f5',   // slash：刀光＝藍紋發光的藍（fx/slashvfx.js SLASH_BUILD.f5）
+    ring: { file: 'assets/fighter8/ring.glb', height: 1.85 },   // 背後懸空的青銅圓環（fighters/fighter5/ring.js）
+    fistMesh: !/fist=off/.test(location.search),   // 握拳：載入時把手的網格捏成拳頭（fighters/fighter5/fist.js；?fist=off 對照原本的手）
+  },   // handsStill：手指不動（Mixamo 手指骨綁錯，見下面 handsStill 說明）
   // 第二個鬥士＝2026-12-08 新模型（髒辮、彩色圍巾、SUMO77 褲，模型檔 fighter4；舊的前衛老人是 fighter3）：總高 180 公分。道服角色是 185 公分，所以倍率 = 1.80 / 1.85
   // 原本的第二個鬥士（銀髮老武士、紫色盔甲，模型檔 fighter2）2026-11-21 使用者決定刪掉，不再出現在選角裡
-  fighter2: { file: 'fighter4', size: 1.80 / 1.85, slash: 'f2', ...KICKER_KIT,   // 新動作（2026-12-08 使用者）逐項換掉踢腿組；還沒換的先沿用
+  // 鬥士二 RYZEN（2026-12-12 使用者）：綁髮髻＋長馬尾的年輕武者、無袖灰紫和服、超寬燈籠褲（Tripo → Mixamo，模型檔 fighter7，材質名 F9_0）；總高 178 公分、頭 0.95 倍
+  //   招式：先沿用踢腿組（KICKER_KIT，跟 KAI 一樣），他自己的跑步、L、跳 L、第 12 下接好後逐項換掉；J 還沒給
+  //   取代下面的舊鬥士二（髒辮），舊的改名 fighter2old 留著
+  fighter2: { file: 'fighter7', size: 1.78 / 1.85, headScale: 0.95, slash: 'f2', pick: 'f2npick', ...KICKER_KIT,   // 2026-12-12 使用者：身高 185 → 178、頭 90% → 95%
+    // 第 12 下：Armada（2.67 秒）—— 往前一步（0.35）→ 轉身背對、左腳開始抬（cock 0.92）→ 左腳在高處橫掃一大圈（1.10 經過正前方時在對手頭上 1 公尺）
+    //   → 往下掃到頭肩高度（hit 1.18）；finAim：整個人轉 -0.7（約 -40°），讓往下掃的那一格正好在正前方、腳尖打在對手頭的位置（2026-12-12 量測）
+    //   打中後收招播 1.15 秒（蹲低再轉一圈、站穩在 2.25 秒）；跳＋L：Martelo do Chão（時間點見 F2N_SLAM_SRC）
+    kick: { ...KICKER_KIT.kick, fin: 'f2nfin', slam: 'f2nslam', finT: { from: 0.35, cock: 0.92, hit: 1.18, wind: 0.5, snap: 0.2, hold: 1.1 },
+      finAim: { yaw: -0.7, x: 0, z: 0.07 } },   // z 0.07：改 178 公分後腿變短，往前補約 9 公分（腳尖回到約 1.79）
+    // 2026-12-13 使用者給「Run Forward Arc Right」換掉 Sprint：往右轉彎的跑步（整段 0.9 秒剛好一圈循環、身體比 Sprint 直）
+    //   原檔髖部朝向一圈轉 38° → yaw 0：每一格都轉回正前方；身體往右傾約 13° 照原檔保留（?runlean=0 扶正、0.5 留一半）；?f2run=old 回 Sprint
+    run: /f2run=old/.test(location.search) ? { clip: 'f2nrun', loop: [0, 0.633], cadence: 0.75, shoulders: -30, arms: -10 }
+      : { clip: 'f2nrun2', loop: [0, 0.9], blend: 1e-4, yaw: 0, cadence: 0.75, lean: +((location.search.match(/[?&]runlean=([\d.]+)/) || [])[1] ?? 1) },   // cadence 0.75：使用者「跑步腿不要動那麼快」（同踢腿組；KAI 0.65）
+      // 跑步：Sprint 一步循環 0.633 秒（第 0 格和 0.633 秒姿勢完全一樣，接縫不跳）；原檔跑步時聳肩（鎖骨比站著高 25～35°）、上臂外張 50～57° → 肩膀太寬（使用者畫線）：鎖骨往下壓 30°、上臂再收 10°
+    jabs: { ...KICKER_KIT.jabs, jab1: 'f2nkj', jab2: 'f2nkj', strong: 'f2nL' },   // L：Meia Lua de Compasso（1.73 秒，腳在 1.2 秒掃過正前方）；J 第三段還沒給 → 沿用踢腿組的 Mma Kick
+    // J 前兩段（2026-12-12 使用者給 Knee Jab）：J1＝右手直拳（1.0 拉到最後 → 1.26 打到最遠）、J2＝雙手抱頭右膝往上頂（2.15 膝蓋最高、到胸口）
+    //   su：起手總共花幾秒（原檔直拳 0.26 秒、膝擊前面有 0.65 秒在調整姿勢，太慢 → 加快）；J1 的 to ＝ J2 的 from，連按時姿勢接得上
+    jabT: { jab1: { from: 1.0, hits: [1.26], to: 1.5, su: 0.18 },
+            jab2: { from: 1.5, hits: [2.15], to: 2.5, su: 0.32 } },
+    fist: 'blade',   // 手：繃直的手刀（2026-12-12 照原畫的氣質：一樣有力，但不像握拳那麼街頭；見 A.fist）
+    crotch: { a: 0.3, shin: 1, x: [0.02, 0.07], y: [0.15, 0.25, 0.5, 0.58] },   // 褲襠權重修正（fighters/fighter2/ryzenCloth.js fixRyzenCrotch）：小腿的權重移到大腿、腿的權重 30% 給髖骨
+    cloth: { strip: { x: [-0.096, 0.054], y: [0.12, 0.6], z: 0.035, top: 0.44 } },   // 腰帶垂片、褲管飄動（fighters/fighter2/ryzenCloth.js）：垂片在哪（髖部中心為原點、× 身高：x 往左、z 往前、y 腳底＝0）、top＝從哪個高度以下開始飄
+    tail: { file: 'assets/fighter7/ponytail.glb', rot: 0, len: 1.75, thick: 0.75, rise: 5, turn: [0.1, 0.4] },   // 長馬尾（fighters/fighter2/ryzenTail.js）：2026-12-12 照原畫綁頭頂、先往上翹再往後彎下來；rot 0＝木簪左右橫插；len＝長度 × 髮髻到髖骨（原畫：往上約一個頭、彎過去、髮尾垂到肩膀）；thick＝粗細倍數（加長不要跟著變粗）；rise＝根部往後傾幾度；turn＝沿著頭髮從哪裡開始彎、到哪裡朝下
+    jabLeg: { jab1: { amp: 0 }, jab2: { amp: 0 } },   // 照原檔大小、不套攻擊誇大（1.35 倍會讓膝擊時雙手舉過頭、身體往後仰）
+    win: { strong: { start: 0.6, charge: 1.0, lead: 0.02 } } },   // L 蓄力：從蹲最低（0.6）慢慢轉身、停在背對對手（1.0）；放開＝打中（遊戲規則），動作直接接到腳掃到正前方（1.18），停格時腳在對手身上
+  fighter2old: { file: 'fighter4', size: 1.80 / 1.85, slash: 'f2', ...KICKER_KIT,   // 新動作（2026-12-08 使用者）逐項換掉踢腿組；還沒換的先沿用
     kick: { combo: 'f2zcombo', fin: 'f2zpunch', slam: 'f2zslam', part: 'Hand', hover: false, zombie: { hang: 38, hips: 6, spine: 7, head: 16, nod: 18, flop: 35, knee: 45, drop: 0.12, side: 0.04 }, both: { cut: [0.25, 0.72], hit: 0.47 },   // 12 連擊：前 11 下 Zombie Punching (1)、第 12 下 Zombie Punching（用拳，找手的命中時間、不浮空）
       finT: { from: 0.8, cock: 1.25, hit: 1.55, wind: 0.42, snap: 0.22, hold: 0.7 },
       finAim: { yaw: -0.524, x: 0, z: 0.13 } },   // 第 12 拳：原檔拳頭往旁邊偏 30°、打不到 → 轉 -30°、往前 13 公分（2026-12-08 量測）
@@ -85,13 +157,46 @@ export const CHAR_SPEC = { fighter1: { file: 'fighter1v2', size: 2.05 / 1.85, he
     jabs: { jab1: 'f2zatk', jab2: ['f2zatk', 'mirror'], jab3: 'f2zkick', strong: 'f2zpunch' },
     win: { strong: { start: 0.8, charge: 1.25, lead: 0.02 } } },   // L：從 0.8 秒開始往後拉，蓄力停在右手拉到最後、身體蹲最低（1.25 秒）；放開直接接到出拳打到（1.55 秒）   // J：Zombie Attack 左右各一下，第三段 Zombie Kicking；L：Zombie Punching
   // 鬥士三（2026-12-12 使用者）：橘色刺蝟頭、金墨鏡、SUMO77 短褲疊超寬牛仔褲（Tripo → Mixamo，模型檔 fighter5，材質名 F6_0）；總高 180 公分（含頭髮）；踢腿組＋金色刀光（slash 'f3' = 鬥士二改紫色前的亮黃金）
-  fighter3: { file: 'fighter5', size: 1.80 / 1.85, slash: 'f3', ...KICKER_KIT,
+  fighter3: { file: 'fighter5', size: 1.68 / 1.85, slash: 'f3', pick: 'f3pick', pickLen: 4,   // pickLen：亮相只播 4 秒就接站姿（2026-12-13 使用者「只想讓他跳舞 4 秒」；街舞原本 11.6 秒）
+  ...KICKER_KIT,   // KAI：總高 168 公分（2026-12-12 使用者「他只有 168」；原本 180）
     run: { ...KICKER_KIT.run, cadence: 0.65 }, jabLeg: { jab1: { amp: 0, cap: 1.15, clear: 0.24 }, jab2: { amp: 0, cap: 1.15, clear: 0.24 } },   // 2026-12-12 使用者試玩：「跑步腿可以動慢一點點」（步頻 0.75 → 0.65）；「J 前兩段腿踢太高，動作可以小一點」→ 不放大＋限高，使用者從頭／肩膀／胸口三種選了胸口（cap 1.15，腳踝約在對手胸口）
-    kick: { ...KICKER_KIT.kick, finAim: { yaw: -0.585, x: 1.31, z: -0.26 }, freeze: true,
-      finT: { from: 0.13, cock: 0.24, creep: 0.01, hit: 0.62, wind: 0.30, pause: 0.12, snap: 0.15, hold: 0.7 } } } };   // 第 12 腳的節奏（2026-12-12 使用者「像踢球先往後蓄力再用力踢」）：量過 Drop Kick 原檔腳在 0.24 秒拉到最後面（原本 cock 0.40 其實已經往前擺）→ 0.30 秒拉到底、停 0.12 秒、0.15 秒越踢越快打中（總蓄力仍 0.42 秒，跟特寫鏡頭同步）   // 第 12 腳依鬥士三身材重量（2026-12-12：原本偏左 5° → 轉正；往後 0.17，腳尖停在對手胸口表面、不穿進去）；freeze：最後一擊定格時停在打中那一格（不然收招的腿會在定格中落進對手腰部），定格結束才接著收招
-export const FOE_MODE = new URLSearchParams(location.search).get('foe');
-const P_SPEC = CHAR_SPEC[CHAR_MODE] || null, C_SPEC = new URLSearchParams(location.search).get('view') === 'character' ? null : CHAR_SPEC[FOE_MODE] || null;   // 角色預覽沒有對手，不用讀
+    kick: { ...KICKER_KIT.kick, finAim: { yaw: -0.585, x: 1.31, z: -0.15 }, freeze: true,   // z：-0.26 → -0.15（2026-12-12 KAI 縮成 168 公分、腳變短，往前補 0.14 公尺，腳尖回到約 1.86）
+      finT: { from: 0.13, cock: 0.24, creep: 0.01, hit: 0.62, wind: 0.30, pause: 0.12, snap: 0.15, hold: 0.7 } } },   // 第 12 腳的節奏（2026-12-12 使用者「像踢球先往後蓄力再用力踢」）：量過 Drop Kick 原檔腳在 0.24 秒拉到最後面（原本 cock 0.40 其實已經往前擺）→ 0.30 秒拉到底、停 0.12 秒、0.15 秒越踢越快打中（總蓄力仍 0.42 秒，跟特寫鏡頭同步）   // 第 12 腳依鬥士三身材重量（2026-12-12：原本偏左 5° → 轉正；往後 0.17，腳尖停在對手胸口表面、不穿進去）；freeze：最後一擊定格時停在打中那一格（不然收招的腿會在定格中落進對手腰部），定格結束才接著收招
+  // 鬥士四（2026-12-12 使用者）：黑白前衛、白金寸頭、黑刺毛領、前臂巨大圓筒護套各垂兩條皮帶、前後白圍裙、黑燈籠褲（Tripo → Mixamo，模型檔 fighter6，材質名 F7_0）；總高 190 公分
+  //   招式還沒接（先用共用的拳）：J＝Quad Punch 兩拳×2＋Hook、L＝Smash、跑＝Standing Run Forward、12 連擊第 12 下＝Run Jump Attack（動作檔 assets/f4_*.fbx）
+  fighter4: { file: 'fighter6', size: 1.90 / 1.85, headScale: 0.9, geo: 'assets/fighter6/f7_geo.bin', slash: /f4col=off/.test(location.search) ? null : 'f4', pick: 'f4pick',   // slash：黑＋咖啡色、細白邊的刀光（fx/slashvfx.js 的 SLASH_BUILD.f4）   // geo：Blender 把前後圍裙從褲子上切開、底下那層塗黑後的網格（2026-12-13，換掉 FBX 裡的網格，骨架不動）
+      // headScale：頭縮成 0.9 倍（2026-12-12 使用者「頭調小 10%」；身體不變，頭頂低約 2 公分）
+    run: { clip: 'f4run', cadence: 1, arms: 15 },   // 跑步：Standing Run Forward 整段循環（0.87 秒），沒有轉身動作；arms：手臂往外張 15°（手垂在身側，前臂的大護套會陷進燈籠褲；試過 12° 剛好離開、20° 太張）
+    jabs: { jab1: 'f4quad', jab2: 'f4quad', jab3: 'f4j3', strong: 'f4cross' },
+    // J 三段的時間（原檔秒數；2026-12-12 使用者）：from 起手、hits 每一拳打到、to 收回。一段裡打兩拳 → 兩拳都算、每拳傷害減半
+    //   J1＝Quad Punch 前兩拳（左、右）、J2＝後兩拳（左、右），照原檔速度（一段約 0.4 秒；J1 的 to ＝ J2 的 from，連按時姿勢接得上）
+    //   J3＝Knee Jabs To Uppercut：蹲低 → 0.77 秒右上勾拳（手最往前、到下巴高度）；su：起手總共花幾秒（蹲下那段加快約 2 倍，上勾拳照原速）
+    // noLean：打中時不往前傾、不貼上去（2026-12-12 使用者：前兩段身體不自然前後擺、手短打不到沒關係；第三段那一下很卡）
+    // smooth：動畫時間直接由招式時間換算（jabClipT）；freeChain：已經按了下一段就不加打空的破綻（2026-12-13 使用者：「連段中不罰」，見 game/combat.js recTime）
+    // glide：J3 從出招到打中後 0.25 秒平順滑 0.62 公尺（＝原本開頭那一推的距離：速度 2.5 ÷ 地面阻力 4），取代開頭一推
+    jabT: { jab1: { from: 0.25, hits: [0.40, 0.57], to: 0.67, noLean: true, smooth: true, freeChain: true },
+            // 2026-12-13 使用者「前兩段跟第三段間隔變小，不然很容易被斷招」：J2 最後一拳 → J3 打到原本 0.44 秒、J2 硬直只有 0.28 秒 → 對手能還手
+            //   J2 收招縮到 0.05 秒（to 1.15 → 1.09）、J3 從起手中段開始（from 0.25 → 0.50，速度不變約 ×2）→ 0.25 秒，在硬直內（?jgap=old 回原本）
+            jab2: { from: 0.67, hits: [0.77, 0.97], to: JGAP_OLD ? 1.15 : 1.09, noLean: true, smooth: true, freeChain: true },
+            jab3: { from: JGAP_OLD ? 0.25 : 0.50, hits: [0.77], to: 1.25, su: JGAP_OLD ? 0.26 : 0.13, v0: 3, noLean: true, smooth: true, glide: 0.62, glideAfter: JGAP_OLD ? 0.25 : 0.12 } },   // v0：起手一開始 3 倍（蹲下快）、慢慢降到上勾拳接近原速（見 jabClipT）
+    // L：Cross Punch（2026-12-13）：0.2 秒開始往後扭、0.53 秒扭到最底（右手拉到頭後面、身體轉最多、蹲低）→ 蓄力停在這；放開直接接到 0.88（0.90 秒右拳伸到最遠＝打中）
+    //   蓄力點 0.53 秒：2026-12-13 使用者看定格圖選的（候選 0.47／0.53／0.60）
+    win: { strong: { start: 0.2, charge: 0.53, lead: 0.02 } },
+    // 第 12 下（2026-12-13 使用者「改成跟 J 第三段一樣，動作可以大一點」）：膝擊接上勾拳（f4j3）—— 0.25 秒開始蹲 → 0.53 秒蹲最低（蓄力停這）→ 0.77 秒上勾拳打到
+    //   wind：蓄力 0.42 秒（跟共用終結技一樣）、snap：0.12 秒灌出去；放大＝終結技本來就有的上半身 ×2.2 和整個人扭轉帶動（?fin=old 回共用的勾拳）
+    // 出拳帶動（2026-12-13 使用者「用拳頭攻擊的動作都做大，現在看起來都只是手在動，要用髖部帶動胸椎到手整個一起」）：見 punchDrive
+    //   sides：這一段每一拳是哪隻手（-1 左、+1 右）；hip／spine：髖部、胸椎轉多少；lean：出拳時上半身往前壓；fwd：重心往前送；drop：蓄力時坐低；coil：出拳前先往反方向扭多少（?drive=off 對照）
+    //   2026-12-13 使用者：「J 前兩段現在太短了，揮拳看起來打到人很不合理。可以讓他揮拳段做大一點，往前」（量：手只伸到 0.5 公尺，判定最遠 1.8 公尺就算打到）
+    //   → F4_J12：身體往前送、前傾都加大；hold：兩段之間不回正（整串一直壓在前面，不會前後晃）；reach：出拳那隻手伸直、伸到對手身上（見 reachPunch；?jreach=old 回原本）
+    drive: { jab1: { sides: [-1, 1], hip: 0.85, spine: 0.85, drop: 0.035, ...F4_J12 },
+             jab2: { sides: [-1, 1], hip: 0.85, spine: 0.85, drop: 0.035, ...F4_J12 },
+             jab3: { sides: [1], hip: 1.0, spine: 0.9, lean: 0.12, fwd: 0.08, drop: 0.07, coil: 0.7 },
+             strong: { sides: [1], hip: 0.9, spine: 0.8, lean: 0.2, fwd: 0.1, drop: 0.05, coil: 0.6 } },
+    fin: /fin=old/.test(location.search) ? null : { clip: 'f4j3', finT: { from: 0.25, cock: 0.53, hit: 0.77, wind: 0.42, snap: 0.12, hold: 0.7 } } } };
+export let FOE_MODE = new URLSearchParams(location.search).get('foe');
+let P_SPEC = CHAR_SPEC[CHAR_MODE] || null, C_SPEC = new URLSearchParams(location.search).get('view') === 'character' ? null : CHAR_SPEC[FOE_MODE] || null;   // 角色預覽沒有對手，不用讀
 // 動作檔對照表。lockY：連上下位移也鎖住（跳躍、下墜、爬上來的高度由遊戲物理控制）
+const BOW_K = +((location.search.match(/[?&]bow=([\d.]+)/) || [])[1] ?? 2.5);   // RYZEN 鞠躬放大倍率（?bow=1＝原檔）
 const RIG_CLIPS = {
   idle:   { file: 'idle' },          // Fighting Idle
   run:    { file: 'run' },           // Running
@@ -132,6 +237,22 @@ const RIG_CLIPS = {
   f2zrun:   { file: 'f2_zrun', stand: 54.3 },                  // 新鬥士二跑步：Zombie Running
   f2zidle:  { file: 'f2_zidle', stand: 54.3 },                 // 新鬥士二平常姿勢：Zombie Transition
   f2zslam:  { file: 'f2_zslam', custom: { start: 0.45, apex: 0.95, impact: 1.38, end: 2.3 }, stand: 54.3 },   // 新鬥士二跳＋L：Zombie Attack (1)（0.95 秒撐到最高 → 1.38 秒往下砸到最低）
+  f4quad:   { file: 'f4_quadpunch', stand: 0.59 },             // 鬥士四 J 第一、二段：Quad Punch（左右左右四拳；stand＝這個檔骨架的髖部高度，公尺）
+  f4j3:     { file: 'f4_j3', stand: 0.63, center: true },      // 鬥士四 J 第三段：Knee Jabs To Uppercut（用鬥士四自己的骨架匯出；center：髖部水平位置對齊待機，見下面）
+  f4cross:  { file: 'f4_cross', stand: 0.651 },                // 鬥士四 L：Cross Punch（1.57 秒；用腿比較長的 Mixamo 人偶匯出，站直髖高 0.651，2026-12-13 在 Blender 量骨架）
+  // 選角亮相（2026-12-13 使用者）：三個檔都是用同一個 Mixamo 人偶匯出（33 根骨頭、沒有手指，站直髖高 0.651 公尺）
+  f1pick:   { file: 'f1_pick', stand: 0.651 },                 // BULK：Standing Taunt Battlecry（3.63 秒）
+  f4pick:   { file: 'f4_pick', stand: 0.651 },                 // CORVUS：Standing Idle 03 Examine（3.6 秒）—— 也是四隻角色亮相完之後共用的站姿（PICK_IDLE）
+  // boost（2026-12-13 使用者「放大鞠躬」）：原檔鞠躬很含蓄（脊椎三節加起來才 14°、主要只是低頭 18°）→ 脊椎相對第一格的轉動放大 BOW_K 倍
+  f2npick:  { file: 'f2n_pick', stand: 0.651, boost: { bones: /Spine\d?\.quaternion$/, k: BOW_K } },   // RYZEN：Quick Formal Bow（6.87 秒）
+  f3pick:   { file: 'f3_pick', stand: 0.651 },                 // KAI：Hip Hop Dancing
+  f4run:    { file: 'f4_run', stand: 0.59 },                   // 鬥士四跑步：Standing Run Forward
+  f2nrun2:  { file: 'f2n_run2', stand: 0.651 },                // RYZEN 跑步（2026-12-13 換）：Run Forward Arc Right（0.9 秒一圈）
+  f2nrun:   { file: 'f2n_run', stand: 0.63 },                  // RYZEN 跑步：Sprint（動作檔骨架的髖部高度 0.63 公尺）
+  f2nL:     { file: 'f2n_meialua', stand: 0.63 },              // RYZEN L：Meia Lua de Compasso
+  f2nfin:   { file: 'f2n_finisher', stand: 0.63 },             // RYZEN 第 12 下：Armada
+  f2nslam:  { file: 'f2n_slam', custom: F2N_SLAM_SRC, stand: 0.6411 },
+  f2nkj:    { file: 'f2n_kneejab', stand: 0.63 },   // RYZEN 的 J 前兩段（Knee Jab，2.5 秒）：1.26 秒右拳、2.15 秒抱頭右膝   // RYZEN 跳＋L：Martelo do Chão（空中段髖部固定，砸地前接回原本的下蹲）
   f2strong: { file: 'f2_strong', stand: 139.5 },                // 鬥士二 L（重擊）：Kicking (1)（蹲低 → 跳起右腳踢 → 落地蹲低）               // 鬥士二的跑步：Sprint Turn（衝刺中往左轉約 50°，1 秒） // 鬥士二的跳＋L：Flip Kick（後空翻踢，處理方式同 Jump Attack）
 };
 for (const s of ['L', 'R']) for (const [cc, mx] of [['Thumb', 'Thumb'], ['Index', 'Index'], ['Mid', 'Middle'], ['Ring', 'Ring'], ['Pinky', 'Pinky']])
@@ -248,11 +369,31 @@ function hoverKick(c) {
   return c;
 }
 
+// 材質名稱 → 版本、零件種類、貼圖路徑（attachModel 和 ?prewarm 先下載貼圖共用；2026-12-13 從 attachModel 搬出來，內容沒改）
+const STRIPE_TEST = new URLSearchParams(location.search).has('stripetest');
+let _white = null;
+const whiteTex = () => _white || (_white = Object.assign(new THREE.DataTexture(new Uint8Array([255, 0, 0, 255]), 1, 1), { needsUpdate: true }));   // 測試：整片當顏料、不當布料
+function matInfo(name) {
+  const m = { name };
+    // 材質名稱 → 凹凸貼圖和粗糙度貼圖（從 Meshy 原檔取出）。舊版 F1_0～3＝身體、臉、圍兜、帽子；第二版 F2_0～3＝身體、臉、帽子、圍兜
+    const mk = /F(10|[1234679])_(\d+)/.exec(m.name || '') || (/^tripo_material/.test(m.name || '') ? [0, '5', '0'] : null), ver = mk ? mk[1] : '1', idx = mk ? +mk[2] : 0;   // F5（tripo_material）＝ 新鬥士二（2026-12-08，模型檔 fighter4）：只有一張貼圖；F6 ＝ 鬥士三（2026-12-12，模型檔 fighter5），同樣只有一張
+    // k[1] = 零件種類：0 身體、1 臉、2 圍兜（會晃）、3 其他（帽子、皮革、盔甲…不套皮膚效果）。第三組 F3 = 第二個鬥士：0 身體、1 頭，其餘都是 3
+    // 第四組 F4 = 第三個鬥士：0 上半身（衣服＋脖子＋手：5＝衣服但皮膚部分套皮膚效果）、1 褲子、2 頭、3 馬尾
+    const k = mk ? [0, (ver === '2' ? [0, 1, 3, 2][idx] : ver === '3' ? (idx === 1 ? 1 : 4) : ver === '4' ? [5, 4, 1, 4][idx] : ver === '5' || ver === '6' || ver === '7' || ver === '9' || ver === '10' ? 5 : idx) + ''] : null;   // 4 = 第二個鬥士的衣服和盔甲（不套第一隻帽子的換色）
+    const tp = ver === '10' ? `fighter8/f10_${idx}` : ver === '9' ? `fighter7/f9_${idx}` :   // F10＝角色五（藍紋光頭，2026-12-13，模型檔 fighter8）
+       ver === '7' ? `fighter6/f7_${idx}` :   // F9＝新鬥士二 RYZEN（2026-12-12，模型檔 fighter7；F8 留給銅像）
+       ver === '6' ? `fighter5/f6_${idx}` :   // F7＝鬥士四（2026-12-12，模型檔 fighter6）
+       ver === '5' ? `fighter4/f5_${idx}` : ver === '4' ? `fighter3/f4_${idx}` : ver === '3' ? `fighter2/f3_${idx}` : ver === '2' ? `fighter1v2/f2_${idx}` : `fighter1/f1_${idx}`;
+  return { mk, ver, idx, k, tp };
+}
 function attachModel(f) {
+  dropStripe(f);   // 換角色：上一隻的藍紋發光收掉（不然泛光的計數會留著）
+  f.sring = null;  // 換角色：上一隻的圓環（掛在舊模型上，跟著舊模型一起拿掉）
   const A = f.alt || null;   // 這個人選的角色（?char= 玩家、?foe= 對手）
   const file = A ? A.file : rigAssets.charFile, CL = A ? A.clips : rigAssets.clips;
   const model = SkeletonUtils.clone(A ? A.base : rigAssets.base);
   model.scale.setScalar(A ? A.scale : rigAssets.scale);
+  if (A && A.headScale !== 1) { const hb = model.getObjectByName('mixamorigHead'); if (hb) hb.scale.setScalar(A.headScale); }   // 頭縮小：動作只改旋轉，骨頭的縮放會一直留著
   if (A && A.parts) { attachParts(model, A.parts, F_BONE_REF[A.file]); setupTail(f, model); }
   model.traverse(o => {
     if (!o.isMesh) return;
@@ -265,18 +406,21 @@ function attachModel(f) {
       let bibMat = null;
       if (!f.f1sh) f1ShadowSetup(f);   // 第一個鬥士：身體、臉、圍兜、帽子各有一張貼圖（一個模型多個材質）；CPU 只輕微染色
       const one = m => { if (m.map) m.map.colorSpace = THREE.SRGBColorSpace;
-        // 材質名稱 → 凹凸貼圖和粗糙度貼圖（從 Meshy 原檔取出）。舊版 F1_0～3＝身體、臉、圍兜、帽子；第二版 F2_0～3＝身體、臉、帽子、圍兜
-        const mk = /F([12346])_(\d+)/.exec(m.name || '') || (/^tripo_material/.test(m.name || '') ? [0, '5', '0'] : null), ver = mk ? mk[1] : '1', idx = mk ? +mk[2] : 0;   // F5（tripo_material）＝ 新鬥士二（2026-12-08，模型檔 fighter4）：只有一張貼圖；F6 ＝ 鬥士三（2026-12-12，模型檔 fighter5），同樣只有一張
-        // k[1] = 零件種類：0 身體、1 臉、2 圍兜（會晃）、3 其他（帽子、皮革、盔甲…不套皮膚效果）。第三組 F3 = 第二個鬥士：0 身體、1 頭，其餘都是 3
-        // 第四組 F4 = 第三個鬥士：0 上半身（衣服＋脖子＋手：5＝衣服但皮膚部分套皮膚效果）、1 褲子、2 頭、3 馬尾
-        const k = mk ? [0, (ver === '2' ? [0, 1, 3, 2][idx] : ver === '3' ? (idx === 1 ? 1 : 4) : ver === '4' ? [5, 4, 1, 4][idx] : ver === '5' || ver === '6' ? 5 : idx) + ''] : null;   // 4 = 第二個鬥士的衣服和盔甲（不套第一隻帽子的換色）
-        const tp = ver === '6' ? `fighter5/f6_${idx}` : ver === '5' ? `fighter4/f5_${idx}` : ver === '4' ? `fighter3/f4_${idx}` : ver === '3' ? `fighter2/f3_${idx}` : ver === '2' ? `fighter1v2/f2_${idx}` : `fighter1/f1_${idx}`;
+        const { ver, idx, k, tp } = matInfo(m.name);   // 材質名稱 → 版本、零件種類、貼圖路徑（見 matInfo）
         // 金屬度一律 0：Meshy 會把皮革標成半金屬，場景沒有環境反射時會變黑。亮光漆（clearcoat）和絨面光澤（sheen）只開著，實際用多少由著色器依顏色決定
         const x = new THREE.MeshPhysicalMaterial({ map: m.map || null, color: f === cpu ? 0xd8dcf0 : 0xffffff, roughness: 1, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.3, sheen: 1, sheenRoughness: 0.6, sheenColor: 0xffffff });
         x.name = m.name || '';
-        if (ver === '5' || ver === '6') { x.map = f1Tex(`${tp}_basecolor`); x.map.colorSpace = THREE.SRGBColorSpace; }   // 新鬥士二：Mixamo 檔內嵌貼圖的路徑壞掉，改讀外部的底色貼圖
+        if (ver === '5' || ver === '6' || ver === '7' || ver === '9' || ver === '10') { x.map = f1Tex(`${tp}_basecolor`); x.map.colorSpace = THREE.SRGBColorSpace; }   // 新鬥士二：Mixamo 檔內嵌貼圖的路徑壞掉，改讀外部的底色貼圖
         if (k) { x.normalMap = f1Tex(`${tp}_normal`); x.roughnessMap = f1Tex(`${tp}_orm`); x.normalScale.set(1, 1); }
         else x.roughness = 0.62;
+        if (ver === '9') x.userData.noBlk = true;
+        if (ver === '10' || (STRIPE_TEST && ver === '6')) {   // 角色五：藍色顏料出手時發光（fighters/fighter5/stripes.js）。?stripetest：先拿 KAI 全身皮膚測（新模型還沒綁好時用）
+          if (!f.stripe) newStripe(f);
+          o.geometry.computeBoundingBox(); const bb = o.geometry.boundingBox;   // 模型座標 → 公尺（毛孔大小要用真實尺寸；T 字站姿時高度是 y、z 裡比較長的那個）
+          const objM = 1.75 / Math.max(bb.max.y - bb.min.y, bb.max.z - bb.min.z, 1e-6);
+          x.userData.paint = { map: ver === '10' ? f1Tex(`${tp}_paint.png`) : whiteTex(),   // png：紅＝顏料、綠＝布料，JPG 會把兩種混在邊緣
+          glow: f.stripe.u, col: STRIPE.col, objM };
+        }   // RYZEN：壓黑的褲子是布，不要被當成黑皮革上亮光漆（2026-12-12）
         f1Look(x, k ? +k[1] : 0, f);
         if (ver === '6') goldHair(o, x);        // 鬥士三：頭髮稍微調亮金（fighters/fighter3/hair.js）
         if (k && k[1] === '2') bibMat = x;     // 圍兜
@@ -287,6 +431,8 @@ function attachModel(f) {
       o.receiveShadow = true;               // 自己的影子：帽簷落在臉上、圍兜落在肚子上
       if (bibMat) setupBib(f, o, bibMat);
       if (file === 'fighter2' && o.isSkinnedMesh) setupSkirt(f, o);
+      if (file === 'fighter6' && o.isSkinnedMesh) setupF4Cloth(f, o, 'assets/fighter6/f7_0_basecolor.jpg');   // 鬥士四：護套、皮帶、圍裙（fighters/fighter4/cloth.js）
+      if (file === 'fighter6' && o.isSkinnedMesh) hideMonocleSpokes(o.geometry);   // 鬥士四：拿掉單片眼鏡裡的 X 支架（fighters/fighter4/monocle.js）
       return;
     } else if (src && src.map) {                  // 有貼圖的角色（道服）：保留貼圖，CPU 整體染一點顏色以便分辨
       src.map.colorSpace = THREE.SRGBColorSpace;
@@ -299,6 +445,11 @@ function attachModel(f) {
     o.material = mt; f.mats.push(mt);
   });
   for (const m of f.mats) addRipple(f, m);  // 肌肉衝擊波：被打中時肉凹下去、波紋往外擴散（fx/ripple.js）
+  if (A && A.fistMesh) f.fistInfo = makeFist(model);   // 角色五握拳（形狀切換，綁定姿勢時算）
+  if (A && A.ringGltf) setupStripeRing(f, model, A.ringGltf, A.ring && A.ring.height);   // 角色五背後的圓環：綁定姿勢時找後頸、背的位置
+  if (A && A.tailGltf) setupRyzenTail(f, model, A.tailGltf, { ...A.tail, tint: f === cpu ? 0xd8dcf0 : 0xffffff });   // RYZEN 的長馬尾：綁定姿勢時掛上（要在材質轉換之後，不然會被當成身體套錯貼圖）
+  if (A && A.crotch && !/crotch=off/.test(location.search)) fixRyzenCrotch(model, A.crotch);   // RYZEN 褲襠蒙皮權重修正（大跨步時褲襠不再被拉成灰色平面；?crotch=off 對照）；要在褲管飄動之前（飄動用腿的權重）
+  if (A && A.cloth && !/cloth=off/.test(location.search)) setupRyzenCloth(f, model, A.cloth);   // RYZEN 前面垂的腰帶布條、褲管飄動（fighters/fighter2/ryzenCloth.js；?cloth=off 對照）
   const pivot = new THREE.Group();          // 繞身體中心轉：移動時轉向前進方向、上升技時旋轉
   pivot.position.y = BODY_Y; model.position.y = -BODY_Y;
   pivot.add(model); f.mesh.add(pivot);
@@ -337,7 +488,7 @@ async function climbWarpSetup(f, clip) {
   const pts = [];                                            // { m（網格）, b（綁定空間位置）, si, sw, arm: 0 身體 / 1 左手臂 / 2 右手臂 }
   const _b = new THREE.Vector3();
   grp.traverse(o => {
-    if (!o.isMesh || !o.geometry) return;
+    if (!o.isMesh || !o.geometry || o.userData.noClimb) return;   // 頭髮（RYZEN 的馬尾）不算
     const pos = o.geometry.attributes.position, N = pos.count, step = Math.max(1, Math.floor(N / 7000));
     if (o.isSkinnedMesh) {
       const si = o.geometry.attributes.skinIndex, sw = o.geometry.attributes.skinWeight, bones = o.skeleton.bones;
@@ -679,27 +830,59 @@ async function loadRig() {
     const longest = obj => obj.animations.reduce((a, b) => (b.duration > a.duration ? b : a));   // 有些檔案會附帶一個空動作
     rigAssets.base = base;
     rigAssets.alts = {};
+    // 2026-12-13 ?prewarm（使用者：選角時就先載入比賽，兩隻角色以外的東西先載）：動作包先讀，等選好角色（setFighters）才讀兩隻角色
+    const packEarly = PREWARM && new URLSearchParams(location.search).get('nopack') !== '1' ? loadAnimPack('assets/anim.pack') : null;
+    if (packEarly) packEarly.catch(() => {});   // 錯誤留到下面真的用的時候再處理
+    // 2026-12-13 使用者「繼續做載入」：等選角色的時候，四隻可選的角色也先讀（模型、零件、馬尾、貼圖下載），一隻讀完才讀下一隻，中間讓畫面喘口氣；
+    //   選好之後只留那兩隻，其他丟掉。貼圖只下載不上傳到顯示卡（4096 的貼圖一隻約 250 MB 顯示記憶體，四隻都上傳太多）
+    if (PREWARM) {
+      let chain = Promise.resolve();
+      for (const key of PICKABLE) {
+        const spec = CHAR_SPEC[key]; if (!spec) continue;
+        const p = chain.then(() => loadAlt(loader, spec)); PRE_ALTS[key] = p; p.catch(err => console.warn(`[prewarm] ${key} 先讀失敗，選到時再讀`, err));
+        chain = p.then(A => preTex(A), () => {}).then(() => new Promise(r => setTimeout(r, 30)));
+      }
+      chain.then(() => { PRELOAD.fighters = true; });
+    }
+    if (FIGHTER_GATE) await FIGHTER_GATE;
+    if (PREWARM) for (const spec of [P_SPEC, C_SPEC]) { const key = PICKABLE.find(k => CHAR_SPEC[k] === spec); if (key && PRE_ALTS[key]) PRE_ALTS[key].then(A => preTex(A, true), () => {}); }   // 選好的兩隻：貼圖馬上開始背景解碼
     for (const [who, spec] of [[player, P_SPEC], [cpu, C_SPEC]]) {
       if (!spec) continue;
       try {
         const akey = Object.keys(CHAR_SPEC).find(k => CHAR_SPEC[k] === spec) || spec.file;   // 依角色分開（鬥士二、三可能共用模型檔但動作不同）
         let A = rigAssets.alts[akey];
         if (!A) {
-          A = { file: spec.file, size: spec.size, base: await loader.loadAsync(`assets/${spec.file}.fbx`) };
-          if (spec.file === 'fighter2' || spec.file === 'fighter3') A.parts = await new GLTFLoader().loadAsync(`assets/${spec.file}_parts.glb`);   // 硬零件：盔甲、刀、馬尾（名稱裡寫著要掛的骨頭）
+          A = (PRE_ALTS[akey] && await PRE_ALTS[akey].catch(() => null)) || await loadAlt(loader, spec);   // ?prewarm：電梯時已經先讀好
           rigAssets.alts[akey] = A;
         }
         if (spec.kick) A.kick = spec.kick;
+        if (spec.fin) A.fin = spec.fin;
+        if (spec.pick) A.pick = spec.pick;
+        if (spec.pickLen) A.pickLen = spec.pickLen;
+        if (spec.drive) A.drive = spec.drive;
         if (spec.run) A.run = spec.run;
         if (spec.idle) A.idle = spec.idle;
         if (spec.jabs) A.jabs = spec.jabs;
+        if (spec.jabT) A.jabT = spec.jabT;
+        A.headScale = spec.headScale || 1;
         if (spec.jabLeg) A.jabLeg = spec.jabLeg;
         if (spec.win) A.win = spec.win;
-        who.alt = A; who.kickCombo = !!spec.kick; who.size = (spec.size || 1) * CHAR_SCALE; who.heavy = !!spec.heavy; who.slashBuild = spec.slash || (spec.heavy ? 'heavy' : null);   // 刀光體型（fx/slashvfx.js 的 SLASH_BUILD）
+        if (spec.fist) A.fist = spec.fist;
+        if (spec.handsStill) A.handsStill = true;
+        if (spec.tail) A.tail = spec.tail;
+        if (spec.ring) A.ring = spec.ring;
+        if (spec.fistMesh) A.fistMesh = true;
+        if (spec.crotch) A.crotch = spec.crotch;   // RYZEN 褲襠權重修正
+        if (spec.cloth) A.cloth = spec.cloth;   // RYZEN 腰帶垂片、褲管飄動
+        who.alt = A; who.jabT = spec.jabT || null; who.kickCombo = !!spec.kick; who.size = (spec.size || 1) * CHAR_SCALE; who.heavy = !!spec.heavy; who.slashBuild = spec.slash || (spec.heavy ? 'heavy' : null);   // 刀光體型（fx/slashvfx.js 的 SLASH_BUILD）
       }
       catch (err) { console.warn(`角色 ${spec.file}.fbx 載入失敗，改用道服角色`, err); }
     }
     rigAssets.alt = player.alt || null;
+    if (PREWARM) {   // 沒選到的角色：放掉（模型讓瀏覽器回收、下載好的貼圖丟掉）
+      const used = new Set(Object.values(rigAssets.alts));
+      for (const k of Object.keys(PRE_ALTS)) { PRE_ALTS[k].then(A => { if (A && !used.has(A)) f1TexDrop(A.file + '/'); }, () => {}); delete PRE_ALTS[k]; }
+    }
     const clips = {};
     if (base.animations.length) { clips.block = lockRoot(longest(base)); clips.block.name = 'block'; }   // X Bot 檔附帶的 Body Block
     const names = Object.keys(RIG_CLIPS);
@@ -707,7 +890,7 @@ async function loadRig() {
     //   讀不到、或網址加上 ?nopack=1 時，才從原始的 FBX 一個一個讀進來處理 —— 開發時加了新動作，就用這條路重新產生打包檔
     let pack = null;
     if (new URLSearchParams(location.search).get('nopack') !== '1' && CHAR_MODE !== 'xbot') {   // X Bot 的身材比例不同：動作從原始檔重新換算
-      try { pack = await loadAnimPack('assets/anim.pack'); } catch (err) { console.warn('動作打包檔讀不到，改讀原始動作檔：', err.message || err); }
+      try { pack = await (packEarly || loadAnimPack('assets/anim.pack')); } catch (err) { console.warn('動作打包檔讀不到，改讀原始動作檔：', err.message || err); }
     }
     if (pack) {
       Object.assign(clips, pack.clips); Object.assign(rigAssets, pack.extras); rigAssets.fromPack = true;
@@ -769,16 +952,47 @@ async function loadRig() {
       };
     }
     if (clips.jump) { clips.upSpec = clips.jump.clone(); clips.upSpec.name = 'upSpec'; }   // 上升技用獨立的一份，發動時才能平滑銜接
+    // center：匯出時人偶不站在原點（鬥士四 J3 整段往前偏 0.47 ≈ 遊戲裡 1 公尺）→ 出招瞬間整個人往前跳、收招再滑回來（2026-12-13 使用者：J 要更流暢）
+    //   髖部的水平位置整段換成待機的位置（打包檔、原始檔兩條路都會經過這裡；只改水平，上下照原本）
+    { const ih = clips.idle && clips.idle.tracks.find(t => /Hips\.position$/.test(t.name));
+      if (ih) for (const n in RIG_CLIPS) if (RIG_CLIPS[n].center && clips[n] && !/center=off/.test(location.search))
+        for (const tr of clips[n].tracks) if (/Hips\.position$/.test(tr.name)) for (let i = 0; i < tr.values.length; i += 3) { tr.values[i] = ih.values[0]; tr.values[i + 2] = ih.values[2]; } }
+    // boost：動作本身幅度太小 → 指定的骨頭「相對這個動作第一格」的轉動放大 k 倍（改在動作資料上，所有角色、打包檔和原始檔兩條路都一樣）
+    for (const n in RIG_CLIPS) { const B = RIG_CLIPS[n].boost; if (!B || !clips[n] || !(B.k > 0) || B.k === 1) continue;
+      const q0 = new THREE.Quaternion(), q = new THREE.Quaternion(), d = new THREE.Quaternion();
+      for (const tr of clips[n].tracks) { if (!B.bones.test(tr.name)) continue;
+        tr.values = Float32Array.from(tr.values); q0.fromArray(tr.values, 0);
+        for (let i = 0; i < tr.values.length; i += 4) {
+          q.fromArray(tr.values, i); d.copy(q0).invert().multiply(q); if (d.w < 0) d.set(-d.x, -d.y, -d.z, -d.w);   // d＝這一格相對第一格轉了多少
+          const ang = 2 * Math.acos(Math.min(1, d.w)), sn = Math.sin(ang / 2);
+          if (ang > 1e-5) { const na = Math.min(Math.PI * 0.9, ang * B.k); d.set(d.x / sn * Math.sin(na / 2), d.y / sn * Math.sin(na / 2), d.z / sn * Math.sin(na / 2), Math.cos(na / 2)); }
+          q.copy(q0).multiply(d).toArray(tr.values, i); } } }
     // 玩家專用角色（第一個鬥士）：動作另外複製一份 —— 髖部位移依它自己的髖部高度換算，骨頭照它自己有的保留（手指比道服角色完整）
     for (const A of Object.values(rigAssets.alts)) {
       const have = new Set(); A.base.traverse(o => have.add(o.name));
       const restHips = A.base.getObjectByName('mixamorigHips'), hp = clips.idle.tracks.find(t => /Hips\.position$/.test(t.name));
       const k = restHips && hp ? restHips.position.y / hp.values[1] : 1;
       A.clips = {};
+      // fist（RYZEN，2026-12-12 使用者「攻擊手看起來軟綿綿」）：他自己的動作檔手指資料不完整（只有食指、沒有大拇指 → 拇指回到 T 字姿勢直直伸出、手指垂著）
+      //   → 手指軌比待機少的動作，手指一律換成待機的握拳（每一格都放同一個姿勢，剪接、循環後也不會掉）
+      const FING = /Hand(Thumb|Index|Middle|Ring|Pinky)\d\.quaternion$/;
+      let fistT = A.fist && clips.idle ? clips.idle.tracks.filter(t => FING.test(t.name) && have.has(t.name.slice(0, t.name.lastIndexOf('.')))) : [];
+      // fist: 'blade'＝手刀：四指照綁定姿勢伸直併攏（T 字時手指是直的）、大拇指照待機的握拳收在掌邊；每個動作（包括待機）都換掉
+      const blade = A.fist === 'blade';
+      if (blade) fistT = fistT.map(t => { const bn = t.name.slice(0, t.name.lastIndexOf('.')), b = A.base.getObjectByName(bn);
+        return /Thumb/.test(bn) || !b ? t : new THREE.QuaternionKeyframeTrack(t.name, [0], b.quaternion.toArray()); });
       for (const n in clips) {
         const c = clips[n].clone(); c.name = n;
         c.tracks = c.tracks.filter(tr => have.has(tr.name.slice(0, tr.name.lastIndexOf('.'))));
         for (const tr of c.tracks) if (/Hips\.position$/.test(tr.name)) tr.values = Float32Array.from(tr.values, v => v * k);
+        // handsStill（角色五，2026-12-13 使用者：手指翹起來）：Mixamo 沒認出 Tripo 模型分開的手指，手指骨放錯
+        //   （「中指」只有 3.5 公分、起點在食指第二節下面），任何手指動作都會扭成一團、指縫的皮被拉開
+        //   → 手指軌全拿掉：手指停在模型原本雕好的手形（自然微彎），整隻手跟著手腕動
+        if (A.handsStill) c.tracks = c.tracks.filter(t => !FING.test(t.name));
+        if (fistT.length && c.tracks.length && (blade || c.tracks.filter(t => FING.test(t.name)).length < fistT.length)) {
+          const times = c.tracks[0].times;
+          c.tracks = c.tracks.filter(t => !FING.test(t.name)).concat(fistT.map(t => { const v = new Float32Array(times.length * 4); for (let i = 0; i < times.length; i++) v.set(t.values.subarray(0, 4), i * 4); return new THREE.QuaternionKeyframeTrack(t.name, Float32Array.from(times), v); }));
+        }
         A.clips[n] = c;
       }
       if (A.kick && A.clips[A.kick.combo] && A.clips[A.kick.fin]) {   // 這個角色有自己的 12 連擊：換掉共用的拳（連段＝combo、終結技＝clashR）
@@ -790,12 +1004,16 @@ async function loadRig() {
         A.comboHits = KB ? [0, 1, 2].map(i => ({ t: (KB.cut[1] - KB.cut[0]) * i + KB.hit - KB.cut[0], side: i === 1 ? -1 : 1 })) : A.kick.hits || findPunches(A.kick.both ? both(clips[A.kick.combo]) : clips[A.kick.combo], A.kick.part || 'Foot');   // hits：自己指定每一拳打到的時間（自動找會在接縫多抓到兩下）
         A.finImpact = findImpact(clips[A.kick.fin], 'reach');
       }
+      if (A.fin && A.clips[A.fin.clip] && !(A.kick && A.clips[A.kick.fin])) {   // 只換第 12 下（前 11 下還是共用的拳）
+        A.clips.clashR = A.clips[A.fin.clip].clone(); A.clips.clashR.name = 'clashR'; A.finImpact = A.fin.finT.hit;
+      }
       if (A.kick && A.kick.slam && A.clips[A.kick.slam]) { A.clips.slamMove = A.clips[A.kick.slam].clone(); A.clips.slamMove.name = 'slamMove'; A.slamT = slamTimes(typeof RIG_CLIPS[A.kick.slam].custom === 'object' ? RIG_CLIPS[A.kick.slam].custom : FLIP_SRC, A.clips.slamMove.duration); if (A.kick.zombie && !/zslam=off/.test(location.search)) zombieSlam(A.clips.slamMove, A.base, A.kick.zombie, A.slamT); }   // 下墜重擊的三個時間點跟著該動作自己的設定
       if (A.idle && A.clips[A.idle.clip]) { const [i0, ip] = A.idle.loop || [0, A.clips[A.idle.clip].duration]; A.clips.idle = loopClip(A.clips[A.idle.clip], i0, ip, 'idle', 0.4); }   // 自己的平常姿勢（接縫用 0.4 秒融合）
       if (A.run && A.clips[A.run.clip]) {                // 這個角色有自己的跑步：直跑循環＋轉身（左、右）
         const src = A.clips[A.run.clip], [l0, lp] = A.run.loop || [0, src.duration];
-        A.clips.run = loopClip(src, l0, lp, 'run');
-        A.runRaw = findRunSpeed(loopClip(clips[A.run.clip], l0, lp, 'run'));
+        A.clips.run = loopClip(src, l0, lp, 'run', A.run.blend, undefined, A.run.yaw);   // blend：原檔頭尾本來就接得上的動作不用融合（給很小的值）
+        if (A.run.lean != null && A.run.lean !== 1) straightenHips(A.clips.run, A.run.lean);
+        A.runRaw = findRunSpeed(loopClip(clips[A.run.clip], l0, lp, 'run', A.run.blend, undefined, A.run.yaw));
       if (A.run.turn) {                             // 有轉身動作才做（Zombie Running 沒有）
         const [u0, u1] = A.run.turn;
                 A.clips.turnL = cutClip(src, u0, u1, 'turnL'); A.clips.turnR = mirrorClip(A.clips.turnL, 'turnR');
@@ -808,6 +1026,8 @@ async function loadRig() {
         A.impact = {};
         for (const [n, v] of Object.entries(A.jabs)) {
           const [src, mode] = Array.isArray(v) ? v : [v]; if (!A.clips[src]) continue;
+          const jt = A.jabT && A.jabT[n];
+          if (jt) { A.clips[n] = cutClip(A.clips[src], jt.from, jt.to, n); A.impact[n] = jt.hits[0] - jt.from; continue; }   // 指定時間的（鬥士四）：剪出 from～to 那段，命中＝第一拳
           A.clips[n] = mode === 'mirror' ? mirrorClip(A.clips[src], n) : A.clips[src].clone(); A.clips[n].name = n;
           A.impact[n] = findImpact(clips[src], 'reach');      // 左右相反只是換腳，時間一樣
           if (A.jabLeg && A.jabLeg[n]) A.jabLeg[n] = { ...A.jabLeg[n], side: kickSide(A.clips[n], A.impact[n]) };   // 哪一隻腳在踢（命中時大腿轉最多的那邊）
@@ -873,10 +1093,22 @@ function runTurn(f, M, A, r) {
   const c = A.turnYaw[Math.min(A.turnYaw.length - 1, Math.round(T.t * 30))], s = c / A.turnTotal, delta = wrap(T.to - T.from);
   Object.assign(r, { want: T.sg > 0 ? 'turnL' : 'turnR', key: 'turn' + T.id, loop: false, ts: 1, fade: 0.08, yaw: T.from + delta * s - T.sg * c });
 }
+const PICK_IDLE = 'f4pick';   // 選角亮相播完之後大家共用的站姿：Standing Idle 03 Examine
 function pickClip(f) {
   const M = f.model, m = f.move, C = rigAssets.clips, sp = Math.hypot(f.vx, f.vz);
   const r = { want: 'idle', key: 'idle', loop: true, ts: 1, startAt: 0, yaw: null, spin: false, fade: 0.15 };
   const once = (want, key, ts = 1, startAt = 0, fade = 0.06) => Object.assign(r, { want, key, loop: false, ts, startAt, fade });
+  // 選角亮相（選角畫面設 f.showPick；開發預覽：?view=character&pick=1）：
+  //   先播這個角色自己的亮相動作一次 → 播完接共用的站姿 PICK_IDLE 一直循環（2026-12-13 使用者：「四隻角色做完選角動作後就都進入這個動作」）
+  //   f.showPick 可以給數字：每換一個數字就從頭再播一次（選角時切到這個角色）
+  if (f.showPick && f.ground && f.alt && f.alt.clips) {
+    const AC = f.alt.clips, own = f.alt.pick && f.alt.pick !== PICK_IDLE && AC[f.alt.pick], id = 'pick' + (f.showPick === true ? '' : f.showPick);
+    if (f.pickId !== id) { f.pickId = id; f.pickT = 0; }
+    f.pickT += M.dt || 0;
+    const ownEnd = f.alt.pickLen ? Math.min(f.alt.pickLen, own ? own.duration - 0.3 : 0) : (own ? own.duration - 0.3 : 0);   // 有設 pickLen：只播這麼久
+    if (own && f.pickT < ownEnd) { Object.assign(r, { want: f.alt.pick, key: id, loop: false, fade: 0.2 }); return r; }
+    if (AC[PICK_IDLE]) { Object.assign(r, { want: PICK_IDLE, key: id + 'idle', loop: true, fade: 0.3 }); return r; }
+  } else if (!f.showPick) f.pickId = null;
   if (game.state === 'intro' && f.introT !== undefined) {
     if (!f.ground) Object.assign(r, { want: 'slam', key: 'intro' + game.round, loop: false, fade: 0.05, slam: 'active' });   // 往下砸
     else if (f.introT < INTRO.smash) Object.assign(r, { want: 'slam', key: 'intro' + game.round, loop: false, slam: 'recovery' });   // 落地重擊
@@ -949,16 +1181,19 @@ function pickClip(f) {
     const n = C[name] || own ? name : 'jab1', imp = own ? f.alt.impact[n] : rigAssets.impact[n] ?? 0.3, win = !own && RIG_CLIPS[n] && RIG_CLIPS[n].win;
     const dur = own ? f.alt.clips[n].duration : C[n].duration;
     const ow = own && f.alt.win && f.alt.win[n];
-    const start = ow ? ow.charge : win ? win.start : Math.max(0, imp - 0.3), follow = win ? win.end - imp : Math.min(0.4, dur - imp);
+    const jt = own && f.jabT && f.jabT[n];                // 指定時間的 J（鬥士四）：整段都播、照原速
+    const start = ow ? ow.charge : win ? win.start : jt ? 0 : Math.max(0, imp - 0.3), follow = win ? win.end - imp : jt ? dur - imp : Math.min(0.4, dur - imp);
+    const act = mv.act ?? mv.def.active, recv = mv.rec ?? mv.def.recovery;
     const elapsed = mv.phase === 'startup' ? mv.pt : lead;         // 中途接上時（例如連段）不要重播起手
     const ts1 = Math.max(1, Math.min(6, (imp - start) / Math.max(0.04, lead)));
-    const ts2 = Math.max(0.8, Math.min(3.2, follow / ((mv.def.active || 0.1) + (mv.def.recovery || 0.3))));
+    const ts2 = Math.max(0.8, Math.min(3.2, follow / ((act || 0.1) + (recv || 0.3))));
     once(n, name + mv.uid, ts1, Math.min(imp, start + elapsed * ts1), 0.09);
     // 收手動作剛好播到招式結束（打空、被擋時收招較久，動作就放慢），不會提早播完後定格
-    const rec = (mv.def.whiff && !mv.hit ? mv.def.whiff + (mv.wl || 0) : mv.def.recovery || 0.3) + (mv.extraLag || 0);
-    const left = mv.phase === 'recovery' ? rec - mv.pt : mv.phase === 'active' && mv.def.active < 5 ? mv.def.active - mv.pt + rec : null;
+    const rec = recTime(mv);
+    const left = mv.phase === 'recovery' ? rec - mv.pt : mv.phase === 'active' && act < 5 ? act - mv.pt + rec : null;
     if (ow && mv.phase !== 'startup' && mv.phase !== 'charge') r.jumpTo = imp - (ow.lead ?? 0.12);   // 放開就打中：動畫直接接到快踢到的姿勢（中間起跳的部分來不及播）
     r.atk = { left, imp, ts1, ts2, start, end: imp + follow, amp: own ? 1 : mv.def.amp || (RIG_CLIPS[n] && RIG_CLIPS[n].amp) || 1, legsOnly: !own && !!(RIG_CLIPS[n] && RIG_CLIPS[n].ampLegsOnly), jabLeg: own && f.alt.jabLeg ? f.alt.jabLeg[n] || null : null };
+    if (jt && jt.smooth && mv.hits && !JMAP_OFF) r.atk.setT = jabClipT(jt, mv, imp, dur);   // smooth（鬥士四的 J）：動畫時間直接跟著招式走（見 jabClipT）；RYZEN 的 J 照原本
   }
 }
 // 誇大攻擊動作：以待機姿勢為基準，把上半身、手臂、腿的旋轉幅度乘上 animAmp
@@ -1008,6 +1243,18 @@ function touch(M, b, pos) {
   const sv = M.sv ??= [], i = M.svN = (M.svN || 0) + 1;
   const e = sv[i - 1] ??= { b: null, q: new THREE.Quaternion(), p: new THREE.Vector3(), hasP: false };
   e.b = b; e.q.copy(b.quaternion); e.hasP = !!pos; if (pos) e.p.copy(b.position);
+}
+// 手臂往外張（繞身體的前後軸轉上臂）：鬥士四跑步時前臂的大護套不陷進燈籠褲
+const _saQ = new THREE.Quaternion(), _saR = new THREE.Quaternion(), _saI = new THREE.Quaternion(), _saV = new THREE.Vector3();
+function spreadArms(M, deg, sh = 0) {   // deg：上臂繞身體前方軸往外張（負＝往內收）；sh：鎖骨（肩膀）同一個軸轉（負＝肩膀往下壓、變窄；手臂會跟著一起轉）
+  M.model.getWorldQuaternion(_saQ); _saV.set(0, 0, 1).applyQuaternion(_saQ).normalize();   // 身體前方（模型面向 +z）
+  for (const [n, s] of [['Left', 1], ['Right', -1]]) for (const [part, d] of [['Shoulder', sh], ['Arm', deg]]) {
+    if (!d) continue;
+    const b = (M.armB ??= {})[n + part] ??= M.model.getObjectByName(`mixamorig${n}${part}`); if (!b) continue;
+    touch(M, b); b.parent.getWorldQuaternion(_saQ); _saI.copy(_saQ).invert();
+    _saR.setFromAxisAngle(_saV, s * d * Math.PI / 180);
+    b.quaternion.premultiply(_saI.multiply(_saR).multiply(_saQ));   // 世界座標的轉動換成骨頭自己的：P⁻¹ R P
+  }
 }
 function untouch(M) {
   const sv = M.sv; if (!sv) return;
@@ -1106,6 +1353,90 @@ function aimPunch(f, v, side, w) {
   touch(M, arm);
   arm.parent.getWorldQuaternion(_ap);
   arm.quaternion.premultiply(_ap).premultiply(_aq).premultiply(_ap.invert());           // 世界座標的轉動 → 換回骨頭自己的座標
+}
+// 鬥士四的 J（指定時間的 J）：動畫時間直接由「招式進行到哪」換算（2026-12-13 使用者：三下 J 要整個更流暢）
+//   原本跟其他招式一樣用「速度去追」：起手先慢後快（0.6→1.3 倍）、打中後再調速度配合收招、播完了還沒輪到下一段就停著等
+//   → 每段一慢一快、段和段之間頓一下；J3 上勾拳 2.8 倍之後突然變 1 倍。
+//   改成錨點對應：出招 ↔ 動作 0、第一拳 ↔ 命中、之後每一拳 ↔ 每一拳、收招結束 ↔ 動作結束，中間用單調三次曲線連（速度連續）
+//   打中時 J1、J2 剛好是原速（遊戲時間本來就照動作檔訂的）、J1 結束的姿勢＝J2 開始的姿勢 → 連起來是一整串
+//   jt.v0：起手一開始的速度（J3 蹲下那段快、越接近上勾拳越接近原速）。jabT 有 smooth 的才用（RYZEN 的 J 使用者看過了、照原本）。?jmap=off 回原本的做法
+const JMAP_OFF = /jmap=off/.test(location.search);
+const DRIVE_OFF = /drive=off/.test(location.search);
+// 出拳帶動：回傳 { sp：胸椎往哪轉（-1..1，正＝右拳那邊甩出去）、hp：髖部（比胸椎早開始轉）、w：出拳程度 0..1、c：蓄力程度 0..1 }
+//   起手：先往反方向扭緊（coil），出拳前 lead 秒開始甩；一段打兩拳：打完第一拳停在那邊（正好是下一拳的蓄力方向），接近下一拳時甩向另一邊
+function punchDrive(m, D) {
+  const d = m.def, S0 = (d.startup || 0) + (m.su || 0), sides = D.sides, hits = m.hits || [0], L = D.lead ?? 0.10, coil = D.coil ?? 0.45;
+  const ADV_S = 0.06, ADV_H = 0.10;   // 提前量：彈簧追目標會慢一點 → 目標提早到位，「打到的那一格」髖和胸都已經轉過去（2026-12-13 量：沒提前時打到瞬間胸椎還是 0）
+  const ramp = (t, lead) => { const x = Math.max(0, Math.min(1, 1 - t / Math.max(lead, 1e-3))); return x * x * (3 - 2 * x); };   // t：離打到還有幾秒
+  let a, b, tn;                                                                  // a：現在停在哪、b：下一拳要甩去哪、tn：離下一拳幾秒
+  if (m.phase === 'startup' || m.phase === 'charge') { a = -sides[0] * coil; b = sides[0]; tn = m.phase === 'charge' ? Infinity : S0 - m.pt; }
+  else if (m.phase === 'active') { let k = 0; while (k + 1 < hits.length && m.pt >= hits[k + 1]) k++;
+    const s = sides[Math.min(k, sides.length - 1)];
+    if (k + 1 < hits.length) { a = s * 0.7; b = sides[Math.min(k + 1, sides.length - 1)]; tn = hits[k + 1] - m.pt; } else { a = b = s; tn = 0; } }
+  else { a = b = sides[sides.length - 1] * 0.3; tn = 0; }
+  const wS = tn === Infinity ? 0 : ramp(tn - ADV_S, L), wH = tn === Infinity ? 0 : ramp(tn - ADV_H, L), wind = m.phase === 'startup' || m.phase === 'charge';
+  // 伸手（D.reach）：每一拳快打到時那隻手往前伸（提前 0.04 秒到位）、打到後停 0.05 秒再用 0.10 秒收回；左右手各自算（rl、rr：0～1）
+  let rl = 0, rr = 0;
+  if (D.reach) {
+    const add = (s, v) => { if (s < 0) rl = Math.max(rl, v); else rr = Math.max(rr, v); };
+    const fall = e => { const x = Math.max(0, Math.min(1, (e - 0.05) / 0.10)); return 1 - x * x * (3 - 2 * x); };
+    if (m.phase === 'startup') add(sides[0], ramp(S0 - m.pt - 0.04, 0.09));
+    else if (m.phase === 'active') { let k = 0; while (k + 1 < hits.length && m.pt >= hits[k + 1]) k++;
+      add(sides[Math.min(k, sides.length - 1)], fall(m.pt - hits[k]));
+      if (k + 1 < hits.length) add(sides[Math.min(k + 1, sides.length - 1)], ramp(hits[k + 1] - m.pt - 0.04, 0.09)); }
+    else if (m.phase !== 'charge') add(sides[sides.length - 1], fall((m.act ?? d.active) - hits[hits.length - 1] + m.pt));
+  }
+  return { sp: a + (b - a) * wS, hp: a + (b - a) * wH, w: Math.max(D.hold || 0, wind ? wS : m.phase === 'active' ? 1 : 0.2), c: wind ? 1 - wS : 0, rl, rr };   // hold：起手、收招時也至少壓在前面這麼多（連按時不回正）
+}
+// 對手離多遠 → 0（近）～1（判定最遠）；前面沒人＝0.5。平滑過，對手被打退時不會跳
+function driveFar(f, F, dt) {
+  const M = f.model, o = f.opp; let t = 0.5;
+  if (o && !(o.dead > 0) && !o.out) t = Math.max(0, Math.min(1, (Math.hypot(o.x - f.x, o.z - f.z) / CHAR_SCALE - F.near) / (F.far - F.near)));
+  M.driveFar ??= t; sdamp(M, 'driveFar', t, 0.08, dt); return M.driveFar;
+}
+// 伸手打到人：出拳那隻手的手腕往前推（手臂兩節 IK：手肘伸直到剛好、上臂帶過去、手掌角度不變），推到對手身上為止；前面沒人就伸固定的長度
+const _rT = { p: new THREE.Vector3(), q: new THREE.Quaternion() }, _rd = new THREE.Vector3(), _rp = new THREE.Vector3(), _ro = new THREE.Vector3();
+function reachPunch(f, dv, D, dt) {
+  const M = f.model; M.reachL ??= 0; M.reachR ??= 0;
+  sdamp(M, 'reachL', dv ? dv.rl : 0, 0.03, dt); sdamp(M, 'reachR', dv ? dv.rr : 0, 0.03, dt);
+  if (D && D.reach) M.reachCfg = D.reach;
+  const R = M.reachCfg; if (!R || (M.reachL < 0.01 && M.reachR < 0.01)) return;
+  const bn = n => (M.bones ??= {})[n] ??= M.model.getObjectByName('mixamorig' + n);
+  f.mesh.updateMatrixWorld(true); f.mesh.getWorldPosition(_rp);
+  f.mesh.getWorldDirection(_rd); _rd.y = 0; if (_rd.lengthSq() < 1e-6) return; _rd.normalize();
+  const o = f.opp; let dist = Infinity;
+  if (o && o.mesh && !(o.dead > 0) && !o.out) { o.mesh.getWorldPosition(_ro); const dx = _ro.x - _rp.x, dz = _ro.z - _rp.z, d = Math.hypot(dx, dz);
+    if (d > 0.05 && (dx * _rd.x + dz * _rd.z) / d > 0.6 && Math.abs(_ro.y - _rp.y) < 0.9 && d < 2.6 * CHAR_SCALE) { dist = d; _rd.set(dx / d, 0, dz / d); } }
+  for (const side of [-1, 1]) {
+    const w = side < 0 ? M.reachL : M.reachR; if (w < 0.01) continue;
+    const S = side < 0 ? 'Left' : 'Right', arm = bn(S + 'Arm'), fore = bn(S + 'ForeArm'), hand = bn(S + 'Hand'); if (!arm || !fore || !hand) continue;
+    hand.getWorldPosition(_rT.p); hand.getWorldQuaternion(_rT.q);
+    const along = (_rT.p.x - _rp.x) * _rd.x + (_rT.p.z - _rp.z) * _rd.z;
+    const need = dist < Infinity ? dist - R.body * CHAR_SCALE - along : R.air * CHAR_SCALE;
+    const ext = Math.max(0, Math.min(R.max * CHAR_SCALE, need)) * w; if (ext < 0.005) continue;
+    _rT.p.addScaledVector(_rd, ext);
+    touch(M, arm); touch(M, fore); touch(M, hand);
+    legIK(arm, fore, hand, _rT);
+  }
+}
+function jabClipT(jt, mv, imp, dur) {
+  const d = mv.def, S0 = (d.startup || 0) + (mv.su || 0), act = mv.act ?? d.active;
+  const tau = mv.phase === 'startup' ? mv.pt : mv.phase === 'active' ? S0 + mv.pt : S0 + act + mv.pt;
+  const X = [0, S0], Y = [0, imp];
+  for (let i = 1; i < mv.hits.length; i++) { X.push(S0 + mv.hits[i]); Y.push(imp + mv.hits[i]); }   // 一段裡的第二拳：遊戲時間和動作時間間隔一樣
+  X.push(Math.max(X[X.length - 1] + 0.02, S0 + act + recTime(mv))); Y.push(dur);
+  const n = X.length, sec = [], tan = [];
+  for (let i = 0; i < n - 1; i++) sec.push((Y[i + 1] - Y[i]) / (X[i + 1] - X[i]));
+  for (let i = 0; i < n; i++) {
+    if (i === 0) tan.push(Math.min(jt.v0 ?? sec[0], 3 * sec[0]));
+    else if (i === n - 1) tan.push(sec[n - 2]);
+    else tan.push(sec[i - 1] > 0 && sec[i] > 0 ? 2 * sec[i - 1] * sec[i] / (sec[i - 1] + sec[i]) : 0);   // 調和平均：單調、不會衝過頭
+  }
+  if (tau <= 0) return 0;
+  if (tau >= X[n - 1]) return dur;
+  let k = 0; while (k < n - 2 && tau > X[k + 1]) k++;
+  const h = X[k + 1] - X[k], t = (tau - X[k]) / h, t2 = t * t, t3 = t2 * t;
+  return (2 * t3 - 3 * t2 + 1) * Y[k] + (t3 - 2 * t2 + t) * h * tan[k] + (-2 * t3 + 3 * t2) * Y[k + 1] + (t3 - t2) * h * tan[k + 1];
 }
 // 動作銜接用：記下每一根骨頭的姿勢（切換動作時從這個姿勢過渡），以及過渡中的混合
 const BLEND_K = 1.25;                    // 過渡時間的倍率（相對於原本設定的淡入時間）
@@ -1264,7 +1595,8 @@ export function updateModel(f, dt, spinX, spinY) {
     for (let i = 1; i < map.length; i++) if (r.climb <= map[i][0]) { const [p0, t0] = map[i - 1], [p1, t1] = map[i]; t = t0 + (t1 - t0) * (r.climb - p0) / (p1 - p0); break; }
     M.cur.time = Math.min(t, M.cur.getClip().duration - 0.01); M.cur.timeScale = 0;
   }
-  if (r.atk) {                                                            // 攻擊：起手快、收招配合招式時間，播到收手的位置就停住
+  if (r.atk && r.atk.setT != null) { M.cur.time = r.atk.setT; M.cur.timeScale = 0; }   // 鬥士四的 J：動畫時間由招式時間換算好了
+  else if (r.atk) {                                                       // 攻擊：起手快、收招配合招式時間，播到收手的位置就停住
     const a = M.cur;
     const fit = r.atk.left != null ? Math.max(0.3, Math.min(3.2, (r.atk.end - a.time) / Math.max(0.03, r.atk.left))) : r.atk.ts2;
     M.atkTs = (M.atkKey === M.key ? M.atkTs : fit) + (fit - (M.atkKey === M.key ? M.atkTs : fit)) * Math.min(1, dt * 18);   // 速度平滑變化（打中後收招變短時不會突然加速）
@@ -1291,6 +1623,7 @@ export function updateModel(f, dt, spinX, spinY) {
   M.mixer.update(dt);
   exaggerate(f, dt);
   if (M.jabLeg && M.jabLeg.cap && M.jabLeg.side) { capKick(f, M.jabLeg, 1); if (M.jabLeg.clear) clearKick(f, M.jabLeg); }   // 一開始就全壓（迴旋踢起腳很快，等平滑進來腳已經踢到頂）；在記錄姿勢之前：切換動作時從壓低後的姿勢過渡，腿不會彈上去
+  if (M.key === 'run' && f.alt && f.alt.run && (f.alt.run.arms || f.alt.run.shoulders)) spreadArms(M, f.alt.run.arms || 0, f.alt.run.shoulders || 0);   // 在記錄姿勢之前：切換動作時跟著平滑過渡
   blendPose(M, dt);                       // 從切換前的姿勢平滑過渡過來，並記下這一幀的基本姿勢
   // 身體朝向：跑步和翻滾時轉向移動方向，其他時候面向對手
   let target = r.yaw === null ? 0 : r.yaw - f.yaw;
@@ -1308,7 +1641,11 @@ export function updateModel(f, dt, spinX, spinY) {
   const ka = !kf && !f.kickCombo && game.clash && game.clash.a === f && game.clash.anim ? game.clash.aim : null;   // 連段的每一拳：轉腰、送肩、重心往前
   if (ka) { const w = Math.max(0, Math.min(1, ka.w)), coil = -(ka.next || ka.side) * 0.2; pwT = coil + (ka.side * 0.5 - coil) * w; plT = -0.05 + 0.3 * w; }   // 沒出拳時往反方向蓄（扭緊），出拳時整個甩出去
   // 一般招式的重心移動：起手時身體先往後收一點，出招的瞬間往前壓，收招時回正（空中、旋轉的招式不套用）
-  const gm = !cm && !kf && !ka && r.atk && f.move && f.ground && !r.spin && f.move.id !== 'slam' ? f.move : null;
+  const DV = f.alt && f.alt.drive, dm = !DRIVE_OFF && DV && !cm && !kf && !ka && f.move && DV[f.move.id] && f.ground ? f.move : null;   // 出拳帶動（鬥士四的 J、L）：髖 → 胸椎 → 手
+  const dv = dm ? punchDrive(dm, DV[dm.id]) : null;
+  const farK = dv && DV[dm.id].far ? driveFar(f, DV[dm.id].far, dt) : 0;
+  if (dv) { const D = DV[dm.id], ln = D.far ? D.lean + (D.far.lean - D.lean) * farK : D.lean; pwT = dv.sp * D.spine; plT = ln * dv.w - 0.04 * dv.c; }
+  const gm = !dm && !cm && !kf && !ka && r.atk && f.move && f.ground && !r.spin && f.move.id !== 'slam' && !(f.move.noLean && !JMAP_OFF) ? f.move : null;   // noLean（鬥士四的 J）：不套起手後仰、出拳前傾（每段一前一後 → 身體前後晃；動作檔自己有身體的動作）
   if (gm) { const heavy = gm.id === 'strong' ? 1.6 : gm.id === 'jab3' || gm.id === 'dash' ? 1.25 : 1; plT = (gm.phase === 'startup' || gm.phase === 'charge' ? -0.07 : gm.phase === 'active' ? 0.17 : 0.05) * heavy; }
   const fast = cm || ka || gm ? 30 : kf ? (kf.t < FIN_WIND ? 7 : 34) : 9;
   // 發力線：腳蹬地 → 髖部先轉 → 腰和肩膀跟上 → 手臂最後出去。所以髖部反應最快，脊椎慢半拍
@@ -1321,15 +1658,16 @@ export function updateModel(f, dt, spinX, spinY) {
   else if (kf) { const wind = kf.t < FIN_WIND; fwdT = wind ? -0.08 : 0.13; dropT = wind ? 0.11 : 0.03;
     stepT[1] = wind ? -0.1 : 0.14; stepT[0] = wind ? 0.03 : 0; sideT = wind ? -0.04 : 0.05; stepDur = wind ? 0.22 : FIN_SNAP + 0.04; }   // 終結技：右腳先往後撤一步蓄力，灌出去時大步踏進去
   else if (f.finHold > 0.25 && !f.kickCombo) { fwdT = 0.13; dropT = 0.03; stepT[1] = 0.14; sideT = 0.05; }
+  if (dv) { const D = DV[dm.id], fw = D.far ? D.fwd + (D.far.fwd - D.fwd) * farK : D.fwd; hipT = dv.hp * D.hip; fwdT = fw * dv.w - 0.03 * dv.c; dropT = D.drop * dv.c + 0.012 * dv.w; }   // 髖部比胸椎早轉；蓄力時坐低、往後，出拳時往前送
   if (![pwT, hipT, plT, fwdT, dropT, sideT].every(Number.isFinite)) {      // 防護：目標值壞掉就當成不動
     if (!updateModel.warned) { updateModel.warned = true; const k = game.clash || {}; console.warn('body targets invalid', JSON.stringify({ pwT, hipT, plT, fwdT, dropT, sideT, aim: k.aim, animT: k.animT, lastT: k.lastT, lastSide: k.lastSide, seq: k.seq, rest: k.rest, fin: k.fin, finHold: f.finHold, who: f === player ? 'player' : 'cpu' })); }
     pwT = hipT = plT = fwdT = dropT = sideT = 0;
   }
   if (!f.ground) { stepT[0] = stepT[1] = 0; sideT = 0; }                  // 在空中不踏步
-  const legs = !!(ka || kf || (f.finHold > 0 && !f.kickCombo));                             // 這一幀要不要帶動下半身
+  const legs = !!(ka || kf || dv || (f.finHold > 0 && !f.kickCombo));                             // 這一幀要不要帶動下半身
   // 用彈簧追目標（起步柔、收尾穩，速度連續），髖部 → 脊椎一路傳上去才會順，不會一格一格地跳
   const slow = kf && kf.t < FIN_WIND;                                     // 終結技蓄力：慢慢扭緊
-  const stHip = legs ? (slow ? 0.22 : 0.05) : 1.6 / fast, stSp = legs ? (slow ? 0.26 : 0.075) : 1.6 / fast;
+  const stHip = dv ? 0.035 : legs ? (slow ? 0.22 : 0.05) : 1.6 / fast, stSp = dv ? 0.05 : legs ? (slow ? 0.26 : 0.075) : 1.6 / fast;   // 出拳帶動（dv）：一段 0.17 秒打一拳，彈簧要快
   for (const n of ['punchTw', 'spineTw', 'punchLean', 'hipFwd', 'hipDrop', 'hipSide']) M[n] ??= 0;
   sdamp(M, 'punchTw', hipT, stHip, dt);                                   // 髖部：最早
   sdamp(M, 'spineTw', pwT, stSp, dt);                                     // 脊椎：跟在髖部後面
@@ -1398,6 +1736,7 @@ export function updateModel(f, dt, spinX, spinY) {
   lookAtOpp(f, M.lookK);
   // 瞄準要在身體都轉完之後做：最後才把出拳的手臂對準對手的臉
   if (!f.kickCombo && game.clash && game.clash.a === f && game.clash.aim && game.clash.aim.w > 0.01) aimPunch(f, game.clash.v, game.clash.aim.side, game.clash.aim.w);
+  if ((dv && DV[dm.id].reach) || M.reachL > 0.01 || M.reachR > 0.01) reachPunch(f, dv && DV[dm.id].reach ? dv : null, dm ? DV[dm.id] : null, dt);   // 伸手：也在身體都轉完之後
   if (M.wv) climbArms(f, dt);              // 爬上平台：身體挪開了，抓著邊緣的手留在原處（手臂 IK）
   if (!CLIMB_FIX_OFF && (f.ledge || M.legFix)) climbLegs(f, dt);   // 爬上平台：小腿、腳不穿進平台（腿部 IK）
   if (!SOLE_OFF) soleFloor(f);            // 鞋底貼地：腳陷進墊子的話把腳抬上來（見 soleFloor）
@@ -1405,4 +1744,30 @@ export function updateModel(f, dt, spinX, spinY) {
 }
 
 // 開始載入角色（bindModel 之後在 sumo.html 原本的位置呼叫）
+// ?prewarm：開場頁在電梯時就在背景開比賽頁；角色等外層傳來（sumo.html 收到 set-fighters 時呼叫 setFighters）
+export const PREWARM = new URLSearchParams(location.search).has('prewarm');
+let gateOpen = null; const FIGHTER_GATE = PREWARM ? new Promise(r => { gateOpen = r; }) : null;
+const PICKABLE = ['fighter1', 'fighter2', 'fighter3', 'fighter4', 'fighter5'], PRE_ALTS = {};
+export const PRELOAD = { fighters: !PREWARM };   // ?prewarm：四隻角色都先讀好了沒
+// 讀一隻角色的模型、零件、馬尾（還沒套到人身上；動作、材質在後面處理）
+async function loadAlt(loader, spec) {
+  const A = { file: spec.file, size: spec.size, base: await loader.loadAsync(`assets/${spec.file}.fbx`) };
+  if (spec.geo && !/apgeo=off/.test(location.search)) await swapGeo(A.base, spec.geo);
+  if (spec.file === 'fighter2' || spec.file === 'fighter3') A.parts = await new GLTFLoader().loadAsync(`assets/${spec.file}_parts.glb`);   // 硬零件：盔甲、刀、馬尾（名稱裡寫著要掛的骨頭）
+  if (spec.ring) A.ringGltf = await new GLTFLoader().loadAsync(spec.ring.file);   // 角色五背後的青銅圓環（fighters/fighter5/ring.js）
+  if (spec.tail) A.tailGltf = await new GLTFLoader().loadAsync(spec.tail.file);   // RYZEN 的長馬尾（fighters/fighter2/ryzenTail.js）
+  return A;
+}
+// 先下載這隻角色會用到的貼圖（只下載壓縮檔，跟 attachModel 用同一套名稱規則；選好角色、套上去時才解碼）
+//   decode＝true：選好角色了，直接開始在背景解碼（f1Tex），不用等套模型時才開始
+function preTex(A, decode = false) {
+  if (!A || !/^fighter/.test(A.file)) return;
+  const get = decode ? f1Tex : f1TexFetch;
+  A.base.traverse(o => { if (!o.isMesh) return;
+    const src = Array.isArray(o.material) ? o.material[0] : o.material; if (!src || !src.map) return;
+    for (const m of [o.material].flat()) { const { ver, k, tp } = matInfo(m.name);
+      if (ver === '5' || ver === '6' || ver === '7' || ver === '9') get(`${tp}_basecolor`);
+      if (k) { get(`${tp}_normal`); get(`${tp}_orm`); } } });
+}
+export function setFighters(c, f) { CHAR_MODE = c; FOE_MODE = f; P_SPEC = CHAR_SPEC[c] || null; C_SPEC = CHAR_SPEC[f] || null; if (gateOpen) gateOpen(); }
 export function initModel() { if (CHAR_MODE === 'box') loadDone.rig = true; else loadRig(); }

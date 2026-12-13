@@ -3,6 +3,7 @@
 //   最外圈一條很亮的邊（亮到被泛光抓到，有一點發光）；頭往前掃、尾巴慢慢淡掉
 //   形狀跟著招式：半徑＝招式的距離（reach）、掃過的角度＝招式的判定角度（arc）；輕拳橫掃、重擊斜劈、空中招整圈、上升技往上、下墜往下
 //   使用者 2026-12-06：這個特效不受美術規範限制
+import { stripeFire } from '../fighters/fighter5/stripes.js';
 import * as THREE from 'three';
 import { P } from '../game/params.js';
 import { glowAdd, glowRelease } from './glow.js';
@@ -142,6 +143,7 @@ export const slashVfxLive = vlive;                              // 除錯用
 
 // 出招的瞬間呼叫：f 出招的人、id 招式、charge 0～1 蓄力
 export function slashFx(f, id, def, charge = 0) {
+  stripeFire(f, charge);                                           // 角色五：藍紋跟著出手亮（fighters/fighter5/stripes.js；跟刀光開關無關）
   const K = P.slash ?? 1; if (K <= 0.001) return;
   if (VFX) { const s = SHAPE[id]; if (vfxAssets && s && def) vfxSpawn(f, id, s, def, charge); return; }
   if (f.heavy) return;                                             // 鬥士一不用舊月牙（2026-12-07 舊的抹痕 fx/smudge.js 已拿掉，改試新刀光 ?slash=）

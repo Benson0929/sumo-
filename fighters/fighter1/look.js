@@ -103,11 +103,14 @@ export function f1Cavity(geo) {
 export function f1Look(mat, kind, f) {
   mat.envMap = f1Env(); mat.envMapIntensity = P.f1Env; mat.userData.f1Kind = kind;
   const uKind = { value: kind };   // 0 身體＋短褲、1 臉、2 圍兜、3 帽子
+  const uNoBlk = { value: mat.userData.noBlk ? 1 : 0 };
+  const PT = mat.userData.paint || null;   // 角色五：藍紋 { map 遮罩貼圖（白＝顏料）, glow 亮度（每隻鬥士自己一份）, col 顏色 }（fighters/fighter5/stripes.js）   // 1＝很暗的顏色不當成黑皮革（RYZEN 的黑褲是布，不要亮光漆）
   const S = f.f1sh;
   mat.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, F1U, { uKind, uShMap: S.uShMap, uShMat: S.uShMat, uShK: S.uShK });
+    Object.assign(sh.uniforms, F1U, { uKind, uNoBlk, uShMap: S.uShMap, uShMat: S.uShMat, uShK: S.uShK });
     sh.vertexShader = 'varying vec3 vF1W; attribute float aCav; varying float vCav; varying vec3 vObjP;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  vF1W = (modelMatrix * vec4(transformed, 1.0)).xyz; vCav = aCav; vObjP = position;');
-    sh.fragmentShader = `uniform float uOil, uSss, uSheen, uLeather, uRim, uFill, uKind, uShK; uniform vec3 uRimDir, uFillDir, uRimCol, uFillCol;
+    if (PT) Object.assign(sh.uniforms, { uPaintMap: { value: PT.map }, uPaintGlow: PT.glow, uPaintCol: { value: PT.col }, uObjM: { value: PT.objM || 1 } });
+    sh.fragmentShader = (PT ? '#define F1_PAINT\nuniform sampler2D uPaintMap; uniform float uPaintGlow, uObjM; uniform vec3 uPaintCol;\n' : '') + `uniform float uOil, uSss, uSheen, uLeather, uRim, uFill, uKind, uShK, uNoBlk; uniform vec3 uRimDir, uFillDir, uRimCol, uFillCol;
       uniform sampler2D uShMap; uniform mat4 uShMat; varying vec3 vF1W; varying float vCav; uniform float uCav;
       varying vec3 vObjP; uniform float uVein, uPore, uHatRed; float f1VeinM;
       float f1h3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -184,23 +187,53 @@ export function f1Look(mat, kind, f) {
         vec3 g = sign(det) * (dH.x * R1 + dH.y * R2);
         normal = normalize(abs(det) * normal - g);
         diffuseColor.rgb *= 1.0 - f1VeinM * uVein * vec3(0.10, 0.16, 0.10);   // 血管：皮下透出一點點偏冷的暗色
-      }`)
+      }
+      #ifdef F1_PAINT
+      {   // 角色五：毛孔（遮罩：紅＝顏料、綠＝布料，這兩種地方沒有毛孔）
+        vec2 pmk = texture2D(uPaintMap, vMapUv).rg;
+        vec3 c0 = diffuseColor.rgb; float L0 = dot(c0, vec3(0.2126, 0.7152, 0.0722)), rg0 = c0.r / (c0.g + 1e-3);
+        float sk = smoothstep(1.2, 1.5, rg0) * smoothstep(0.01, 0.04, L0) * (1.0 - max(pmk.r, pmk.g));
+        vec3 pp = vObjP * uObjM;                                         // 公尺
+        float fw = length(fwidth(pp));                                   // 一個像素蓋住幾公尺
+        sk *= 1.0 - smoothstep(0.0005, 0.0014, fw);
+        if (sk > 0.001) {
+          float H = -sk * (f1n3(pp * 800.0) * 0.00009 + f1n3(pp * 2100.0) * 0.00004) * uPore;
+          vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), R1 = cross(sy, normal), R2 = cross(normal, sx);
+          float det = dot(sx, R1); vec2 dH = vec2(dFdx(H), dFdy(H));
+          normal = normalize(abs(det) * normal - sign(det) * (dH.x * R1 + dH.y * R2));
+        }
+      }
+      #endif`)
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
       {
         vec3 c = diffuseColor.rgb; float L = dot(c, vec3(0.2126, 0.7152, 0.0722));
         float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b)), sat = (mx - mn) / (mx + 1e-4), rg = c.r / (c.g + 1e-3);
         f1Lea = smoothstep(3.5, 6.0, rg) * smoothstep(0.55, 0.8, sat);
         f1Skin = smoothstep(1.25, 1.6, rg) * (1.0 - smoothstep(3.0, 4.5, rg)) * smoothstep(0.015, 0.05, L);
-        f1Blk = (1.0 - smoothstep(0.012, 0.035, L)) * (1.0 - smoothstep(0.35, 0.6, sat));
+        f1Blk = (1.0 - smoothstep(0.012, 0.035, L)) * (1.0 - smoothstep(0.35, 0.6, sat)) * (1.0 - uNoBlk);
         f1Clo = (1.0 - smoothstep(0.18, 0.4, sat)) * smoothstep(0.05, 0.16, L);
         if (uKind > 0.5 && uKind < 1.5) { f1Lea = 0.0; f1Blk = 0.0; f1Clo *= 0.3; }      // 臉：鬍子不要亮光
-        if (uKind > 1.5 && uKind < 4.5) f1Skin = 0.0;                                  // 5 = 衣服裡露出來的脖子、手：照樣套皮膚效果                                                 // 圍兜、帽子沒有皮膚
+        if (uKind > 1.5 && uKind < 4.5) f1Skin = 0.0;
+        #ifdef F1_PAINT
+        vec2 pmc = texture2D(uPaintMap, vMapUv).rg; float pm = pmc.r, cl = pmc.g;   // 角色五：紅＝藍色顏料、綠＝布料（短褲、纏布）
+        f1Skin *= 1.0 - max(pm, cl); f1Lea *= 1.0 - cl; f1Blk *= 1.0 - cl; f1Clo = max(f1Clo * (1.0 - cl), cl);
+        #endif                                  // 5 = 衣服裡露出來的脖子、手：照樣套皮膚效果                                                 // 圍兜、帽子沒有皮膚
         material.clearcoat = clamp(f1Skin * uOil * 0.55 + f1Lea * uLeather + f1Blk * uLeather * 0.6, 0.0, 1.0);
         material.clearcoatRoughness = mix(0.38, 0.2, f1Lea + f1Blk * 0.5);
         material.roughness = clamp(material.roughness * (1.0 - 0.25 * f1Skin * uOil), 0.06, 1.0);
         material.sheenColor = f1Skin * vec3(0.6, 0.16, 0.1) * uSss + f1Clo * vec3(0.85, 0.83, 0.8) * uSheen;
         material.sheenRoughness = mix(0.45, 0.85, f1Clo);
         totalEmissiveRadiance += f1Skin * uSss * diffuseColor.rgb * vec3(0.16, 0.04, 0.025);   // 皮膚暗面的紅潤（光在皮下散開的感覺）
+        #ifdef F1_PAINT
+        {
+          // 油光只在貼圖標成油光的地方（額頭、鼻樑、顴骨、頭頂：粗糙度貼圖在那裡比較低），其他皮膚只留淡淡一層（2026-12-13 使用者：要真實、不要整片油亮）
+          material.clearcoat *= mix(0.3, 1.0, 1.0 - smoothstep(0.3, 0.5, material.roughness));
+          material.roughness = mix(material.roughness, max(material.roughness, 0.85), pm);   // 藍色顏料：霧面
+          material.roughness = mix(material.roughness, max(material.roughness, 0.9), cl);    // 布料：霧面棉布（使用者：現在太油亮）
+          material.clearcoat *= (1.0 - pm) * (1.0 - cl);
+          totalEmissiveRadiance += uPaintCol * (pm * uPaintGlow);                              // 出手時發光（fighters/fighter5/stripes.js）
+        }
+        #endif
       }`)
       .replace('#include <opaque_fragment>', `{
         vec3 V = normalize(vViewPosition); float nv = clamp(dot(normal, V), 0.0, 1.0);
@@ -212,13 +245,43 @@ export function f1Look(mat, kind, f) {
       }
       #include <opaque_fragment>`);
   };
-  mat.customProgramCacheKey = () => 'f1look';
+  mat.customProgramCacheKey = () => PT ? 'f1look_paint' : 'f1look';
 }
 // 第一個鬥士的凹凸／粗糙度貼圖（glTF 格式：綠色＝粗糙度、藍色＝金屬度）
 const _f1Tex = {};
+// 2026-12-13 ?prewarm（選角時先載入比賽）：貼圖改在背景執行緒解碼（createImageBitmap），不卡畫面。
+//   實測：選好角色後第一次畫角色，上傳貼圖卡 1.8 秒，大多是 4096 貼圖在主執行緒解碼。
+//   電梯時只先下載壓縮檔（f1TexFetch，四隻約 40 MB）；選好角色才解碼那兩隻（解碼後一張 4096 貼圖 64 MB，四隻都解碼太多）
+//   結果跟一般讀圖一樣：解碼時先上下翻（＝一般讀圖的 flipY）、不做色彩轉換（貼圖內嵌的是 sRGB，轉了也一樣）
+const BITMAP = new URLSearchParams(location.search).has('prewarm') && typeof createImageBitmap === 'function';
+const _blob = {}, _pend = new Set();
+const texUrl = name => /\.(png|jpg|webp)$/.test(name) ? `assets/${name}` : `assets/${name}.jpg`;   // 沒寫副檔名＝jpg；遮罩這類不能失真的用 png（2026-12-13 角色五：JPG 把紅綠兩種標記混在邊緣）
+export function f1TexFetch(name) {
+  if (!BITMAP || _blob[name]) return;
+  _blob[name] = fetch(texUrl(name)).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); });
+  _blob[name].catch(() => {});
+}
 export function f1Tex(name) {
   if (_f1Tex[name]) return _f1Tex[name];
-  const t = new THREE.TextureLoader().load(`assets/${name}.jpg`);
+  let t;
+  if (BITMAP) {
+    t = new THREE.Texture(); t.flipY = false;
+    f1TexFetch(name);
+    const p = _blob[name].then(b => createImageBitmap(b, { imageOrientation: 'flipY', colorSpaceConversion: 'none', premultiplyAlpha: 'none' }))
+      .then(bmp => { t.image = bmp; t.needsUpdate = true; })
+      .catch(err => new Promise(res => {   // 背景解碼失敗：改回一般讀圖
+        console.warn('[prewarm] 背景解碼失敗，改用一般讀圖', name, err);
+        new THREE.ImageLoader().load(texUrl(name), img => { t.image = img; t.flipY = true; t.needsUpdate = true; res(); }, undefined, () => res());
+      }));
+    _pend.add(p); p.finally(() => _pend.delete(p));
+  } else t = new THREE.TextureLoader().load(texUrl(name));
   t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4;
   return (_f1Tex[name] = t);
+}
+// 背景解碼中的貼圖都好了（最多等 ms 毫秒）
+export function f1TexReady(ms = 8000) { return Promise.race([Promise.all([..._pend]), new Promise(r => setTimeout(r, ms))]); }
+// ?prewarm：先下載的四隻角色貼圖，沒選到的丟掉
+export function f1TexDrop(prefix) {
+  for (const n in _f1Tex) if (n.startsWith(prefix)) { _f1Tex[n].dispose(); delete _f1Tex[n]; }
+  for (const n in _blob) if (n.startsWith(prefix)) delete _blob[n];
 }

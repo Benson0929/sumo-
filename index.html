@@ -251,7 +251,7 @@ import { ai, updateAI, bindAI } from './game/ai.js';
 // 教學：第一次打開網頁時照著指示把每個動作做一次（可以跳過） → ui/tutorial.js
 import { ROLL_A_LAG, ROLL_A_FROM, TUT_STEPS, beginTutorial, endTutorial, renderTut, stepTutorial, tut, tutWanted, bindTutorial } from './ui/tutorial.js';
 // 第一個鬥士的材質與光：皮膚、帽子、圍兜的著色、凹凸、自己的影子 → fighters/fighter1/look.js
-import { F1U, f1Cavity, f1Env, f1Look, f1ShadowSetup, f1Tex, renderF1Shadows, syncF1, bindF1Look } from './fighters/fighter1/look.js';
+import { F1U, f1Cavity, f1Env, f1Look, f1ShadowSetup, f1Tex, f1TexReady, renderF1Shadows, syncF1, bindF1Look } from './fighters/fighter1/look.js';
 // 可調參數與比賽規則：物理、量表、招式數值（DEFAULTS＝預設值，P＝目前值，調整面板會改 P） → game/params.js
 import { AIR_COUNTER_V, BEAR_K, BODY_R, CAM_Y_MAX, CAM_Y_MIN, CLASH_NEED, CLASH_STARTUP, CLASH_STOP, CLASH_TIME, CLIMB_DUR, DEFAULTS, EDGE_HOLD, FIN_SNAP, FIN_WIND, GAUGE_COLS, GAUGE_DECAY, GAUGE_MAX, GAUGE_REST, GAUGE_ROWS, GAUGE_STEP, GROUPS, HANG_OFF, INTRO, LEDGE_Y, MAX_FALL, MOVES, OFF_AIR, OFF_FALL, P, PARRY_CPU, PARRY_DMG, PARRY_HOP, PARRY_MISS, PARRY_PEAK, PARRY_PUSH, PARRY_RISE, PARRY_SKIP, PARRY_STUN, PARRY_WIN, ROW_PTS, UNDER, UNDER_ON, VIEW_Q, addDamage, gaugeRow, outOfBounds, sz, bindParams } from './game/params.js';
 // HUD：比賽畫面上的名字卡、量表格子、計時 → ui/hud.js
@@ -290,7 +290,7 @@ import { game, msgEl, resetFighter, startMatch, updateGame, bindMatch } from './
 // 暫停畫面、幀數表、鏡頭按鍵、調整面板（滑桿）、鏡頭高度軌 → ui/pause.js
 import { cameraKeys, framesOpen, paused, resize, setPaused, toggleFrames, bindPause, initPause } from './ui/pause.js';
 // 骨架人物：載入 Mixamo 模型與動作、套到選手身上，每格更新姿勢（誇張化、出拳瞄準、看對手、腳步 IK、翹小指） → fighters/_common/model.js
-import { CHAR_MODE, CHAR_SPEC, CONTACT, FOE_MODE, HITANIM, updateModel, bindModel, initModel } from './fighters/_common/model.js';
+import { CHAR_MODE, CHAR_SPEC, CONTACT, FOE_MODE, HITANIM, updateModel, bindModel, initModel, PREWARM, PRELOAD, setFighters } from './fighters/_common/model.js';
 // 場景：渲染器、燈光、擂台平台與榻榻米、光之盒、黑色鏡面地板、後製（泛光、畫面質感） → match/arena.js
 import { BOX, CAM_AZIM, FLOOR, FX_GLOW, applyLighting, bloomPass, boxCol, buildLightBox, buildMats, buildSlab, camera, composer, diag, draw, edgeDist, edgeInfo, fill, floorApply, floorFit, fromUV, hemi, heriMat, loadTatami, makeHeriTex, platScreenW, platform, platformVisual, postActive, renderer, rhombus, scene, screenDir, sizeComposer, spot, stepFilmFx, targetPR, toU, toV, updateCamBase } from './match/arena.js';
 // 兩位選手：方塊人身體（模型載入前或沒有模型時用）、每位選手的狀態資料（位置、速度、量表、出招…） → fighters/_common/fighters.js
@@ -379,6 +379,24 @@ startMatch();
 // 角色模型：開始載入
 bindModel({ CHAR_VIEW, cpu, fighters, platform, player, edgeDist });
 initModel();
+// 2026-12-13 ?prewarm（opening.html?select 在電梯時就在背景開這頁，看不見）：角色以外的東西（程式、擂台、扛擂台的人、神像、動作包）先載好；
+//   選好角色、鏡頭放大完 → 外層傳 set-fighters，這時才讀兩隻角色 → 預熱完傳 match-ready → 外層淡入這頁時傳 match-go 才開打
+const PRE = { set: false, sent: false, ready: false, go: false, warmed: false };
+const toParent = msg => { if (window.parent !== window) window.parent.postMessage(msg, location.origin); };
+if (PREWARM) {
+  document.getElementById('loading').style.display = 'none';   // 露出來的時候已經載好，不需要載入畫面
+  addEventListener('message', e => {
+    if (e.origin !== location.origin || !e.data) return;
+    const d = e.data;
+    if (d.sumo === 'set-fighters' && !PRE.set && CHAR_SPEC[d.char] && CHAR_SPEC[d.foe]) {
+      PRE.set = true; loadDone.t0 = performance.now();
+      history.replaceState(null, '', 'sumo.html?char=' + d.char + '&foe=' + d.foe);   // 之後重新整理、比賽裡換角色都照一般網址
+      pickSel.char = d.char; pickSel.foe = d.foe;
+      setFighters(d.char, d.foe);
+    }
+    if (d.sumo === 'match-go') PRE.go = true;
+  });
+}
 // 2026-12-12 預熱（整合自 Bruno 的 PR #1，shared/warmup.js）：載入畫面拿掉之前，把每個特效在看不到的地方先畫一次，
 //   讓第一刀、第一次打中、第一次擊倒不用在比賽中途編譯著色器、上傳貼圖（本機實測原本卡 0.13～2 秒）
 //   只在載入畫面還蓋著時跑；不動畫格節奏、不動畫質。網址加 ?warm=off 回到不預熱（對照用）
@@ -387,7 +405,12 @@ const WARM_OFF = new URLSearchParams(location.search).get('warm') === 'off';
 //   平台／角色預覽不蓋神像、?bearers 沒有神像 → 照舊不等
 const STATUES_WAIT = !new URLSearchParams(location.search).has('bearers') && !VIEW_ONLY && !CHAR_VIEW;
 if (STATUES_WAIT) loadDone.statues = false;
+async function warmScene() {   // ?prewarm 選角色之前用：warmAll 的前半段，只是還沒有角色
+  puff(0, -50, 0); puff(0, -50, 0, { solid: true }); ring(0, -50, 0);
+  try { await warmUp(renderer, scene, camera, draw, [...await slashWarmExtras(), koWarmPoints()]); } finally { stepFx(99); }
+}
 async function warmAll() {
+  if (PREWARM) await f1TexReady();   // ?prewarm：角色貼圖在背景解碼，等好了再預熱（最多 8 秒）
   puff(0, -50, 0); puff(0, -50, 0, { solid: true }); ring(0, -50, 0);
   try {
     await warmUp(renderer, scene, camera, draw, [...await slashWarmExtras(), koWarmPoints()]);   // 平常的樣子（含每種刀光、擊倒紅點）
@@ -404,6 +427,15 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 function frameBody(now) {
+  if (PREWARM && !PRE.set) {   // ?prewarm 還沒選角色：不畫、不跑比賽，只讓神像先蓋（地板高度只跟扛擂台的人有關，不用等角色）
+    last = now;
+    if (loadDone.bear && loadDone.mat && STATUES_WAIT) floorFit();
+    const sceneOk = loadDone.bear && loadDone.mat && loadDone.statues !== false;
+    // 角色以外的東西先預熱（擂台、神像、刀光、擊倒粒子：編譯、上傳貼圖）；選好角色後 warmAll 再跑一次，已經做過的會直接跳過，只剩角色本身
+    if (sceneOk && !PRE.warmed && !WARM_OFF) { PRE.warmed = 'busy'; warmScene().catch(err => console.warn('[prewarm] scene warm-up skipped', err)).finally(() => { PRE.warmed = true; }); }
+    if (!PRE.sent && sceneOk && PRELOAD.fighters && (PRE.warmed === true || WARM_OFF)) { PRE.sent = true; toParent({ sumo: 'match-preloaded' }); }
+    return;
+  }
   stepFilmFx(now);
   stepAutoRes(now - fpsStat.last, now);
   updateFps(now);
@@ -420,13 +452,15 @@ function frameBody(now) {
     if (ready && !loadDone.warm && WARM_OFF) loadDone.warm = true;      // ?warm=off：不預熱（對照用）
     if (ready && !loadDone.warm) { loadDone.warm = 'busy'; warmAll().catch(err => console.warn('warm-up skipped', err)).finally(() => { loadDone.warm = true; }); }
     // 40 秒逾時：預熱正在跑的時候不算（預熱中隱藏的東西暫時打開、角色套著擊倒材質，這時開始比賽畫面會錯；預熱的編譯每一輪最多等 10 秒，不會卡住）
-    if ((ready && loadDone.warm === true) || (performance.now() - loadDone.t0 > 40000 && loadDone.warm !== 'busy')) {
+    const loaded = (ready && loadDone.warm === true) || (performance.now() - loadDone.t0 > 40000 && loadDone.warm !== 'busy');
+    if (loaded && PREWARM && !PRE.go) { if (!PRE.ready) { PRE.ready = true; toParent({ sumo: 'match-ready' }); } return; }   // ?prewarm：載好了，等外層說開始才開打
+    if (loaded) {
       loadDone.shown = true;
       const el = document.getElementById('loading'); el.style.opacity = 0; setTimeout(() => el.remove(), 600);
       startMatch();
       if (CHAR_VIEW) initCharView();
       if (tutWanted() && !VIEW_ONLY && !CHAR_VIEW && !TWO_P) beginTutorial();      // 第一次打開：先玩教程
-    } else { draw(); return; }
+    } else { if (!PREWARM) draw(); return; }   // ?prewarm：這頁還看不到，不用畫（第一次畫角色留給預熱，貼圖那時已經在背景解碼好）
   }
   if (VIEW_ONLY) { stepPlatformView(); draw(); return; }
   if (CHAR_VIEW && paused) setPaused(false);

@@ -26,8 +26,9 @@ export function hipYaw(clip, t) {
 // 從一段動作切出 [t0, t0+P]，做成可以循環的動作（2026-12-08 鬥士二的 Sprint Turn 直跑部分）
 //   ① 髖部朝向的漂移（原檔一邊跑一邊開始轉彎）扣掉：每一格都轉回開頭的朝向，頭尾朝向一致
 //   ② 接縫：開頭 B 秒從「P 秒之後的姿勢」慢慢過渡到原本的姿勢 → 結尾和開頭完全接得上
-export function loopClip(clip, t0, P, name, B = 0.12, fps = 30) {
-  const y0 = hipYaw(clip, t0);   // 這段的髖部朝向全部轉回開頭的方向（原檔直跑時髖部幾乎不扭，後面開始轉彎）
+//   yawTo（2026-12-13 RYZEN 的轉彎跑）：髖部朝向不是轉回開頭，而是轉到指定角度（0＝正前方）—— 原檔開頭就已經偏了 12°
+export function loopClip(clip, t0, P, name, B = 0.12, fps = 30, yawTo = null) {
+  const y0 = yawTo ?? hipYaw(clip, t0);   // 這段的髖部朝向全部轉回開頭的方向（原檔直跑時髖部幾乎不扭，後面開始轉彎）
   const N = Math.round(P * fps), q = new THREE.Quaternion(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
   const tracks = clip.tracks.map(tr => {
     const it = tr.createInterpolant(), n = tr.getValueSize(), times = new Float32Array(N + 1), vals = new Float32Array((N + 1) * n);
@@ -42,6 +43,15 @@ export function loopClip(clip, t0, P, name, B = 0.12, fps = 30) {
     return new (tr.constructor)(tr.name, times, vals);
   });
   return new THREE.AnimationClip(name, P, tracks);
+}
+// 髖部的側傾（整個人往左或往右歪）只留 keep 倍：扣掉的是整段的平均側傾，跑步時髖部自然的左右擺動照舊（2026-12-13 轉彎跑動作直跑時的對照用）
+export function straightenHips(clip, keep = 0) {
+  const tr = clip.tracks.find(x => /Hips\.quaternion$/.test(x.name)); if (!tr) return clip;
+  const q = new THREE.Quaternion(), r = new THREE.Quaternion(), up = new THREE.Vector3(), f = new THREE.Vector3(), side = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
+  const axes = i => { q.fromArray(tr.values, i); up.set(0, 1, 0).applyQuaternion(q); f.set(0, 0, 1).applyQuaternion(q); f.y = 0; f.normalize(); side.crossVectors(Y, f); return Math.atan2(up.dot(side), up.y); };
+  let mean = 0; const n = tr.values.length / 4; for (let i = 0; i < n; i++) mean += axes(i * 4); mean /= n;
+  for (let i = 0; i < n; i++) { axes(i * 4); r.setFromAxisAngle(f, mean * (1 - keep)).multiply(q).toArray(tr.values, i * 4); }
+  return clip;
 }
 // 從一段動作切出 [t0, t1]（時間歸零）
 export function cutClip(clip, t0, t1, name, fps = 30) {

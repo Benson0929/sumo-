@@ -7,6 +7,11 @@ import { syncF1 } from '../fighter1/look.js';
 import { stepBib } from '../fighter1/bib.js';
 import { stepTail } from '../fighter2/ponytail.js';
 import { stepSkirt } from '../samurai/hakama.js';
+import { stepF4Cloth } from '../fighter4/cloth.js';
+import { stepRyzenTail } from '../fighter2/ryzenTail.js';
+import { stepStripes } from '../fighter5/stripes.js';
+import { stepStripeRing } from '../fighter5/ring.js';
+import { stepRyzenCloth } from '../fighter2/ryzenCloth.js';
 import { LEAN_H, isArmored, tilt } from '../../game/combat.js';
 import { BODY_Y, FOOT_H, LEG } from './body.js';
 // 從 sumo.html 傳進來的東西（bindPose(...) 一次設定）
@@ -207,7 +212,12 @@ export function animateFighter(f, dt) {
   if (f.model) updateModel(f, dt, spinX, spinY);
   if (f.bib) stepBib(f, S.hitStop > 0 ? dt * 0.05 : dt);
   if (f.skirt) stepSkirt(f, S.hitStop > 0 ? dt * 0.05 : dt);
+  if (f.f4cloth) stepF4Cloth(f, S.hitStop > 0 ? dt * 0.05 : dt);
   if (f.tail) stepTail(f, S.hitStop > 0 ? dt * 0.05 : dt);
+  if (f.rtail) stepRyzenTail(f, S.hitStop > 0 ? dt * 0.05 : dt);
+  if (f.stripe) stepStripes(f, S.hitStop > 0 ? dt * 0.05 : dt);
+  if (f.sring) stepStripeRing(f, S.hitStop > 0 ? dt * 0.05 : dt);   // 角色五背後的圓環：跟上背、輕飄、跟藍紋一起亮   // 角色五：藍紋出手發光（fighters/fighter5/stripes.js）
+  if (f.rcloth) stepRyzenCloth(f, S.hitStop > 0 ? dt * 0.05 : dt);
   if (f.f1sh) syncF1(f);   // 圍兜下襬晃動（停格時一起停）
   if (f.opacity !== opacity) {           // 空中閃避時半透明
     f.opacity = opacity;
