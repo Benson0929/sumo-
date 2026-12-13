@@ -1,0 +1,1376 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SUMO77 抵達</title>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Holtwood+One+SC&family=Rozha+One&display=block" rel="stylesheet">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  canvas { display: block; }
+  #hint { position: fixed; left: 16px; bottom: 12px; color: #666; font: 13px/1.4 -apple-system, "PingFang TC", sans-serif; letter-spacing: .05em; }
+  #hint b { color: #d8261b; }
+  #ctl { position: fixed; right: 16px; bottom: 12px; display: flex; gap: 8px; }
+  #ctl button { background: rgba(0,0,0,.55); color: #bbb; border: 1px solid #333; border-radius: 4px; padding: 6px 12px; font: 13px -apple-system, "PingFang TC", sans-serif; letter-spacing: .05em; cursor: pointer; }
+  #ctl button.on { color: #fff; border-color: #d8261b; background: rgba(216,38,27,.25); }
+</style>
+</head>
+<body>
+<div id="hint"><b>抵達</b>　R 重播　空白鍵 暫停　F 自由視角（拖曳轉、右鍵平移、滾輪遠近、WASD 移動）</div>
+<div id="ctl"><button id="bPause">暫停</button><button id="bFree">自由視角</button></div>
+<script type="importmap">
+  { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+                 "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
+</script>
+<script type="module">
+// 電梯開門後的抵達場景（2026-12-01 使用者）
+//   構圖藍圖＝使用者挑的 Runway 圖第 2 張：窄而深的走廊、低鏡頭、兩側鐵捲門和管線、天花板垂下電線、地上積水、深處的紅色招牌
+//   風格＝電梯：拉絲不鏽鋼、冷白燈、鏡面倒影、同一套調色（shared/）。廢棄感＝空、暗、積水、少數倒下的東西（不用鏽和成堆的垃圾）
+//   事件＝「到站通電」：全黑 → 燈一盞盞閃幾下亮起（有一盞壞了）→ 最後深處的 SUMO77 霓虹閃幾下亮起，之後全部穩定亮著
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { Reflector } from 'three/addons/objects/Reflector.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
+import { drawWord, wordWidth } from '../ui/selname.js';   // 選角名字的自製字（CORVUS 圓頭幾何字、KAI 尖角斜體）
+import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
+import { mulberry, vnoise, canvasTex, normalTex, rep } from '../shared/tex.js';
+import { applyGrime, GRIME } from '../shared/materials/grime.js';
+import { steelTextures, steelMaterial } from '../shared/materials/steel.js';
+import { gradeShader } from '../shared/post/lens.js';
+import { ledLayout, ledPaint } from '../shared/led/font.js';
+RectAreaLightUniformsLib.init();
+
+// ---------- 尺寸 ----------
+const W = 3.4, HW = W / 2, H = 3.0;            // 走廊寬、高（低天花板）
+const MOD = 1.25, N = 18, Z0 = 2.4;            // 牆面一格 1.25m，共 18 格（約 22m：招牌從門口就讀得到）
+const END = Z0 - N * MOD;                      // 盡頭（約 -20.1）
+const LEN = Z0 - END, ZC = (Z0 + END) / 2;
+const CURB = 0.12, CURBW = 0.24;               // 兩側水溝邊的混凝土台
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(1.5, devicePixelRatio || 1));
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = new URLSearchParams(location.search).has('realold') ? 1 : 0.72;   // 2026-12-08 使用者：再暗一點點 → 再暗一點（整體曝光 −28%，原 0.85，螢幕和招牌一樣會被泛光抓到）
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x000000);
+const FOG = new THREE.Color(0x010606);   // 2026-12-08 參考圖：霧帶一點青綠（原 0x07080a）
+//         // 2026-12-01 使用者：幾乎全黑         // 有燈時的霧色（冷灰）；沒通電時是黑
+scene.fog = new THREE.FogExp2(0x000000, 0.035);
+const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.05, 120);
+camera.rotation.order = 'YXZ';
+
+const rnd = mulberry(77);
+const add = (o) => (scene.add(o), o);
+const box = (w, h, d, x, y, z, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); return add(o); };
+const std = (c, r = 0.8, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
+
+// ---------- 倒影環境（金屬要有東西可以反射）：黑色走廊、天花板一排冷白燈條、盡頭一團紅、地上微微的水光 ----------
+const envRT = (() => {
+  const es = new THREE.Scene(); es.background = new THREE.Color(0x000000);
+  const em = (c, k) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), side: THREE.DoubleSide });
+  for (let z = -15; z <= 15; z += 5) { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 1.3), em(0xe8f2fa, 7)); m.rotation.x = Math.PI / 2; m.position.set(0.5, 1.4, z); es.add(m); }
+  const red = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 1), em(0xff1a0a, 1.2)); red.position.set(0, 0, -18); es.add(red);
+  const floorE = new THREE.Mesh(new THREE.PlaneGeometry(3, 40), em(0xb8c4cc, 0.25)); floorE.rotation.x = -Math.PI / 2; floorE.position.y = -1.5; es.add(floorE);
+  // 兩側亮的鋼牆（拉絲鋼才有那種一整片柔和的銀光，= 電梯）
+  for (const s of [-1, 1]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(40, 3), em(0x8a949c, 0.45)); w.rotation.y = s * Math.PI / 2; w.position.x = -s * 1.7; es.add(w); }
+  const pm = new THREE.PMREMGenerator(renderer); const rt = pm.fromScene(es, 0.02); pm.dispose(); return rt;
+})();
+const ST = steelTextures(512);
+const steel = (rx, ry, rot, opts = {}) => steelMaterial(ST, rx, ry, rot, { envMap: envRT.texture, ...opts });
+// 2026-12-08 使用者：更有夢核感（= 跟電梯一樣：乾淨、空、亮銀柔光）→ 雜物全部拿掉，電線只留機台旁幾條；?clutter 看之前的
+const DREAM = !new URLSearchParams(location.search).has('clutter');
+const M = {
+  wall: steel(1, 2, 0, { color: 0x8a939a, envMapIntensity: 1.3 }),                         // 牆板（= 電梯牆，暗一點）
+  wallB: steel(1, 2, 0, { color: 0x737c83, envMapIntensity: 1.1 }),                        // 牆板（換一塊深一點的，不會整面一樣）
+  trim: steel(0.6, 2, Math.PI / 2, { color: 0xc9ced1, roughness: 0.7, anisotropy: 0.5 }),  // 框、收邊（= 電梯門框）
+  pipe: steel(0.5, 4, Math.PI / 2, { color: 0x4a5055, envMapIntensity: 0.5 }),             // 管線（2026-12-08 使用者：壓暗，原 0x9aa3a9／1.1）
+  shut: steel(2, 0.2, 0, { color: 0x34393d, envMapIntensity: 0.4 }),                       // 鐵捲門葉片（2026-12-08 使用者：壓暗，原 0x7b848b／1.0）
+  duct: steel(1, 3, Math.PI / 2, { color: 0x33383c, envMapIntensity: 0.35 }),              // 風管（2026-12-08 壓暗，原 0x6c757b／0.8）
+  ceil: std(0x0c0e10, 0.6, 0.6),
+  beam: steel(0.5, 2, Math.PI / 2, { color: 0x4e565c, envMapIntensity: 0.7 }),
+  black: std(0x010101, 1, 0),
+  seam: std(0x020203, 0.9, 0),
+  cable: std(0x020202, 0.6, 0.05),                                                         // 電線（2026-12-08 壓暗：更黑、更不反光）
+};
+M.ceil.envMap = envRT.texture;
+// 2026-12-08 使用者：太亮、色調要像參考圖（MV 竹林遊戲機：近乎全黑、青綠冷光、只有燈管和紅招牌亮）
+//   牆面在 A 深色鋼板／B 深色混凝土／C 直條紋波浪板裡選 C（dev/arcade_tone_walls.jpg）：一條條直線，像參考圖竹子的節奏，但維持金屬世界觀
+{ const S = 128, hg = new Float32Array(S * S); for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const u = (x % 16) / 16; hg[y * S + x] = Math.pow(Math.sin(u * Math.PI), 0.6); }
+  const nrm = normalTex(hg, S, 3.2);
+  for (const [k, c] of [['wall', 0x2a3134], ['wallB', 0x22292c]]) M[k] = steel(1, 2, 0, { color: c, envMapIntensity: 0.5, normalMap: nrm, normalScale: new THREE.Vector2(1, 1), roughness: 0.55 });
+}
+// 混凝土（水溝邊、地基）：深灰、有淡淡的斑
+const concTex = (() => { const r = mulberry(5), S = 256, n = vnoise(S, 16, r), n2 = vnoise(S, 48, r);
+  return canvasTex(S, S, (x, y) => { const k = 34 + 22 * n[y * S + x] + 10 * n2[y * S + x]; return [k, k + 1, k + 3]; }, true); })();
+M.conc = new THREE.MeshStandardMaterial({ map: rep(concTex, 1, 20), color: 0xffffff, roughness: 0.55, metalness: 0, envMap: envRT.texture, envMapIntensity: 0.5 });   // 濕的，有一點反光
+
+// ================= 地面：混凝土＋一層平靜的積水（鏡面倒影，= 電梯的鏡子做法） =================
+box(W + 2, 0.1, LEN + 4, 0, -0.05, ZC, M.conc);
+// 2026-12-01 使用者：水不是整片 → 一窪一窪的水窪。做法：鏡面（水）鋪在最下面，上面一層濕混凝土用遮罩挖洞，洞裡露出來的就是水窪
+const FW = W - 2 * CURBW, FL = LEN + 2;
+const WATER = new Reflector(new THREE.PlaneGeometry(FW, FL), { textureWidth: Math.round(innerWidth * 0.6), textureHeight: Math.round(innerHeight * 0.6), color: 0x6d7378, clipBias: 0.003 });
+WATER.rotation.x = -Math.PI / 2; WATER.position.set(0, 0.004, ZC); scene.add(WATER);
+const puddleMask = (() => {
+  const r = mulberry(13), G = 64, g = new Float32Array(G * G).map(() => r());
+  const vn = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+    const at = (i, j) => g[((j % G + G) % G) * G + ((i % G + G) % G)];
+    const a0 = at(xi, yi) + (at(xi + 1, yi) - at(xi, yi)) * sx, a1 = at(xi, yi + 1) + (at(xi + 1, yi + 1) - at(xi, yi + 1)) * sx; return a0 + (a1 - a0) * sy; };
+  const CW = 160, CH = 1280;
+  return canvasTex(CW, CH, (x, y) => {
+    const X = (x / (CW - 1) - 0.5) * FW, Z = (ZC + FL / 2) - (1 - y / (CH - 1)) * FL;   // 畫布上方＝盡頭（貼圖翻轉後 v=1 在遠端）
+    let v = 0.62 * vn(X * 1.1 + 7, Z * 0.55) + 0.28 * vn(X * 3 + 3, Z * 1.6) + 0.1 * vn(X * 9, Z * 5);
+    v -= Math.abs(X) * 0.12;                                                  // 中間比較低窪
+    v += 0.16 * Math.exp(-Math.pow((Z - (END + 3)) / 2.5, 2));                // 招牌前面一大窪（映出招牌）
+    v += 0.1 * Math.exp(-Math.pow((Z + 1.2) / 1.4, 2));                       // 鏡頭前面一窪
+    const k = v > 0.5 ? 0 : 255; return [k, k, k];                            // 黑＝水窪（挖洞）、白＝濕混凝土
+  });
+})();
+puddleMask.wrapS = puddleMask.wrapT = THREE.ClampToEdgeWrapping;
+const wetConc = new THREE.MeshStandardMaterial({ map: rep(concTex, 1, 8), color: 0xffffff, roughness: 0.7, metalness: 0, envMap: envRT.texture, envMapIntensity: 0.5, alphaMap: puddleMask, alphaTest: 0.5 });
+{ const m = new THREE.Mesh(new THREE.PlaneGeometry(FW, FL), wetConc); m.rotation.x = -Math.PI / 2; m.position.set(0, 0.012, ZC); scene.add(m); }
+for (const s of [-1, 1]) {
+  box(CURBW, CURB, LEN + 2, s * (HW - CURBW / 2), CURB / 2, ZC, M.conc);                 // 水溝邊
+  box(0.03, 0.012, LEN + 2, s * (HW - CURBW + 0.015), CURB + 0.004, ZC, M.trim);          // 邊上一條金屬收邊
+}
+
+// ================= 兩側牆：拉絲鋼板一格一格，中間有鐵捲門 =================
+const SHUT = { [-1]: [[3, 4, 0], [10, 11, 1]], [1]: [[1, 2, 0], [7, 8, 1], [13, 14, 0]] };   // [格, 格, 是否半開]
+const modZ = (k) => Z0 - (k + 0.5) * MOD;
+for (const s of [-1, 1]) {
+  const taken = new Set(); for (const [a, b] of SHUT[s]) { taken.add(a); taken.add(b); }
+  for (let k = 0; k < N; k++) {
+    if (taken.has(k)) continue;
+    const m = rnd() < 0.3 ? M.wallB : M.wall;
+    box(0.04, H, MOD, s * (HW + 0.05), H / 2, modZ(k), M.seam);                          // 牆板後面的黑（＝板縫；鐵捲門那格不放，才看得到門）
+    box(0.03, H - CURB - 0.02, MOD - 0.014, s * HW, CURB + (H - CURB) / 2, modZ(k), m);
+    box(0.035, 0.03, MOD - 0.014, s * (HW - 0.003), CURB + 1.1, modZ(k), M.seam);         // 腰部一道橫縫
+  }
+  // 鐵捲門：凹進牆裡，上面一個捲軸箱，兩邊導軌；半開的門下面一片黑
+  for (const [a, b, half] of SHUT[s]) {
+    const zc = (modZ(a) + modZ(b)) / 2, w = 2 * MOD, top = H - 0.42, bot = half ? 1.05 : CURB;
+    box(0.02, H, w, s * (HW + 0.9), H / 2, zc, M.black);                                // 門後的黑
+    box(0.9, 0.02, w, s * (HW + 0.45), CURB, zc, M.black);
+    for (const e of [-1, 1]) box(0.9, H, 0.02, s * (HW + 0.45), H / 2, zc + e * w / 2, M.black);
+    for (const e of [-1, 1]) box(0.16, top - CURB, 0.07, s * (HW + 0.04), (top + CURB) / 2, zc + e * (w / 2 - 0.035), M.trim);   // 導軌
+    box(0.34, 0.42, w, s * (HW + 0.02), H - 0.21, zc, M.wall);                          // 捲軸箱
+    box(0.36, 0.025, w + 0.02, s * (HW + 0.02), H - 0.42, zc, M.trim);
+    const n = Math.floor((top - bot) / 0.072);
+    for (let i = 0; i < n; i++) {                                                         // 葉片：一片片斜斜疊起來，會一條條反光
+      const sl = box(0.022, 0.07, w - 0.14, s * (HW + 0.1), top - 0.036 - i * 0.072, zc, M.shut); sl.rotation.z = s * 0.22;
+    }
+    box(0.05, 0.05, w - 0.14, s * (HW + 0.1), bot + 0.025, zc, M.trim);                   // 底條
+  }
+}
+// 盡頭牆
+box(W, H, 0.04, 0, H / 2, END - 0.02, M.wallB);
+for (let x = -HW + 0.85; x < HW; x += 0.85) box(0.012, H, 0.05, x, H / 2, END, M.seam);
+
+// ================= 管線、支架、配電箱 =================
+const tube = (a, b, r, m, seg = 12) => { const d = b.clone().sub(a), l = d.length(), o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, l, seg), m); o.position.addVectors(a, b).multiplyScalar(0.5); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); return add(o); };
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const PIPES = { [-1]: [[2.36, 0.06], [2.5, 0.042], [2.6, 0.032]], [1]: [[2.28, 0.07], [2.5, 0.04], [0.42, 0.075]] };
+for (const s of [-1, 1]) {
+  for (const [y, r] of PIPES[s]) {
+    const x = s * (HW - 0.3 + r);
+    tube(V(x, y, Z0), V(x, y, END), r, M.pipe, 14);
+    for (let z = Z0 - 0.6; z > END; z -= 2.5) {                                            // 支架＋管箍
+      box(0.3 - r, 0.025, 0.04, s * (HW - 0.15 + r / 2) , y - r - 0.012, z, M.beam);
+      const c = add(new THREE.Mesh(new THREE.TorusGeometry(r + 0.006, 0.008, 6, 18), M.trim)); c.position.set(x, y, z);
+    }
+    for (let z = Z0 - 3.1; z > END; z -= 6.2 + rnd() * 3) { const f = tube(V(x, y, z - 0.03), V(x, y, z + 0.03), r * 1.3, M.trim, 14); }   // 法蘭接頭
+  }
+}
+// 往下的直管（幾根，不對稱）
+for (const [s, z, y0] of [[-1, -7.4, 2.36], [1, -12.3, 2.28], [-1, -16.6, 2.5], [1, -3.6, 2.5]]) {
+  const x = s * (HW - 0.18);
+  tube(V(x, y0, z), V(x, CURB, z), 0.04, M.pipe);
+  tube(V(s * (HW - 0.3 + 0.06), y0, z), V(x, y0, z), 0.04, M.pipe);
+  const e = add(new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 8), M.pipe)); e.position.set(x, y0, z);
+}
+// 配電箱（拉絲鋼，蓋子一道縫）
+for (const [s, z, y, h] of [[-1, -1.6, 1.5, 0.5], [1, -5.6, 1.6, 0.4], [-1, -9.0, 1.45, 0.6], [1, -15.6, 1.55, 0.45], [-1, -18.6, 1.5, 0.5]]) {
+  box(0.12, h, 0.36, s * (HW - 0.06), y, z, M.trim);
+  box(0.125, 0.006, 0.36, s * (HW - 0.06), y + h * 0.2, z, M.seam);
+  tube(V(s * (HW - 0.06), y + h / 2, z), V(s * (HW - 0.06), 2.2, z), 0.014, M.pipe, 8);   // 線管往上接到管線
+}
+
+// ================= 天花板：黑鋼板、橫樑、風管、垂下來的電線 =================
+box(W + 0.4, 0.05, LEN, 0, H + 0.025, ZC, M.ceil);
+const BEAMS = []; for (let z = Z0 - 0.4; z > END; z -= 2.5) { BEAMS.push(z); box(W, 0.16, 0.1, 0, H - 0.08, z, M.beam); }
+box(0.7, 0.32, LEN, -0.7, H - 0.34, ZC, M.duct);                                           // 風管（貼在橫樑下）
+for (let z = Z0 - 1; z > END; z -= 1.5) box(0.74, 0.36, 0.03, -0.7, H - 0.34, z, M.trim);   // 風管接縫
+{ // 電線：在兩道橫樑之間鬆鬆地垂下來（有的垂很低）
+  const r = mulberry(31);
+  for (let i = 0; i < BEAMS.length - 1; i++) for (let c = 0; c < 3; c++) {
+    if (r() < (DREAM ? 0.8 : 0.35)) continue;   // 夢核版：只留少數幾條
+    const a = V(-0.2 + r() * 1.8, H - 0.17, BEAMS[i]), b = V(-0.2 + r() * 1.8, H - 0.17, BEAMS[i + 1]);
+    const sag = 0.12 + r() * r() * 0.9, pts = [];
+    for (let k = 0; k <= 16; k++) { const t = k / 16; pts.push(a.clone().lerp(b, t).add(V(0, -sag * 4 * t * (1 - t), 0))); }
+    add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 32, 0.008 + r() * 0.008, 6), M.cable));
+  }
+}
+
+// ================= 燈（冷白燈條 = 電梯的冷白）：一盞盞通電亮起；有一盞壞了，有一盞比較晚 =================
+const FIX = [ { z: -2.9 }, { z: -7.1, dead: true }, { z: -11.1 }, { z: -14.9, late: true }, { z: -18.4, k: 1.4 } ];
+const LAMP = [0.32, 0.5, 0.54];   // 2026-12-08 參考圖：走廊燈更暗、偏青（原 [0.6, 0.63, 0.66]）
+//   // 2026-12-01 使用者：太亮 → 燈管只剩微弱的冷白
+for (const f of FIX) {
+  const x = 0.55, y = H - 0.3;
+  box(0.13, 0.06, 1.32, x, y + 0.03, f.z, M.trim);                                         // 燈罩
+  for (const e of [-1, 1]) tube(V(x, y + 0.06, f.z + e * 0.5), V(x, H - 0.16, f.z + e * 0.5), 0.006, M.trim, 6);   // 吊桿
+  f.mat = new THREE.MeshBasicMaterial({ color: 0x000000, fog: false });
+  box(0.07, 0.012, 1.24, x, y - 0.002, f.z, f.mat);                                        // 發光的燈條
+  f.area = new THREE.RectAreaLight(0xa8f0ff, 0, 0.08, 1.24); f.area.position.set(x, y - 0.01, f.z); f.area.lookAt(x * 0.3, 0, f.z); add(f.area);
+}
+// 霧裡看得到的光（燈下一團淡淡的冷白、盡頭一大團）
+const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+  const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.4, 'rgba(255,255,255,0.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })();
+const haze = (x, y, z, s, c) => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0x000000, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false })); sp.position.set(x, y, z); sp.scale.set(s, s * 0.8, 1); sp.userData.c = c; return add(sp); };
+for (const f of FIX) f.haze = haze(0.45, H - 0.9, f.z, 2.6, [0.012, 0.013, 0.014].map(v => v * (f.k || 1)));
+// 2026-12-08 使用者：光影再真一點 → 燈管往下一道看得到的柔和光筒（空氣裡的微塵被照到）；?realold 關掉
+const REAL = !new URLSearchParams(location.search).has('realold');
+if (REAL) for (const f of FIX) {
+  const L = H - 0.32, g = new THREE.CylinderGeometry(0.09, 0.85, L, 32, 8, true).scale(1, 1, 1.9);   // 上窄下寬，沿燈管方向拉長
+  const m = new THREE.ShaderMaterial({ uniforms: { k: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
+    vertexShader: `varying float vY; varying vec3 vN, vV; void main(){ vY = uv.y; vec4 w = modelViewMatrix * vec4(position,1.); vN = normalize(normalMatrix * normal); vV = normalize(-w.xyz); gl_Position = projectionMatrix * w; }`,
+    fragmentShader: `uniform float k; varying float vY; varying vec3 vN, vV; void main(){ float e = abs(dot(normalize(vN), normalize(vV))); float a = k * pow(vY, 1.6) * pow(e, 2.2) * (0.35 + 0.65 * smoothstep(0.0, 0.25, vY));
+      gl_FragColor = vec4(vec3(0.62, 0.92, 1.0) * a, 1.0); }` });
+  f.shaft = add(new THREE.Mesh(g, m)); f.shaft.position.set(0.55, H - 0.32 - L / 2, f.z); f.shaft.renderOrder = 5;
+}
+const farHaze = haze(0.3, 2.2, END + 3.5, 8, [0.035, 0.037, 0.04]);
+const hemi = add(new THREE.HemisphereLight(0x9aa6b0, 0x050505, 0));
+
+// ================= 盡頭：冷白光＋一塊紅色油漆（2026-12-03 使用者） =================
+// 2026-12-03 使用者：紅漆看起來不自然 → 牆維持灰色（不鏽鋼板原色），打光接近電梯
+//   = elevator.html：冷白（0xe6f0ff）從上往下打，加一層很淡的冷白環境補光，陰影淺；不放紅色
+const SIGN = { x: 0.2, y: 1.8 };
+const signLight = add(new THREE.PointLight(0xe6f0ff, 0, 18, 1.3)); signLight.position.set(SIGN.x, H - 0.2, END + 0.5);   // 盡頭天花板一盞，貼著牆從上往下打（鏡頭最後會推到牆前，燈不能在鏡頭前面）
+const signLow = add(new THREE.PointLight(0xe6f0ff, 0, 10, 1.6)); signLow.position.set(SIGN.x, 0.5, END + 2.5);   // 打在前面的地上和水窪
+const signHaze = haze(SIGN.x, SIGN.y, END + 0.6, 5, [0.03, 0.033, 0.036]);
+const ambient = add(new THREE.AmbientLight(0x4f9aa6, 0));   // 2026-12-08 偏青（原 0xd6e4f2）   // = 電梯的冷白補光（0.07），跟著通電一起亮
+
+// ================= 盡頭的遊戲機（2026-12-08 使用者：電梯後接「地下室遊戲機」，選單在機台螢幕上） =================
+//   幾何自建：紅色烤漆鐵皮機身（擂台紅偏深）、黑色收邊條、斜的操作台（兩組搖桿＋紅色按鈕）、斜的 CRT 螢幕（= 選單）、
+//   頂上 SUMO77 紅色 LED 招牌（取代原本盡頭的霓虹）、正上方一根冷白燈管（通電事件時亮）、下面投幣門（兩個紅色小燈）
+const CAB = { x: 0.15, z: END + 0.55, w: 0.74, d: 0.72 };
+const QS0 = new URLSearchParams(location.search);
+const SELVIEW = QS0.has('selview');
+// 2026-12-13 使用者：「六個角色置中」→ 六格（3 欄、每格寬 118、間距 126，總寬 370）放在草稿（寬 944）正中間：起點 287（原本 319 偏右 32）；上面的角色影片跟著對齊格子中線
+const SEL_X0 = QS0.get('selq') === 'old' ? 319 : 472 - 185;
+const SEL_CM = { fighter1: 185, fighter2: 178, fighter3: 168, fighter4: 190, fighter5: 185 };   // 選角大圖裁切用的身高（公分）
+// 2026-12-13 使用者：「上面的格子要加他的名字，用那個毛筆英文來寫，顏色對應每隻角色的特效，KAI 就是金黃色」
+//   字：連擊標誌那套毛筆字的原圖（assets/ui/brush_letters.png，A–Z；來源授權未確認，同連擊字），載入時把黑字轉成白色＋透明，畫的時候再上色
+//   顏色＝各自刀光：KAI 金黃、RYZEN 淡紫（白紫刀光的紫邊）、BULK 紅、CORVUS 咖啡＋細白邊（黑咖啡刀光＋白色亮邊）；角色五還沒取名 → 先不寫
+// 2026-12-13 使用者：CORVUS 改用第一張參考圖的字（圓頭幾何字，ui/selname.js 的 moon）、棕色不要白邊；KAI 改用第二張（尖角斜體 blade）、一樣金黃；其他還是毛筆字
+// 2026-12-13 使用者：角色五叫 AZRA、用方塊葉片字（leaf）、淺藍；BULK 改用剪紙字（paper）、一樣紅；RYZEN 還是毛筆字但「筆畫再細一點點」（thin：每邊削掉字高的比例）
+const SEL_NAME = { fighter3: { t: 'KAI', c: [245, 196, 64], font: 'blade' }, fighter2: { t: 'RYZEN', c: [205, 150, 255], thin: 0.008 }, fighter1: { t: 'BULK', c: [225, 40, 70], font: 'paper' },
+  fighter4: { t: 'CORVUS', c: [150, 92, 50], font: 'moon' }, fighter5: { t: 'AZRA', c: [77, 158, 255], font: 'leaf' } };
+// 2026-12-13 能力值：使用者給的樣式（英文標籤＋下面一條紅色長條，三項上下排；後來改：標籤用毛筆字、長條改乾筆筆跡、都做成立體），畫在名字右邊那個窄長框（草稿 x 351～447、y 57～278）
+//   數字 1～5（先只做顯示、還沒跟遊戲連動）：速度、力量、重量；長條＝暗紅底槽＋亮紅填到數值；換角色時從 0 長到數值（0.35 秒）
+const SEL_STATS_LBL = ['SPEED', 'POWER', 'WEIGHT'];
+const SEL_STATS = { fighter1: [2, 5, 5], fighter4: [3, 4, 4], fighter5: [2, 4, 4], fighter2: [4, 3, 3], fighter3: [5, 2, 2] };   // BULK、CORVUS、角色五、RYZEN、KAI
+const BRUSH = { sheet: null, rows: [[460, 604], [637, 773], [804, 951]], box: {} };
+[['ABCDEFGHI', [[6, 104], [128, 227], [252, 350], [372, 473], [503, 578], [613, 684], [707, 809], [833, 927], [962, 994]]],
+ ['JKLMNOPQ', [[4, 76], [114, 196], [232, 304], [330, 456], [495, 597], [636, 744], [779, 858], [886, 994]]],
+ ['RSTUVWXYZ', [[9, 88], [115, 191], [208, 286], [308, 404], [429, 519], [537, 699], [709, 793], [824, 899], [910, 994]]]].forEach(([L, xs], r) =>
+  [...L].forEach((ch, i) => { BRUSH.box[ch] = [xs[i][0], BRUSH.rows[r][0], xs[i][1], BRUSH.rows[r][1]]; }));   // 每個字母在原圖的位置（量出來的：每排用整排的上下界，底線才對齊）
+if (QS0.has('select') || SELVIEW) { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0);
+  const D = g.getImageData(0, 0, c.width, c.height), d = D.data; for (let k = 0; k < d.length; k += 4) { const ink = 1 - (d[k] + d[k + 1] + d[k + 2]) / 765; d[k + 3] = Math.round(255 * Math.min(1, ink * 1.15) * d[k + 3] / 255); d[k] = d[k + 1] = d[k + 2] = 255; }
+  g.putImageData(D, 0, 0); BRUSH.sheet = c; BRUSH.cache = {}; }; im.src = '../assets/ui/brush_letters.png'; }
+// 毛筆字排成一張白色遮罩（字母從原圖切；字和字之間微微重疊，毛筆字比較連貫）
+function brushText(t, kx, ky, pad, gap = -8, thin = 0) {
+  const ws = [...t].map(ch => BRUSH.box[ch][2] - BRUSH.box[ch][0]), tot = ws.reduce((a, w) => a + w + gap, -gap);
+  const c = document.createElement('canvas'); c.width = Math.ceil(tot * kx) + pad * 2; c.height = Math.ceil(150 * ky) + pad * 2; const g = c.getContext('2d');
+  let x = pad; for (const ch of t) { const [x0, y0, x1, y1] = BRUSH.box[ch]; g.drawImage(BRUSH.sheet, x0, y0, x1 - x0, y1 - y0, x, pad, (x1 - x0) * kx, (y1 - y0) * ky); x += (x1 - x0 + gap) * kx; }
+  if (thin) { const o = document.createElement('canvas'); o.width = c.width; o.height = c.height; o.getContext('2d').drawImage(c, 0, 0);   // 收細：跟往八個方向各偏 thin 的自己取交集 → 筆畫每邊削掉 thin
+    g.globalCompositeOperation = 'destination-in'; for (let a = 0; a < 8; a++) g.drawImage(o, Math.cos(a * Math.PI / 4) * thin, Math.sin(a * Math.PI / 4) * thin); g.globalCompositeOperation = 'source-over'; }
+  return c;
+}
+// 收細的毛筆字：先畫成四倍大再削邊（小字直接削，細的筆畫會斷掉），再縮回原大小；thin＝每邊削掉幾像素（原大小）
+function brushTextThin(t, kx, ky, pad, gap, thin) {
+  const big = brushText(t, kx * 4, ky * 4, pad * 4, gap, 4 * thin), c = document.createElement('canvas'); c.width = Math.round(big.width / 4); c.height = Math.round(big.height / 4);
+  const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(big, 0, 0, c.width, c.height); return c;
+}
+// 乾筆筆跡（程式畫）：很多根刷毛並排往右拖；邊上的毛比較晚碰到紙、比較早用完 → 頭尾毛躁、尾巴分岔；越往尾巴越容易斷墨（飛白）
+function brushStroke(len, th, seed) {
+  let sd = seed >>> 0 || 1; const rnd = () => ((sd = (sd * 1664525 + 1013904223) >>> 0) / 4294967296);
+  const hsh = i => { const v = Math.sin(i * 127.1 + seed * 0.731) * 43758.5453; return v - Math.floor(v); };
+  const vn = t => { const i = Math.floor(t), f = t - i, u = f * f * (3 - 2 * f); return hsh(i) * (1 - u) + hsh(i + 1) * u; };   // 平滑雜訊 0～1
+  const pad = Math.ceil(th * 0.9), c = document.createElement('canvas'); c.width = Math.ceil(len + pad * 2); c.height = Math.ceil(th * 1.5 + pad * 2); const g = c.getContext('2d'); g.fillStyle = '#fff';
+  const N = Math.max(18, Math.round(th * 1.3)), wave = rnd() * 6.28, tilt = (rnd() - 0.5) * th * 0.3, cy = c.height / 2;
+  for (let b = 0; b < N; b++) {
+    const v = (b + rnd()) / N - 0.5, edge = Math.abs(v) * 2, x0 = rnd() * th * 0.5 * (0.2 + edge), x1 = len * (1 - rnd() * (0.04 + 0.26 * edge * edge));
+    const ph = rnd() * 1000, fr = 0.035 + rnd() * 0.05, bw = th / N * (1.3 + rnd() * 0.7), jit = (rnd() - 0.5) * th * 0.04;
+    for (let x = x0; x < x1; x += 1) {
+      const u = x / len, prof = (u < 0.05 ? 0.8 + 0.2 * u / 0.05 : 1) * (u > 0.65 ? 1 - 0.3 * (u - 0.65) / 0.35 : 1) * (0.88 + 0.24 * vn(500 + u * 3.5));   // 粗細：起筆稍細、尾巴收細、中間輕重不一
+      const nz = vn(ph + x * fr), dry = 0.12 + 0.5 * Math.pow(u, 1.8) + 0.3 * edge * edge;                              // 斷墨的門檻：尾巴、邊上比較高
+      if (nz < dry) continue;
+      g.globalAlpha = Math.min(1, 0.5 + nz * 0.7);
+      g.fillRect(pad + x, cy + tilt * (u - 0.5) + Math.sin(u * 3.2 + wave) * th * 0.07 + v * th * prof + jit - bw / 2, 1.3, bw);
+    }
+  }
+  return { c, pad, cy };
+}
+// 把白色遮罩做成畫面裡的立體物（2026-12-13 使用者：「字體可以再更像在畫面裡面立體的嗎？現在很像一層東西貼在螢幕上而已」；?name=flat 回平的）：
+//   ① 底下柔和黑影（往右下）② 厚度：同一個形狀往右下一層層疊，越深越暗（光從左上來）③ 正面上亮下暗的漸層＋斜面（左上亮邊、右下暗邊）④ 正面再暈開一圈同色光（映像管的螢光暈）
+//   rim：外圈細白邊（CORVUS 名字）；top、H：正面漸層的範圍；dep：厚度
+function brush3D(mask, col, top, H, dep, rim) {
+  const c = document.createElement('canvas'); c.width = mask.width; c.height = mask.height; const g = c.getContext('2d');
+  const layer = (fill, offs, cut) => { const cv = document.createElement('canvas'); cv.width = c.width; cv.height = c.height; const gg = cv.getContext('2d'); for (const [dx, dy] of offs) gg.drawImage(mask, dx, dy);
+    gg.globalCompositeOperation = 'source-in'; gg.fillStyle = typeof fill === 'function' ? fill(gg) : fill; gg.fillRect(0, 0, cv.width, cv.height);
+    if (cut) { gg.globalCompositeOperation = 'destination-out'; gg.drawImage(mask, cut[0], cut[1]); } return cv; };   // cut：減掉往某方向偏的形狀 → 只剩某一側的邊（做斜面）
+  const rgb = (k, add = 0) => `rgb(${col.map(v => Math.round(Math.min(255, v * k + add))).join(',')})`;
+  const flat = QS0.get('name') === 'flat', ox = 0.45, oy = 1;
+  if (!flat) {
+    g.save(); g.filter = `blur(${(H * 0.07).toFixed(1)}px)`; g.globalAlpha = 0.85; g.drawImage(layer('#000', [[dep * ox * 1.3, dep * oy * 1.3]]), 0, 0); g.restore();   // ①
+    const dk = layer(rgb(0.1), [[0, 0]]), lt = layer(rgb(0.42), [[0, 0]]);
+    for (let i = dep; i > 0.3; i -= 0.6) { g.globalAlpha = 1; g.drawImage(dk, i * ox, i * oy); g.globalAlpha = 1 - i / dep; g.drawImage(lt, i * ox, i * oy); } g.globalAlpha = 1;   // ②
+  }
+  if (rim) { const offs = []; for (const rr of [rim, rim * 0.55]) for (let a = 0; a < 16; a++) offs.push([Math.cos(a * Math.PI / 8) * rr, Math.sin(a * Math.PI / 8) * rr]); g.drawImage(layer('rgb(235,230,222)', offs), 0, 0); }
+  const face = layer(flat ? rgb(1) : gg => { const gr = gg.createLinearGradient(0, top, 0, top + H); gr.addColorStop(0, rgb(1.15, 22)); gr.addColorStop(0.5, rgb(1)); gr.addColorStop(1, rgb(0.62)); return gr; }, [[0, 0]]);
+  g.drawImage(face, 0, 0);
+  if (!flat) { const d = Math.max(1.2, H * 0.035);
+    g.drawImage(layer(rgb(1.3, 70), [[0, 0]], [d, d]), 0, 0);                                              // ③ 左上亮邊
+    g.save(); g.globalAlpha = 0.7; g.drawImage(layer(rgb(0.35), [[0, 0]], [-d, -d]), 0, 0); g.restore();   //    右下暗邊
+    g.save(); g.globalCompositeOperation = 'lighter'; g.filter = `blur(${Math.max(2, H * 0.09).toFixed(1)}px)`; g.globalAlpha = 0.4; g.drawImage(face, 0, 0); g.restore(); }   // ④
+  return c;
+}
+// 名字畫成一張小圖（每隻角色只做一次）：框（草稿座標）x 56～274（能力值移到 x 300 之後從 312 縮過來，免得 CORVUS 撞到 SPEED）、y 33～130；字高約框高 86%，太長就整體縮小
+function selNameImg(key, W2, H2, R, X, Y) {
+  const n = SEL_NAME[key]; if (!n || !BRUSH.sheet) return null; BRUSH.cache = BRUSH.cache || {};
+  if (BRUSH.cache[key]) return BRUSH.cache[key];
+  const bw = X(274) - X(56), bh = Y(130) - Y(33);
+  if (n.font) {   // 自製字：字高先取框高 62%（KAI 的臂和腳會超出字高，留空間），太長就縮小；字身在框裡上下置中
+    const ax = W2 / (H2 * R), Hc = Math.min(bh * 0.62, bw / (wordWidth(n.font, n.t) * ax)), pad = Math.ceil(Hc * 0.35), m = drawWord(n.font, n.t, Hc, ax, pad);
+    const c = brush3D(m, n.c, m.capTop, Hc, Math.max(4, Hc * 0.16), 0);
+    return (BRUSH.cache[key] = { c, pad, y: Y(33) + (bh - Hc) / 2 - m.capTop + pad });
+  }
+  let ky = bh * 0.86 / 145, kx = ky * W2 / (H2 * R); const gap = -8;
+  const tot = [...n.t].reduce((a, ch) => a + BRUSH.box[ch][2] - BRUSH.box[ch][0] + gap, -gap);
+  if (tot * kx > bw) { const f = bw / (tot * kx); kx *= f; ky *= f; }
+  const H = 150 * ky, pad = Math.ceil(H * 0.3), c = brush3D(n.thin ? brushTextThin(n.t, kx, ky, pad, gap, n.thin * H) : brushText(n.t, kx, ky, pad, gap), n.c, pad, H, Math.max(4, H * 0.13), n.rim ? Math.max(1.5, 2.2 * ky / 0.5) : 0);
+  return (BRUSH.cache[key] = { c, pad, y: Y(33) + (bh - H) / 2 });
+}
+// 能力值（2026-12-13 使用者重新圈的框：草稿 x 約 285～408、y 48～269，置中放 → 左邊 x 300；原本在 x 351～447）：每項＝毛筆字標籤＋乾筆筆跡，都做成立體；筆跡長度＝數值／5；後面有一條很淡的滿格筆跡當刻度
+//   標籤三張大家共用；筆跡每隻角色各做一次（長度不同；每項筆跡用固定亂數，每次長得一樣）
+// 2026-12-13 使用者：「能力值的字體再變細一點，顏色對應每隻角色的顏色」→ 字收細（每邊削掉約字高 1.4%，3.5% 試過太細、筆畫會斷）；顏色＝名字的顏色（CORVUS 咖啡、沒有白邊）；角色五 AZRA 用它的淺藍刀光色
+const STAT_L = { x: 300, y0: 78, dy: 68, lh: 22, bt: 13, bw: 88, gap: 5 }, STAT_THIN = (+QS0.get('thin') || 0.014);   // 每邊削掉字高的 1.4%（?thin= 可以試別的值）
+const statCol = key => SEL_NAME[key] || { c: [234, 50, 36] };
+function selStatsImg(key, W2, H2, R, X, Y) {
+  const st = SEL_STATS[key]; if (!st || !BRUSH.sheet) return null; const C = BRUSH.stats || (BRUSH.stats = {});
+  if (C[key]) return C[key];
+  const ky = (Y(STAT_L.lh) - Y(0)) / 145, kx = ky * W2 / (H2 * R), H = 150 * ky, dep = Math.max(2.5, H * 0.12), n = statCol(key), rim = n.rim ? Math.max(0.8, H * 0.02) : 0;
+  const lbl = SEL_STATS_LBL.map(t => { const pad = Math.ceil(H * 0.4); return { c: brush3D(brushTextThin(t, kx, ky, pad, -8, STAT_THIN * H), n.c, pad, H, dep, rim), pad }; });
+  const len = X(STAT_L.bw) - X(0), th = Y(STAT_L.bt) - Y(0);
+  const track = [0, 1, 2].map(i => { const t = brushStroke(len, th, 9001 + i * 17), g = t.c.getContext('2d'); g.globalCompositeOperation = 'source-in'; g.fillStyle = `rgb(${n.c.join(',')})`; g.fillRect(0, 0, t.c.width, t.c.height); return t; });
+  const bars = st.map((v, i) => { const s = brushStroke(len * v / 5, th, 77 + i * 31 + v * 5); return { c: brush3D(s.c, n.c, s.cy - th / 2, th, dep, rim), pad: s.pad, cy: s.cy, len: len * v / 5 }; });
+  return (C[key] = { lbl, track, bars });
+}
+// 角色格子的立體零件（只做一次）：face＝正面斜面＋四角壓暗＋左上反光、gold＝立體金框、glow＝金框光暈
+function mkTileFx(TW, TH, SH) {
+  const cv = (w, h) => { const c = document.createElement('canvas'); c.width = Math.ceil(w); c.height = Math.ceil(h); return c; };
+  const quad = (g, pts, col) => { g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.fillStyle = col; g.fill(); };
+  const face = cv(TW, TH), fg = face.getContext('2d'), b = SH(2.6);
+  let gr = fg.createRadialGradient(TW * 0.42, TH * 0.38, TH * 0.25, TW * 0.5, TH * 0.5, TW * 0.78); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,0.42)'); fg.fillStyle = gr; fg.fillRect(0, 0, TW, TH);   // 四角壓暗
+  gr = fg.createLinearGradient(0, 0, TW * 0.55, TH * 0.75); gr.addColorStop(0, 'rgba(255,255,255,0.13)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.03)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); fg.fillStyle = gr; fg.fillRect(0, 0, TW, TH);   // 左上反光
+  quad(fg, [[0, 0], [TW, 0], [TW - b, b], [b, b]], 'rgba(255,214,196,0.5)');                 // 上：亮
+  quad(fg, [[0, 0], [b, b], [b, TH - b], [0, TH]], 'rgba(255,200,184,0.32)');                // 左：稍亮
+  quad(fg, [[0, TH], [b, TH - b], [TW - b, TH - b], [TW, TH]], 'rgba(0,0,0,0.55)');          // 下：暗
+  quad(fg, [[TW, 0], [TW, TH], [TW - b, TH - b], [TW - b, b]], 'rgba(0,0,0,0.4)');           // 右：稍暗
+  const gold = cv(TW, TH), gg = gold.getContext('2d'), lw = SH(3);
+  quad(gg, [[0, 0], [TW, 0], [TW - lw, lw], [lw, lw]], 'rgb(255,218,122)');
+  quad(gg, [[0, 0], [lw, lw], [lw, TH - lw], [0, TH]], 'rgb(246,192,74)');
+  quad(gg, [[0, TH], [lw, TH - lw], [TW - lw, TH - lw], [TW, TH]], 'rgb(164,104,22)');
+  quad(gg, [[TW, 0], [TW, TH], [TW - lw, TH - lw], [TW - lw, lw]], 'rgb(196,132,36)');
+  gg.strokeStyle = 'rgba(60,30,0,0.6)'; gg.lineWidth = 1; gg.strokeRect(lw + 0.5, lw + 0.5, TW - lw * 2 - 1, TH - lw * 2 - 1);   // 金框內緣一條暗線（框比頭像高一點）
+  const gp = Math.ceil(SH(8)), glow = cv(TW + gp * 2, TH + gp * 2), wg = glow.getContext('2d'); wg.filter = `blur(${SH(3).toFixed(1)}px)`; wg.strokeStyle = 'rgb(240,170,50)'; wg.lineWidth = lw * 1.4; wg.strokeRect(gp, gp, TW, TH);
+  return { w: TW, face, gold, glow, gp };
+}   // 2026-12-13 ?selview：直接看選角畫面（跳過走廊、鏡頭停在機台前、確定不推近也不跳走）——給使用者改選角畫面用
+// 2026-12-13 使用者：按任何鍵 → 機台螢幕（鏡頭先不動）切到選角畫面 → 選好確定 → 鏡頭才放大、螢幕滿版 → 進比賽。先做成開關 ?select（沒加就是原本的流程）
+//   底圖＝使用者自己做的選角介面截圖（dev/select_ui_draft.png，782×494，草稿）；中間＝從遊戲逐格錄的亮相影片（黑底，用濾色混合去黑）
+//   四格照底圖上的頭像對應：RYZEN、KAI、RYZEN、KAI（草稿只有這兩張頭像）；中間影片目前只有 CORVUS 一支，四格都先播它
+// 2026-12-13 使用者：「角色選單用這六張照片」＋新草稿（dev/select_ui_draft2.png，944×582）：兩排三格，由左到右、上到下
+//   CORVUS、RYZEN、藍臉白點（新角色，還沒有模型）／藍色條紋（新角色，還沒有模型）、KAI、BULK
+//   chars：null＝還沒有模型，可以移過去看，按確定沒反應
+//   vids：亮相影片（從遊戲逐格錄的，黑底）。intro＝選到時從頭播一次（角色自己的亮相動作）、loop＝播完接著一直循環的站姿；
+//     兩段是同一次錄影切開的，接點不會跳。CORVUS 的亮相就是站姿，所以只有 loop
+const SEL = { on: QS0.has('select') || SELVIEW, sel: 0, t0: null, dur: 3.2, sw: 1.5, picked: false, cols: 3,
+  chars: ['fighter4', 'fighter2', null, 'fighter5', 'fighter3', 'fighter1'], pics: ['corvus', 'ryzen', 'paint', 'stripe', 'kai', 'bulk'], imgs: [], vids: {} };
+// 2026-12-13 上線：影片從 dev/ 搬到 assets/ui/select/；RYZEN、BULK 還沒錄（之後錄好再加回：fighter2 ryzen_pick_intro/loop、fighter1 bulk_pick_intro/loop），先不讀，線上才不會一直 404
+const SEL_VIDS = { fighter4: { loop: 'corvus_pick_clean' }, fighter3: { intro: 'kai_pick_intro', loop: 'kai_pick_loop' } };
+if (SEL.on) {
+  SEL.imgs = SEL.pics.map(n => { const im = new Image(); im.src = `../assets/ui/select/${n}.jpg`; return im; });
+  const mk = (name, loop) => { const v = document.createElement('video'); v.muted = true; v.loop = loop; v.playsInline = true; v.preload = 'auto'; v.src = `../assets/ui/select/${name}.mp4`;
+    v.onerror = () => { v.bad = true; }; return v; };   // 還沒錄好的（檔案不在）：不播
+  for (const [k, n] of Object.entries(SEL_VIDS)) {
+    const e = { loop: mk(n.loop, true), intro: n.intro ? mk(n.intro, false) : null, cur: null };
+    if (e.intro) e.intro.addEventListener('ended', () => { if (e.cur === e.intro) { e.cur = e.loop; e.loop.currentTime = 0; e.loop.play().catch(() => {}); } });
+    SEL.vids[k] = e;
+  }
+}
+// 2026-12-08 使用者：光影與質感貼近電梯（三點一起）—— 提亮＋白青頂光＋地面紅反光、鏽髒減半金屬滑順、光暈加強暗部抬起。?lookold 看之前的
+const ELOOK = !QS0.has('lookold');
+if (ELOOK) { hemi.color.set(0xbfe6ee); hemi.groundColor.set(0x8a0c06); }   // 上面白青、下面紅（= 電梯天花板白光＋紅地毯往上反）
+const cab = new THREE.Group(); cab.position.set(CAB.x, 0, CAB.z); add(cab);
+const redPaint = new THREE.MeshStandardMaterial({ color: 0x8e1409, roughness: 0.42, metalness: 0.25, envMap: envRT.texture, envMapIntensity: 0.8 });
+const blackTrim = new THREE.MeshStandardMaterial({ color: 0x050505, roughness: 0.5, metalness: 0.1 });
+const darkMetal = steel(1, 1, 0, { color: 0x3a3f43, envMapIntensity: 0.6 });
+const cb = (w, h, d, x, y, z, m, rx = 0) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.rotation.x = rx; cab.add(o); return o; };
+{ const W2 = CAB.w, D = CAB.d;
+  // 側板（外形：下寬、操作台往前凸、上面往後縮），用兩塊側板夾住
+  const side = new THREE.Shape([[0, 0], [D, 0], [D, 0.92], [D + 0.12, 0.98], [D + 0.1, 1.04], [D - 0.2, 1.1], [D - 0.3, 1.62], [D - 0.2, 1.66], [D - 0.2, 1.92], [0, 1.92]].map(([a, b]) => new THREE.Vector2(a, b)));
+  const sg = new THREE.ExtrudeGeometry(side, { depth: 0.03, bevelEnabled: false });
+  for (const s of [-1, 1]) { const m = new THREE.Mesh(sg, redPaint); m.rotation.y = -Math.PI / 2; m.position.set(s * (W2 / 2) + (s < 0 ? 0 : 0.03), 0, -D / 2); cab.add(m);
+    const e = new THREE.Mesh(new THREE.ExtrudeGeometry(side, { depth: 0.006, bevelEnabled: false }), blackTrim); e.scale.set(1.01, 1.005, 1); e.rotation.y = -Math.PI / 2; e.position.set(s * (W2 / 2 + 0.002) + (s < 0 ? 0 : 0.03), -0.004, -D / 2 - 0.004); }
+  const iw = W2 - 0.03;
+  cb(iw, 0.92, 0.02, 0.015, 0.46, D / 2 - 0.01, redPaint);                                   // 下面正面
+  cb(iw, 0.03, 0.02, 0.015, 0.03, D / 2, blackTrim);                                         // 踢腳
+  // 投幣門（2026-12-08 改：原本方塊＋兩個紅點像一張臉）：窄的深色鐵門，上面兩組投幣器（亮面金屬框、直的投幣縫、下面一條小紅燈），下面一個退幣口；再下面一塊維修門＋鎖孔
+  CAB.coin = []; const coinFrame = new THREE.MeshStandardMaterial({ color: 0x2b2f31, roughness: 0.45, metalness: 0.8, envMap: envRT.texture, envMapIntensity: 0.3 });   // 投幣器框：暗的舊金屬（亮面鉻會反射燈管、太搶）
+  cb(0.22, 0.3, 0.012, 0.015, 0.62, D / 2 + 0.003, darkMetal);
+  for (const dx of [-0.05, 0.05]) {
+    cb(0.055, 0.085, 0.01, 0.015 + dx, 0.69, D / 2 + 0.01, coinFrame);
+    cb(0.006, 0.04, 0.004, 0.015 + dx, 0.7, D / 2 + 0.016, blackTrim);
+    const l = cb(0.04, 0.008, 0.004, 0.015 + dx, 0.64, D / 2 + 0.012, new THREE.MeshBasicMaterial({ color: 0x000000 })); CAB.coin.push(l.material);
+  }
+  cb(0.07, 0.04, 0.008, 0.015, 0.54, D / 2 + 0.01, blackTrim);
+  cb(0.3, 0.24, 0.01, 0.015, 0.25, D / 2 + 0.003, darkMetal);
+  cb(0.014, 0.014, 0.004, 0.13, 0.33, D / 2 + 0.01, M.trim);
+  // 操作台（往前凸、斜斜朝上）
+  const cp = new THREE.Group(); cp.position.set(0.015, 1.0, D / 2 + 0.01); cp.rotation.x = -0.2; cab.add(cp);
+  const P = (w, h, d, x, y, z, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); cp.add(o); return o; };
+  P(iw, 0.05, 0.34, 0, 0, -0.06, redPaint); P(iw, 0.012, 0.34, 0, 0.031, -0.06, blackTrim).scale.set(0.999, 1, 1);
+  P(iw, 0.03, 0.006, 0, 0.012, 0.11, blackTrim);
+  const btnM = new THREE.MeshStandardMaterial({ color: 0xb0200f, roughness: 0.35, metalness: 0.05 }), ringM = new THREE.MeshStandardMaterial({ color: 0x6e1208, roughness: 0.4 });
+  for (const px of [-0.17, 0.17]) {                                                           // 1P、2P
+    const st = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.07, 10), blackTrim); st.position.set(px - 0.07, 0.07, -0.08); cp.add(st);
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.022, 18, 12), blackTrim); ball.position.set(px - 0.07, 0.11, -0.08); cp.add(ball);
+    for (const [bx, bz] of [[0.02, -0.11], [0.065, -0.1], [0.11, -0.09], [0.035, -0.055], [0.08, -0.045]]) {
+      const r = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.019, 0.006, 20), ringM); r.position.set(px + bx - 0.02, 0.04, bz); cp.add(r);
+      const b = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.016, 0.014, 20), btnM); b.position.set(px + bx - 0.02, 0.047, bz); cp.add(b);
+    }
+  }
+  // 螢幕：往後仰的 CRT（黑色外框、玻璃微凸＝選單）
+  const sc = new THREE.Group(); sc.position.set(0.015, 1.36, D / 2 - 0.25); sc.rotation.x = -0.32; cab.add(sc);
+  const S = (w, h, d, x, y, z, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); sc.add(o); return o; };
+  S(iw, 0.56, 0.03, 0, 0, -0.03, blackTrim);
+  const NX = 64, NY = 48, LP = 12, cv = document.createElement('canvas'); cv.width = NX * LP; cv.height = NY * LP;
+  const cvS = document.createElement('canvas'); cvS.width = cv.width * 2; cvS.height = cv.height * 2;
+  const on = new Set(); ledLayout(on, NX, 'PRACTICE', 1, 6, 9); ledLayout(on, NX, '1 VS 1', 1, 16, 9); ledLayout(on, NX, '4 PLAYERS', 1, 26, 9); ledLayout(on, NX, 'SETTINGS', 1, 36, 9); ledLayout(on, NX, '>', 1, 16, 2);
+  // 2026-12-08 使用者：要「螢幕在亮」的感覺（參考 MV 竹林遊戲機：發亮的米白 CRT、紅字）→ 不用黑底 LED，改成亮的映像管
+  //   米白底、中間最亮往四角暗（映像管弧面）、紅色方塊像素字（同一套 5×7 字形）、細掃描線、一點雜訊；字的邊緣微微暈開
+  // 2026-12-08 使用者：螢幕先是標題畫面（大大的紅色襯線 SUMO77＋▸ PRESS START ◂ 慢慢一閃一閃），點一下才進選單
+  //   兩種畫面共用：米白底、中間亮四角暗、細掃描線、雜訊；mode = 'title' | 'menu'，a = PRESS START 的亮度（0～1）
+  CAB.mode = 'title'; CAB.blink = -1;
+  // 2026-12-08 使用者：「有點老舊的泛白螢幕，看起來有微微雜訊」（參考圖）→ 泛白偏青、對比低、字有點糊有殘影、
+  //   橫向細紋＋一段段的橫向雜訊（每秒換 12 次，會微微跳動）、四角圓弧往外變暗的青灰
+  //   字體：使用者給的參考圖字＝寬的粗楔形襯線 → Holtwood One SC（Google Fonts 裡最接近的）
+  CAB.TITLE_FONT = '"Holtwood One SC", Cinzel, "Times New Roman", serif';
+  const rRect = (g, x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+  // 2026-12-08 使用者：選單做成上下滾輪（參考圖）—— 框固定在中間（資料夾分頁形：右上一塊凸起、右邊斜切），左邊一個箭頭；
+  //   選中的那項在框裡，上一項／下一項淡淡露出在框的上下；字體 Rozha One（使用者選的，最接近 SUMO77 參考圖）；褪色紅＋微糊殘影（= 映像管）
+  const drawWheel = (g, Wc, Hc, a) => {
+    const RED = '#9e3b33', X = (f) => f * Wc, Y = (f) => f * Hc;
+    const ghost = (draw) => { g.save(); g.filter = 'blur(1.6px)'; g.globalAlpha *= 0.25; g.translate(5, 0); draw(); g.restore(); draw(); };
+    g.save(); g.globalAlpha = a;
+    // 選項（先畫，框蓋在上面）
+    const n = MENU.items.length, sp = Y(0.25), cy = Y(0.465), base = Math.round(MENU.pos);
+    g.font = `${Math.round(Y(0.105))}px "Rozha One", serif`; g.textBaseline = 'middle'; g.textAlign = 'left'; g.letterSpacing = `${Math.round(Y(0.012))}px`;
+    for (let k = base - 2; k <= base + 2; k++) { const d = k - MENU.pos, ad = Math.abs(d); if (ad > 1.6) continue;
+      const it = MENU.items[((k % n) + n) % n]; g.save(); g.globalAlpha = a * (1 - 0.74 * Math.min(1, ad)) * (1 - Math.max(0, ad - 1.1) / 0.5); g.fillStyle = RED;
+      ghost(() => g.fillText(it, X(0.27), cy + d * sp + Y(0.008))); g.restore(); }
+    // 框
+    const L = X(0.16), R = X(0.85), T = Y(0.36), B = Y(0.57), tabL = X(0.53), tabT = Y(0.31), rr = Y(0.03), slant = X(0.045);
+    g.strokeStyle = RED; g.lineWidth = Y(0.016); g.lineJoin = 'round';
+    ghost(() => { g.beginPath(); g.moveTo(L + rr, T); g.lineTo(tabL - rr, T); g.quadraticCurveTo(tabL, T, tabL + rr * 0.6, T - (T - tabT) * 0.6); g.lineTo(tabL + rr * 1.2, tabT + rr * 0.2);
+      g.quadraticCurveTo(tabL + rr * 1.6, tabT, tabL + rr * 2.6, tabT); g.lineTo(R - rr, tabT); g.quadraticCurveTo(R, tabT, R - rr * 0.3, tabT + rr);
+      g.lineTo(R - slant + rr * 0.3, B - rr); g.quadraticCurveTo(R - slant - rr * 0.2, B, R - slant - rr * 1.2, B); g.lineTo(L + rr, B); g.quadraticCurveTo(L, B, L, B - rr);
+      g.lineTo(L, T + rr); g.quadraticCurveTo(L, T, L + rr, T); g.closePath(); g.stroke(); });
+    // 左邊的箭頭
+    g.fillStyle = RED; ghost(() => { g.beginPath(); g.moveTo(X(0.1), Y(0.43)); g.lineTo(X(0.132), Y(0.465)); g.lineTo(X(0.1), Y(0.5)); g.closePath(); g.fill(); });
+    g.restore(); };
+  CAB.paint = (mode, a, seed = 0) => { const g = cv.getContext('2d'), Wc = cv.width, Hc = cv.height, rr = mulberry(12 + seed);
+    if (mode === 'select') {   // 選角畫面（畫在兩倍解析度的 cvS 上）：漸層底 → 影片（濾色＝黑底變透明）→ 六格頭像 → 框 → 映像管橫線；a＝淡入（0～1），seed＝現在的時間（確定後選取框閃爍用）
+      const G = cvS.getContext('2d'), W2 = cvS.width, H2 = cvS.height, Q = W2 / Wc;   // Q＝跟原本畫布的倍率（橫線間距照原本的樣子）
+      // 草稿座標（944×582）→ 螢幕：等比例、寬度貼滿，上下多出來的用漸層補（螢幕是 R:1，畫布的像素在螢幕上被橫向拉長 R／(W2/H2) 倍）
+      const R = CAB.scrW / CAB.scrH, k = R / 944, oy = (1 - 582 * k) / 2;
+      const X = u => u / 944 * W2, Y = v => (oy + v * k) * H2, SW = u => u / 944 * W2, SH = v => v * k * H2;
+      G.globalAlpha = 1; G.filter = 'none'; G.globalCompositeOperation = 'source-over';
+      const bg = G.createLinearGradient(0, Y(0), 0, Y(582));   // 底色：草稿實際量的（上 51,20,16 → 下 4,1,1）
+      bg.addColorStop(0, 'rgb(51,20,16)'); bg.addColorStop(0.25, 'rgb(39,15,13)'); bg.addColorStop(0.5, 'rgb(28,11,9)'); bg.addColorStop(0.74, 'rgb(17,5,5)'); bg.addColorStop(1, 'rgb(4,1,1)');
+      G.fillStyle = bg; G.fillRect(0, 0, W2, H2);
+      // 2026-12-13 使用者：「選的角色出現在我框起來的左半邊，放大角色，以上半身為主到一點大腿」
+      //   框（草稿座標）：x 47～284、y 110～607（量使用者截圖）；角色身體中線對準框的中線，從頭頂上面一點裁到胯下再往下一點（身高的 55%），高度貼滿框
+      //   影片是黑底、用濾色疊上去（黑＝透明）
+      const e = SEL.vids[SEL.chars[SEL.sel]], v = e && e.cur;
+      if (v && !v.bad && v.readyState >= 2 && v.videoWidth) {
+        const vw = v.videoWidth, vh = v.videoHeight, cm = SEL_CM[SEL.chars[SEL.sel]] || 180;
+        const head = 990 - 5.1 * cm, body = 990 - head, sy = Math.max(0, head - 0.035 * body), sh = head + 0.55 * body - sy;   // 錄影：腳底約在第 990 列、每公分約 5.1 像素（量 CORVUS、KAI 的影片）
+        const B0 = 47, B1 = 284, cx0 = X((B0 + B1) / 2), dy = Y(110), dh = Math.min(H2, Y(607)) - dy;
+        const ky = dh / sh, kx = ky * W2 / (H2 * R);   // 影片像素在螢幕上要是正方形：橫向倍率換算螢幕的寬高比
+        // 2026-12-13 使用者：「手到這邊就斷掉了，要完全做出來。被螢幕遮住沒關係」→ 左右上都不裁（整張影片照同一個倍率畫，超出螢幕的自然被螢幕切掉）；
+        //   只留底部（大腿）淡出；格子畫在角色上面，手伸到格子後面就被格子蓋住
+        const cw = W2, ch = Math.ceil(dy + dh);
+        const oc = SEL.oc || (SEL.oc = document.createElement('canvas')); if (oc.width !== cw || oc.height !== ch) { oc.width = cw; oc.height = ch; }
+        const og = oc.getContext('2d'); og.globalCompositeOperation = 'source-over'; og.fillStyle = '#000'; og.fillRect(0, 0, cw, ch); og.imageSmoothingQuality = 'high';
+        // 2026-12-13 使用者：「選角畫面的角色再下去一點點」→ 整隻往下移 20（草稿單位，約框高 4%）；?chardy= 可以試別的值
+        //   2026-12-13 使用者：「Kai 再下去一點點」→ 每隻角色可以再各自加（KAI 多 18）
+        const cdy = SH((QS0.has('chardy') ? +QS0.get('chardy') : 20) + ({ fighter3: 18 }[SEL.chars[SEL.sel]] || 0));
+        og.drawImage(v, 0, 0, vw, sy + sh, cx0 - (vw / 2 + 32) * kx, dy - sy * ky + cdy, vw * kx, (sy + sh) * ky);   // 角色在影片中線右邊約 32 像素
+        const fb = dh * 0.07, gr = og.createLinearGradient(0, ch, 0, ch - fb); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); og.fillStyle = gr; og.fillRect(0, ch - fb, cw, fb);
+        G.save(); G.globalCompositeOperation = 'screen'; G.drawImage(oc, 0, 0); G.restore(); }
+      { const nm = selNameImg(SEL.chars[SEL.sel], W2, H2, R, X, Y); if (nm) G.drawImage(nm.c, X(56) - nm.pad, nm.y - nm.pad); }   // 左上：角色名字（毛筆字、刀光顏色）
+      { const key = SEL.chars[SEL.sel], im = selStatsImg(key, W2, H2, R, X, Y);   // 右邊窄框：能力值（毛筆字＋乾筆筆跡，立體）；換角色時筆跡從左邊刷出來（0.35 秒）
+        if (im) { const now = performance.now(); if (SEL.statKey !== key) { SEL.statKey = key; SEL.statT = now; }
+          const e = 1 - Math.pow(1 - Math.min(1, (now - SEL.statT) / 350), 3), L = STAT_L;
+          for (let i = 0; i < 3; i++) { const yt = L.y0 + i * L.dy, by = Y(yt + L.lh + L.gap + L.bt / 2), lb = im.lbl[i], tr = im.track[i], b = im.bars[i];
+            G.drawImage(lb.c, X(L.x) - lb.pad, Y(yt) - lb.pad);                                                                   // 標籤
+            G.save(); G.globalAlpha = 0.14; G.drawImage(tr.c, X(L.x) - tr.pad, by - tr.cy); G.restore();   // 淡淡的滿格刻度
+            const sw = e < 1 ? b.pad + b.len * e : b.c.width; if (sw > 1) G.drawImage(b.c, 0, 0, sw, b.c.height, X(L.x) - b.pad, by - b.cy, sw, b.c.height); } } }   // 數值筆跡
+      // 2026-12-13 使用者：「六個角色方塊也很像貼在螢幕的，幫我做成更像在畫面裡面立體」→ 跟名字同一套光（從左上來）：
+      //   正面斜面（左上亮邊、右下暗邊）＋頭像四角壓暗＋左上一點反光；選到的金框做成立體（亮金、暗金斜面＋一點光暈）；確定後金框閃爍
+      //   試過加厚度（往右下的側面）＋影子＋選到的格子浮起來 → 使用者：「不要加厚度跟影子」，拿掉（浮起來靠厚度和影子才看得出來，一起拿掉）
+      //   2026-12-13 使用者接著說「拿掉立體感」→ 預設改回平的（細暗紅灰框＋平的金框）；斜面版留著，?tile=3d 可以看
+      { const TW = SW(118), TH = SH(88), flatT = QS0.get('tile') !== '3d';
+        const FX = SEL.tileFx && SEL.tileFx.w === TW ? SEL.tileFx : (SEL.tileFx = mkTileFx(TW, TH, SH));   // 斜面、金框：只做一次
+        const pos = i => { const c = i % SEL.cols, r = Math.floor(i / SEL.cols); return { x: X(SEL_X0 + c * 126), y: Y(340 + r * 105) }; };
+        // 2026-12-13 使用者：「除了金框選的角色，其他格可以飽和度比較低，選到才會變成現在的顏色」→ 沒選到的格子（紅底＋頭像）飽和度降到 30%，選到的回原色；換格時 0.15 秒左右漸變（?tilesat=off 對照）
+        const tn = performance.now(), dt = Math.min(0.1, (tn - (SEL.tileT || tn)) / 1000), satOff = QS0.get('tilesat') === 'off'; SEL.tileT = tn;
+        SEL.sat = SEL.sat || SEL.pics.map((_, i) => i === SEL.sel ? 1 : 0.3);
+        for (let i = 0; i < SEL.pics.length; i++) {
+          const { x, y } = pos(i), im = SEL.imgs[i];
+          SEL.sat[i] += ((i === SEL.sel || satOff ? 1 : 0.3) - SEL.sat[i]) * Math.min(1, dt * 16);
+          G.save(); if (SEL.sat[i] < 0.995) G.filter = `saturate(${SEL.sat[i].toFixed(3)})`;
+          G.fillStyle = 'rgb(122,22,18)'; G.fillRect(x, y, TW, TH);
+          if (im && im.complete && im.naturalWidth) {   // 頭像蓋滿格子（多的裁掉），維持原比例
+            const tr = (TW / W2 * R) / (TH / H2), ir = im.naturalWidth / im.naturalHeight;
+            let sw = im.naturalWidth, sh = im.naturalHeight, sx = 0, sy = 0;
+            if (ir > tr) { sw = sh * tr; sx = (im.naturalWidth - sw) / 2; } else { sh = sw / tr; sy = (im.naturalHeight - sh) / 2; }
+            G.imageSmoothingQuality = 'high'; G.drawImage(im, sx, sy, sw, sh, x, y, TW, TH);
+          }
+          G.restore();
+          if (flatT) { G.lineWidth = SH(1.2); G.strokeStyle = 'rgba(150,72,66,0.85)'; G.strokeRect(x + G.lineWidth / 2, y + G.lineWidth / 2, TW - G.lineWidth, TH - G.lineWidth); }   // 平的：原本的細暗紅灰框
+          else G.drawImage(FX.face, x, y);   // 斜面＋四角壓暗＋反光
+        }
+        if (!SEL.picked || Math.floor(seed * 10) % 2 === 0) {   // 選到：金框（草稿 246,185,50）；確定後閃爍
+          const { x, y } = pos(SEL.sel);
+          if (flatT) { const lw = SH(2.2); G.lineWidth = lw; G.strokeStyle = 'rgb(240,178,56)'; G.strokeRect(x + lw / 2, y + lw / 2, TW - lw, TH - lw); }
+          else { G.save(); G.globalCompositeOperation = 'lighter'; G.globalAlpha = 0.55; G.drawImage(FX.glow, x - FX.gp, y - FX.gp); G.restore(); G.drawImage(FX.gold, x, y); }   // 立體金框＋光暈
+        }
+      }
+      for (let y = 0; y < H2; y += 6 * Q) { G.fillStyle = 'rgba(0,0,0,0.22)'; G.fillRect(0, y, W2, 2.4 * Q); G.fillStyle = 'rgba(255,255,255,0.03)'; G.fillRect(0, y + 3.5 * Q, W2, 1.2 * Q); }
+      if (a < 0.999) { G.fillStyle = `rgba(0,0,0,${1 - a})`; G.fillRect(0, 0, W2, H2); }
+      if (CAB.selTex) CAB.selTex.needsUpdate = true; return;
+    }
+    // 2026-12-08 使用者：「螢幕要做到完全一樣」→ 標題畫面直接用使用者給的參考圖（assets/arcade/screen_title.png，270×184）
+    //   PRESS START 在圖上第 139–148 列：閃爍＝用它正上方同樣寬的一條空白螢幕（第 124–136 列）蓋上去，透明度 1−a
+    if (mode !== 'menu' && CAB.refImg) {
+      const im = CAB.refImg, sx = Wc / im.width, sy = Hc / im.height;
+      g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, Wc, Hc);
+      // 2026-12-08 使用者：按下去之後遊戲機螢幕變全白 → 用參考圖本身的空白螢幕（第 100–130 列，含左右偏藍的邊）蓋掉 SUMO77 和 PRESS START，邊緣、雜訊、橫線都跟原本一樣
+      if (mode === 'white' || mode === 'wheel') { g.globalAlpha = mode === 'wheel' ? 1 : a; g.drawImage(im, 0, 100, im.width, 30, 0, 50 * sy, Wc, 48 * sy); g.drawImage(im, 0, 100, im.width, 22, 0, 132 * sy, Wc, 22 * sy); g.globalAlpha = 1;
+        if (mode === 'wheel') drawWheel(g, Wc, Hc, a); }
+      else if (a < 0.999) { g.globalAlpha = 1 - a; g.drawImage(im, 60, 124, 150, 13, 60 * sx, 137 * sy, 150 * sx, 13 * sy); g.globalAlpha = 1; }
+      // 2026-12-08 使用者：「一條條橫線更明顯」→ 每 4px 一條暗線，再夾一些較淡的亮線
+      for (let y = 0; y < Hc; y += 6) { g.fillStyle = 'rgba(25,40,45,0.3)'; g.fillRect(0, y, Wc, 2.6); g.fillStyle = 'rgba(255,255,255,0.05)'; g.fillRect(0, y + 3.5, Wc, 1.2); }   // 每 6px：遠看也看得到
+      if (CAB.screenTex) CAB.screenTex.needsUpdate = true; return;
+    }
+    g.fillStyle = '#0d1514'; g.fillRect(0, 0, Wc, Hc);
+    g.save(); rRect(g, 6, 6, Wc - 12, Hc - 12, 70); g.clip();
+    const bg = g.createRadialGradient(Wc / 2, Hc / 2, Hc * 0.08, Wc / 2, Hc / 2, Wc * 0.6);
+    // 2026-12-08 使用者：中間是泛白（偏暖的灰白，場景調色會再帶一點青）、只有邊緣偏藍
+    bg.addColorStop(0, '#f4ebdf'); bg.addColorStop(0.5, '#e8e2d6'); bg.addColorStop(0.78, '#c9d6d2'); bg.addColorStop(0.92, '#79aab4'); bg.addColorStop(1, '#2c5d6b');
+    g.fillStyle = bg; g.fillRect(0, 0, Wc, Hc);
+    const ink = (draw) => { g.filter = 'blur(1.4px)'; g.globalAlpha = 0.22; g.translate(4, 0); draw(); g.translate(-4, 0); g.globalAlpha = 1; draw(); g.filter = 'none'; };   // 殘影＋微糊
+    g.fillStyle = '#b4463b';   // 褪色的紅
+    if (mode === 'menu') { g.save(); g.translate(Wc / 2, Hc / 2); g.scale(0.7, 0.7); g.translate(-Wc / 2 - 4 * LP, -Hc / 2 - 1 * LP);   // 2026-12-08 拉近全螢幕後字被裁到 → 縮到 70%、置中留邊
+      ink(() => { for (const k of on) { const x = k % NX, y = (k / NX) | 0; g.fillRect(x * LP + 1, y * LP + 1, LP - 2, LP - 2); } }); g.restore(); }
+    else {
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      let fs = 120; g.font = `${fs}px ${CAB.TITLE_FONT}`; while (g.measureText('SUMO77').width > Wc * 0.8) { fs -= 2; g.font = `${fs}px ${CAB.TITLE_FONT}`; }
+      ink(() => g.fillText('SUMO77', Wc / 2, Hc * 0.42));
+      if (a > 0.01) {   // PRESS START＝方塊像素字（參考圖是點陣字），兩邊實心小三角
+        const ps = new Set(), PN = 96, px = 6.2, txt = 'PRESS START'; ledLayout(ps, PN, txt, 1, 0);
+        const w0 = PN * px, x0 = (Wc - w0) / 2, y0 = Hc * 0.74 - 3.5 * px;
+        g.fillStyle = `rgba(160,50,42,${a})`;
+        ink(() => { for (const k of ps) g.fillRect(x0 + (k % PN) * px, y0 + ((k / PN) | 0) * px, px - 0.6, px - 0.6);
+          const tw = (txt.length * 6 - 1) * px, cx = Wc / 2, cy = Hc * 0.74;
+          for (const s of [-1, 1]) { const tip = cx + s * (tw / 2 + 4.5 * px), base = tip + s * 3.4 * px;   // 左邊 ▸ 尖端朝字、右邊 ◂ 也朝字
+            g.beginPath(); g.moveTo(base, cy - 3 * px); g.lineTo(base, cy + 3 * px); g.lineTo(tip, cy); g.closePath(); g.fill(); } });
+      }
+    }
+    // 2026-12-08 使用者：「很細微的一條條橫線」→ 每 2px 一條細暗線（整面），再疊很多長短不一的橫向細紋（亮／暗），每格換位置
+    for (let y = 0; y < Hc; y += 2) { g.fillStyle = 'rgba(40,55,60,0.09)'; g.fillRect(0, y, Wc, 1); }
+    for (let i = 0; i < 600; i++) { const y = Math.floor(rr() * Hc), w = 30 + rr() * 260; g.fillStyle = rr() < 0.5 ? 'rgba(255,255,255,0.10)' : 'rgba(30,50,58,0.07)'; g.fillRect(rr() * Wc - 40, y, w, 1); }
+    for (let i = 0; i < 2200; i++) { g.fillStyle = `rgba(${rr() < 0.5 ? '255,255,255' : '0,20,18'},0.06)`; g.fillRect(rr() * Wc, rr() * Hc, 2, 2); }   // 顆粒
+    const vg = g.createRadialGradient(Wc / 2, Hc / 2, Hc * 0.45, Wc / 2, Hc / 2, Wc * 0.62); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(10,40,38,0.55)');
+    g.fillStyle = vg; g.fillRect(0, 0, Wc, Hc);   // 映像管四角
+    g.restore();
+    if (CAB.screenTex) CAB.screenTex.needsUpdate = true;
+  };
+  { const im = new Image(); im.onload = () => { CAB.refImg = im; CAB.blink = -1; }; im.src = '../assets/arcade/screen_title.png'; }
+  CAB.paint('title', 1);
+  document.fonts.load('100px "Holtwood One SC"').then(() => { CAB.blink = -1; CAB.seed = -1; });   // 字型載好後重畫一次
+  CAB.screenTex = new THREE.CanvasTexture(cv); CAB.screenTex.colorSpace = THREE.SRGBColorSpace; CAB.screenTex.anisotropy = 4;
+  // 選角畫面用的畫布：原本的兩倍解析度（頭像才看得清楚；放大到全螢幕時原本的畫布會糊）。進選角時才把螢幕換成這張
+  CAB.selTex = new THREE.CanvasTexture(cvS); CAB.selTex.colorSpace = THREE.SRGBColorSpace; CAB.selTex.anisotropy = 4;
+  CAB.screen = new THREE.MeshBasicMaterial({ map: CAB.screenTex, color: 0x000000, fog: false, toneMapped: false });
+  const glass = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.42), CAB.screen); glass.position.set(0, 0, -0.012); sc.add(glass);
+  // 螢幕的光：暖白，照亮操作台、搖桿和按鈕；霧裡一團淡淡的光暈（螢幕通電才有）
+  CAB.scrLight = add(new THREE.PointLight(0xe6f4ef, 0, 2.2, 2)); CAB.scrLight.position.set(CAB.x + 0.015, 1.3, CAB.z + D / 2 + 0.05);
+  CAB.scrHaze = haze(CAB.x + 0.015, 1.36, CAB.z + D / 2 + 0.02, 1.1, [0.05, 0.047, 0.042]);
+  // 招牌：頂上一個燈箱，正面是 SUMO77 紅色 LED
+  const MX = 72, MY = 13, mc = document.createElement('canvas'); mc.width = MX * LP; mc.height = MY * LP;
+  // 2026-12-08 使用者：招牌也用螢幕標題那種字（參考圖：深紅底、米白粗襯線 SUMO77、外面一圈紅色霓虹光暈）→ 取代 LED 點陣（這台機台例外）
+  const paintMarq = () => { const g = mc.getContext('2d'), Wm = mc.width, Hm = mc.height, rr = mulberry(21);
+    const bg = g.createRadialGradient(Wm / 2, Hm / 2, Hm * 0.2, Wm / 2, Hm / 2, Wm * 0.55);
+    bg.addColorStop(0, '#6a0e07'); bg.addColorStop(1, '#220402'); g.fillStyle = bg; g.fillRect(0, 0, Wm, Hm);
+    for (let i = 0; i < 1800; i++) { g.fillStyle = `rgba(${rr() < 0.5 ? '0,0,0' : '120,30,20'},0.12)`; g.fillRect(rr() * Wm, rr() * Hm, 2 + rr() * 3, 2 + rr() * 3); }   // 舊燈箱的髒污
+    g.textAlign = 'center'; g.textBaseline = 'middle'; let ms = 110; g.font = `${ms}px ${CAB.TITLE_FONT}`; while (g.measureText('SUMO77').width > Wm * 0.78) { ms -= 2; g.font = `${ms}px ${CAB.TITLE_FONT}`; }
+    const tx = Wm / 2, ty = Hm * 0.54;
+    g.shadowColor = 'rgba(255,40,20,0.95)';
+    for (const [b, c] of [[60, '#ff2a10'], [60, '#ff2a10'], [28, '#ff3a1e'], [10, '#ff7a55']]) { g.shadowBlur = b; g.fillStyle = c; g.fillText('SUMO77', tx, ty); }   // 由外到內三層光暈
+    g.shadowBlur = 0; g.fillStyle = '#ffd2b4'; g.fillText('SUMO77', tx, ty);   // 字心：偏暖的米白（太白會被調色變青）
+    // 2026-12-08 使用者：「logo 也用我參考圖的直接放上去」→ assets/arcade/marquee.png（406×96）整張貼上；
+    //   招牌比例較寬，圖按高度放、置中，左右兩邊用圖最外一條拉開補滿（都是暗紅底）
+    if (CAB.marqImg) { const im = CAB.marqImg, w = im.width * Hm / im.height, x0 = (Wm - w) / 2;
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(im, 0, 0, 4, im.height, 0, 0, x0 + 2, Hm); g.drawImage(im, im.width - 4, 0, 4, im.height, x0 + w - 2, 0, Wm - x0 - w + 2, Hm);
+      g.drawImage(im, x0, 0, w, Hm); }
+    if (CAB.marqTex) CAB.marqTex.needsUpdate = true; };
+  { const im = new Image(); im.onload = () => { CAB.marqImg = im; paintMarq(); }; im.src = '../assets/arcade/marquee.png'; }
+  paintMarq(); document.fonts.load('100px "Holtwood One SC"').then(paintMarq);
+  CAB.marqTex = new THREE.CanvasTexture(mc); CAB.marqTex.colorSpace = THREE.SRGBColorSpace;
+  CAB.marq = new THREE.MeshBasicMaterial({ map: CAB.marqTex, color: 0x000000, fog: false, toneMapped: false });
+  cb(iw, 0.26, 0.24, 0.015, 1.79, D / 2 - 0.32, blackTrim);
+  const mq = new THREE.Mesh(new THREE.PlaneGeometry(iw - 0.04, 0.2), CAB.marq); mq.position.set(0.015, 1.79, D / 2 - 0.199); cab.add(mq);
+  cb(iw, 0.02, 0.26, 0.015, 1.93, D / 2 - 0.32, redPaint);
+  // 正上方的冷白燈管（= 參考圖）：吊在天花板，通電時跟招牌一起亮
+  CAB.tube = new THREE.MeshBasicMaterial({ color: 0x000000, fog: false });
+  const tb = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.035, 0.05), CAB.tube); tb.position.set(CAB.x + 0.015, 2.32, CAB.z + D / 2 + 0.25); add(tb);
+  box(0.94, 0.03, 0.09, CAB.x + 0.015, 2.355, CAB.z + D / 2 + 0.25, M.trim);
+  for (const e of [-0.4, 0.4]) tube(V(CAB.x + 0.015 + e, 2.37, CAB.z + D / 2 + 0.25), V(CAB.x + 0.015 + e, H - 0.16, CAB.z + D / 2 + 0.25), 0.005, M.trim, 6);
+  CAB.light = add(new THREE.RectAreaLight(0xa8f0ff, 0, 0.9, 0.05)); CAB.light.position.set(CAB.x + 0.015, 2.30, CAB.z + D / 2 + 0.25); CAB.light.lookAt(CAB.x, 0.8, CAB.z + D / 2 + 0.6);
+  // 2026-12-08：燈管的光收成一圈只照機台和前面一小塊地（不再照亮整面牆）
+  CAB.spot = add(new THREE.SpotLight(0xb8f4ff, 0, 4.5, 0.42, 0.75, 1.6)); CAB.spot.position.set(CAB.x + 0.015, 2.28, CAB.z + D / 2 + 0.3);
+  CAB.spot.target.position.set(CAB.x, 0.4, CAB.z + D / 2 + 0.15); add(CAB.spot.target);
+  if (REAL) { // 2026-12-08 光影真一點：機台紅色機身反射到地上、兩側牆和後牆（像電梯紅地毯往上反光）
+    CAB.bounce = add(new THREE.PointLight(0xff1a0c, 0, 2.4, 2)); CAB.bounce.position.set(CAB.x, 0.02, CAB.z + D / 2 + 1.1); CAB.bounce.castShadow = false;   // 離機台遠一點、貼地，只照地面不在機身燒出亮點
+    CAB.bounceW = add(new THREE.PointLight(0xff1a0c, 0, 1.8, 2)); CAB.bounceW.position.set(CAB.x, 0.9, CAB.z - D / 2 - 0.12); }
+  CAB.red = add(new THREE.PointLight(0xff2010, 0, 2.6, 1.8)); CAB.red.position.set(CAB.x, 1.5, CAB.z + D / 2 + 0.35);   // 螢幕和招牌打在操作台、地上水窪的一點紅光
+}
+// ================= 2026-12-08 使用者用 Tripo 生成的機台（生鏽紅色機身、SUMO77 招牌、投幣門、兩個 7）取代上面程式做的機台 =================
+//   模型：assets/arcade/cabinet.glb（原檔 cabinet_src.glb 500 萬面 → 減到 6 萬面、貼圖 2048）；原本高 1m → 放大 1.8 倍（高 1.8m、寬 0.95m）
+//   模型上印的螢幕和招牌字不會亮 → 在原位置蓋上我們自己的發光螢幕（米白映像管＋紅字選單）、LED 招牌、兩個投幣燈（同一組材質，跟著通電閃）
+//   ?cab=old 換回程式做的機台
+const CABT = { S: 1.8, z: CAB.z - 0.15 };
+if (QS0.get('cab') !== 'old') {
+  scene.remove(cab);   // 直接拿掉（只藏起來的話，後面「不會動的零件依材質合併」還是會把它併回場景）
+  const g = new THREE.Group(); g.position.set(CAB.x, 0, CABT.z); g.scale.setScalar(CABT.S); add(g); CABT.g = g;
+  // 2026-12-08 使用者：遊戲機鏽蝕太多、平滑一點點 —— 不改貼圖檔，在材質裡把「鏽色」（橘褐）挑出來：
+  //   鏽的地方換成模糊過的顏色（斑點變平滑）、降彩度壓暗成舊金屬，粗糙度往下拉一點；凹凸（法線）整體減到 65%。?rustold 看原本的
+  // 2026-12-08 使用者：去除投幣口左右的 7 —— Tripo 模型上是凸起的立體字（高約 2.6 公分）：
+  //   把兩個框框裡比面板凸出來的頂點壓回面板平面、法線改成正面；貼圖上這些三角形補上周圍的紅漆（平均色＋細顆粒）、法線圖填平、粗糙度／金屬度用周圍的。?keep7 看原本的
+  const remove7 = (mesh) => {
+    mesh.updateWorldMatrix(true, false); const M = mesh.matrixWorld, Mi = M.clone().invert(), geo = mesh.geometry, P = geo.attributes.position, N = geo.attributes.normal, U = geo.attributes.uv, idx = geo.index;
+    const v = new THREE.Vector3(), boxes = [[CAB.x - 0.31, CAB.x - 0.15], [CAB.x + 0.16, CAB.x + 0.31]], inBox = (p, m = 0) => p.y > 0.40 - m && p.y < 0.625 + m && boxes.some(([a, b]) => p.x > a - m && p.x < b + m);
+    const ring = []; for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(M); if (v.y > 0.36 && v.y < 0.66 && v.z > CAB.z - 0.1 && (Math.abs(v.x - (CAB.x - 0.345)) < 0.025 || Math.abs(v.x - (CAB.x + 0.345)) < 0.025)) ring.push(v.z); }
+    if (ring.length < 10) return; ring.sort((a, b) => a - b); const pz = ring[ring.length >> 1];
+    const hit = new Uint8Array(P.count), nl = new THREE.Vector3(0, 0, 1).transformDirection(Mi);
+    for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(M); if (inBox(v) && v.z > pz - 0.004 && v.z < pz + 0.05) {   /* 框裡整片面板（含字的邊緣、陰影）都壓平補漆 */ hit[i] = 1; v.z = pz; v.applyMatrix4(Mi); P.setXYZ(i, v.x, v.y, v.z); if (N) N.setXYZ(i, nl.x, nl.y, nl.z); } }
+    P.needsUpdate = true; if (N) N.needsUpdate = true;
+    const tris = [], near = []; const n = idx ? idx.count / 3 : P.count / 3, vi = (t, k) => idx ? idx.getX(t * 3 + k) : t * 3 + k;
+    for (let t = 0; t < n; t++) { const a = vi(t, 0), b = vi(t, 1), c = vi(t, 2); const uv = [a, b, c].map(i => [U.getX(i), U.getY(i)]);
+      if (hit[a] || hit[b] || hit[c]) tris.push(uv); else { v.fromBufferAttribute(P, a).applyMatrix4(M); if (inBox(v, 0.05) && Math.abs(v.z - pz) < 0.004) near.push(uv); } }   // 取色：框外一圈的紅漆面板
+    const mat = mesh.material, done = new Map();
+    const patch = (tex, kind) => { if (!tex || !tex.image) return tex; if (done.has(tex)) return done.get(tex);
+      const im = tex.image, W = im.width, H = im.height, c = document.createElement('canvas'); c.width = W; c.height = H; const g2 = c.getContext('2d'); g2.drawImage(im, 0, 0);
+      let col = [128, 128, 255];
+      if (kind !== 'normal') { const d = g2.getImageData(0, 0, W, H).data, sum = [0, 0, 0]; let k = 0;
+        for (const uv of near) { const cx = (uv[0][0] + uv[1][0] + uv[2][0]) / 3, cy = (uv[0][1] + uv[1][1] + uv[2][1]) / 3, j = ((Math.min(H - 1, cy * H | 0)) * W + Math.min(W - 1, cx * W | 0)) * 4;
+          if (kind === 'map' && !(d[j] > d[j + 1] * 2.2 && d[j] > 40)) continue;   // 只取紅漆
+          sum[0] += d[j]; sum[1] += d[j + 1]; sum[2] += d[j + 2]; k++; }
+        if (k) col = sum.map(x => x / k); }
+      g2.lineJoin = 'round'; g2.lineWidth = 3;
+      for (const uv of tris) { const f = kind === 'map' ? 0.94 + Math.random() * 0.12 : 1; g2.fillStyle = g2.strokeStyle = `rgb(${col[0] * f | 0},${col[1] * f | 0},${col[2] * f | 0})`;
+        g2.beginPath(); g2.moveTo(uv[0][0] * W, uv[0][1] * H); g2.lineTo(uv[1][0] * W, uv[1][1] * H); g2.lineTo(uv[2][0] * W, uv[2][1] * H); g2.closePath(); g2.fill(); g2.stroke(); }
+      const nt = new THREE.CanvasTexture(c); for (const k2 of ['flipY', 'colorSpace', 'wrapS', 'wrapT', 'channel', 'anisotropy', 'magFilter', 'minFilter']) nt[k2] = tex[k2];
+      done.set(tex, nt); return nt; };
+    if (!tex2flip(mat)) return;
+    mat.map = patch(mat.map, 'map'); mat.normalMap = patch(mat.normalMap, 'normal'); mat.roughnessMap = patch(mat.roughnessMap, 'rm'); mat.metalnessMap = patch(mat.metalnessMap, 'rm'); mat.needsUpdate = true;
+  };
+  const tex2flip = (m) => !!(m.map && m.map.image);
+  const unrust = (m) => { if (m.normalScale) m.normalScale.multiplyScalar(0.4);   // 2026-12-08 再乾淨光滑一點：凹凸 65% → 40%
+    m.onBeforeCompile = (sh) => {
+      sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `
+        #ifdef USE_MAP
+          vec4 sampledDiffuseColor = texture2D( map, vMapUv );
+          vec3 sm = texture( map, vMapUv, 5.0 ).rgb;                       // 模糊版（低 mip）
+          float gr = sampledDiffuseColor.g / max(sampledDiffuseColor.r, 1e-4), br = sampledDiffuseColor.b / max(sampledDiffuseColor.r, 1e-4);
+          float rustK = smoothstep(0.07, 0.16, gr) * (1.0 - smoothstep(0.68, 0.9, gr)) * step(br, gr) * smoothstep(0.004, 0.02, sampledDiffuseColor.r);
+          rustK *= 1.0;
+          sampledDiffuseColor.rgb = mix(sampledDiffuseColor.rgb, texture( map, vMapUv, 1.5 ).rgb, 0.35);   // 細碎髒點抹平一點
+          float sl = dot(sm, vec3(0.2126, 0.7152, 0.0722));
+          vec3 clean = mix(sm, vec3(sl), 0.6) * 0.6;                         // 降彩度、壓暗：鏽 → 舊金屬
+          sampledDiffuseColor.rgb = mix(sampledDiffuseColor.rgb, clean, rustK);
+          diffuseColor *= sampledDiffuseColor;
+        #endif
+        float rustR = rustK;`)
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n        roughnessFactor = mix(roughnessFactor, roughnessFactor * 0.72, rustR) * 0.85;')
+        // 2026-12-08 使用者：銀色的部分更接近電梯的亮銀 → 金屬的地方去掉髒色、提亮成冷亮銀、更光滑（= 電梯拉絲不鏽鋼 0x8a939a 那種）
+        .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+        float mtl = smoothstep(0.35, 0.8, metalnessFactor);
+        float dl = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.66, 0.69) * (0.75 + 0.5 * smoothstep(0.02, 0.3, dl)), mtl * 0.75);
+        roughnessFactor = mix(roughnessFactor, min(roughnessFactor, 0.28), mtl * 0.85);`);
+    };
+    m.customProgramCacheKey = () => 'unrust'; m.needsUpdate = true; };
+  new GLTFLoader().load('../assets/arcade/cabinet.glb', (gl) => {
+    gl.scene.traverse(o => { if (o.isMesh) { o.material.envMap = QS0.has('rustold') ? null : envRT.texture; o.material.envMapIntensity = 0.9; o.material.needsUpdate = true; if (!QS0.has('rustold')) unrust(o.material); } });   // 2026-12-08 亮銀要有反射（= 電梯）：吃環境反射   // 不吃環境反射：只被場景裡的燈照（燈管、螢幕、紅光）
+    g.add(gl.scene);
+    if (!QS0.has('keep7')) gl.scene.traverse(o => { if (o.isMesh && o.material.map) remove7(o); });
+  });
+  // 螢幕：Tripo 的映像管往後仰約 8°、中間微凸 → 用一片有弧度的面貼在玻璃前 4mm
+  const sg = new THREE.PlaneGeometry(0.29, 0.19, 24, 16), sp = sg.attributes.position;
+  for (let i = 0; i < sp.count; i++) { const x = sp.getX(i), y = sp.getY(i); sp.setZ(i, 0.016 * (1 - (x / 0.145) ** 2) + 0.006 * (1 - (y / 0.095) ** 2)); }
+  sg.computeVertexNormals();
+  const scr = new THREE.Mesh(sg, CAB.screen); scr.position.set(0, 0.681, -0.056); scr.rotation.x = -0.136; g.add(scr); CAB.scrMesh = scr; CAB.scrW = 0.29 * CABT.S; CAB.scrH = 0.19 * CABT.S;
+  // 招牌：模型的招牌板（z 0.069）前面一片 LED
+  const mq = new THREE.Mesh(new THREE.PlaneGeometry(0.40, 0.085), CAB.marq); mq.position.set(0, 0.92, 0.0715); g.add(mq);
+  // 投幣燈：投幣門上兩個小方燈
+  for (const x of [-0.0175, 0.0175]) { const l = new THREE.Mesh(new THREE.PlaneGeometry(0.02, 0.02), CAB.coin[0]); l.position.set(x, 0.3825, 0.1205); g.add(l); }
+  // 螢幕的光、光暈移到新螢幕前面
+  CAB.scrLight.position.set(CAB.x, 0.68 * CABT.S, CABT.z + 0.3);
+  CAB.scrHaze.position.set(CAB.x, 0.681 * CABT.S, CABT.z + 0.02);
+}
+
+// ================= 機台旁邊的廢棄電線和電器（2026-12-08 使用者：旁邊有點空 → 垂落的電線、一疊插滿線的機殼、延長線、桁架上的紅色 LED 點陣板） =================
+//   全部程式做（不用 Tripo）。顏色壓暗：機殼深灰、電線黑；紅色只有延長線開關和 LED 板，跟著機台通電才亮
+const JUNK = { sw: [], led: null, ledHaze: null };
+const SHAD = [];   // 2026-12-08 接地陰影：[x, z, 寬, 深, 轉角, 濃度]，最後一起做成一張合併的貼地陰影
+{
+  const r = mulberry(404);
+  const cableM = [M.cable, std(0x070707, 0.42, 0.1)];                                       // 兩種黑：一種霧面、一種舊塑膠微微反光（會被燈管拉出一條細亮線）
+  const wire = (pts, rad = 0.007, m = cableM[(r() * 2) | 0], seg) => add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.4), seg || pts.length * 6, rad, 8), m));
+  const FLOOR = 0.008;
+  // 地上亂繞：從 a 出發隨機走，偶爾繞一個圈，最後停在 b 附近
+  const trail = (a, b, n, loopy = 0.35) => { const pts = [a.clone()]; let p = a.clone();
+    for (let k = 1; k <= n; k++) { const t = k / n, tgt = a.clone().lerp(b, t);
+      p = V(tgt.x + (r() - 0.5) * 0.35, FLOOR + 0.006, tgt.z + (r() - 0.5) * 0.35); pts.push(p);
+      if (r() < loopy && k < n) { const c = p.clone(), R = 0.07 + r() * 0.12, a0 = r() * 6.28, dir = r() < 0.5 ? 1 : -1;
+        for (let q = 1; q <= 6; q++) { const an = a0 + dir * q / 6 * 6.28; pts.push(V(c.x + Math.cos(an) * R, FLOOR + 0.006 + (q % 2) * 0.008, c.z + Math.sin(an) * R)); } } }
+    return pts; };
+  // 從上面垂下來：a 掛點 → 下垂 → 碰到地就沿地面拖到 b；沒有 b 就懸空停在 endY（末端一個插頭）
+  const hang = (a, endY, sway, b) => { const pts = [a.clone()]; const x = a.x + sway.x, z = a.z + sway.z;
+    for (let k = 1; k <= 8; k++) { const t = k / 8; pts.push(V(a.x + (x - a.x) * Math.sin(t * 1.57), a.y + (endY - a.y) * t, a.z + (z - a.z) * Math.sin(t * 1.57))); }
+    if (b) { pts[pts.length - 1].y = FLOOR + 0.03; return pts.concat(trail(pts[pts.length - 1], b, 4).slice(1)); }
+    return pts; };
+  const plugM = std(0x0b0b0b, 0.5), prongM = new THREE.MeshStandardMaterial({ color: 0x5c6164, roughness: 0.38, metalness: 1, envMap: envRT.texture, envMapIntensity: 0.7 });
+  const plug = (p, m) => { const o = box(0.024, 0.05, 0.018, p.x, p.y - 0.025, p.z, m || plugM); o.rotation.y = r();   // 2026-12-08 加金屬插腳＋護套
+    for (const sx of [-1, 1]) { const q = new THREE.Mesh(new THREE.BoxGeometry(0.0028, 0.016, 0.0012), prongM); q.position.set(sx * 0.0065, -0.033, 0); o.add(q); }
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.012, 0.012), plugM); cap.position.y = 0.03; o.add(cap); return o; };
+
+  const caseM = steel(1, 1, 0, { color: 0x3c4146, envMapIntensity: 0.55, roughness: 0.5 });
+  if (!DREAM) {   // 夢核版：拿掉 1. 機殼堆、2. 延長線
+  // ---- 1. 左邊：一疊廢棄機殼（像機架主機一層層疊起來，有點歪），上面插滿線 ----
+  const stack = new THREE.Group(); stack.position.set(-0.86, 0, END + 0.8); stack.rotation.y = 0.32; add(stack); SHAD.push([-0.86, END + 0.8, 0.62, 0.5, 0.32, 0.8]);
+  const faceM = std(0x0e1012, 0.7, 0.3), portM = std(0x000000, 0.9);
+  let y = 0;
+  for (let i = 0; i < 6; i++) {
+    const h = 0.07 + r() * 0.025, w = 0.5 - r() * 0.04, d = 0.4;
+    const g = new THREE.Group(); g.position.set((r() - 0.5) * 0.03, y + h / 2, (r() - 0.5) * 0.03); g.rotation.y = (r() - 0.5) * 0.06; stack.add(g);
+    const o = new THREE.Mesh(new THREE.BoxGeometry(w, h - 0.004, d), caseM); g.add(o);
+    const f = new THREE.Mesh(new THREE.BoxGeometry(w - 0.02, h - 0.018, 0.004), faceM); f.position.z = d / 2 + 0.001; g.add(f);
+    for (let k = 0; k < 4 + ((r() * 4) | 0); k++) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.02 + r() * 0.03, 0.012, 0.004), portM); p.position.set(-w / 2 + 0.05 + r() * (w - 0.1), (r() - 0.5) * (h - 0.04), d / 2 + 0.003); g.add(p); }
+    y += h;
+  }
+  stack.updateMatrixWorld(true);
+  const SW = (lx, ly, lz) => new THREE.Vector3(lx, ly, lz).applyMatrix4(stack.matrixWorld);
+  // 頂上一排小接線盒（= 參考圖 1），每個插 1～2 條線，往上拱一下再垂到地上散開
+  for (let i = 0; i < 5; i++) {
+    const lx = -0.19 + i * 0.095, lz = -0.08 + r() * 0.16, top = SW(lx, y + 0.035, lz);
+    const jb = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 0.09), caseM); jb.position.set(lx, y + 0.035, lz); jb.rotation.y = (r() - 0.5) * 0.4; stack.add(jb);
+    for (let c = 0; c < 1 + (r() < 0.6); c++) {
+      const s0 = top.clone().add(V((r() - 0.5) * 0.04, 0.035, 0)), up = s0.clone().add(V((r() - 0.5) * 0.08, 0.05 + r() * 0.05, (r() - 0.5) * 0.08));   // 小小拱一下就垂下去（拱太高會像鐵絲網）
+      const out = V(-0.86 + (r() - 0.5) * 1.6, 0, END + 0.8 + 0.3 + r() * 1.2), drop = s0.clone().lerp(out, 0.35); drop.y = 0.3 + r() * 0.2;
+      wire([s0, up, drop, V(drop.x, FLOOR + 0.03, drop.z), ...trail(V(drop.x, FLOOR + 0.006, drop.z + 0.05), out, 3).slice(1)], 0.0055 + r() * 0.003);
+    }
+  }
+  // 機殼正面插的線，直接掉到地上
+  for (let i = 0; i < 6; i++) { const p = SW(-0.2 + r() * 0.4, 0.05 + r() * (y - 0.1), 0.215); wire([p, p.clone().add(V((r() - 0.5) * 0.06, -0.02, 0.06)), V(p.x + (r() - 0.5) * 0.2, FLOOR + 0.02, p.z + 0.15), ...trail(V(p.x, FLOOR + 0.006, p.z + 0.25), V(-0.6 + (r() - 0.5) * 1.2, 0, END + 1.3 + r() * 0.8), 3).slice(1)], 0.006); }
+
+  // ---- 2. 地上的延長線（三條，各一個小紅開關 = 參考圖 1），插頭都插著 ----
+  const stripM = std(0x0a0a0a, 0.45, 0.05), sockM = std(0x000000, 0.95);
+  for (const [x, z, ry] of [[-0.42, END + 1.12, 0.35], [-0.68, END + 1.32, 0.12], [0.72, END + 1.18, -0.4]]) {   // 放在鏡頭最後看得到的地上
+    const g = new THREE.Group(); g.position.set(x, 0.022, z); g.rotation.y = ry; add(g); SHAD.push([x, z, 0.42, 0.12, ry, 0.7]);
+    g.add(new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.042, 0.07), stripM));
+    const sw = new THREE.MeshBasicMaterial({ color: 0x000000 }); JUNK.sw.push(sw);
+    const s1 = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.008, 0.026), sw); s1.position.set(-0.15, 0.024, 0); g.add(s1);
+    for (let k = 0; k < 5; k++) {
+      const sk = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.019, 0.004, 16), sockM); sk.position.set(-0.1 + k * 0.055, 0.021, 0); g.add(sk);
+      if (r() < 0.6) { const pg = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.035, 0.026), stripM); pg.position.set(-0.1 + k * 0.055, 0.04, 0); g.add(pg); }
+    }
+    g.updateMatrixWorld(true);
+    // 插頭線：往兩邊亂拖出去
+    for (let k = 0; k < 3; k++) { const p = new THREE.Vector3(-0.1 + k * 0.1, 0.055, 0).applyMatrix4(g.matrixWorld);
+      wire([p, p.clone().add(V(0, 0.03, 0.04)), ...trail(V(p.x, FLOOR + 0.006, p.z + 0.08), V(-1.2 + r() * 2.2, 0, END + 0.9 + r() * 1.4), 4, 0.5).slice(1)], 0.0055); }
+    // 延長線自己的電源線
+    const e = new THREE.Vector3(0.19, 0, 0).applyMatrix4(g.matrixWorld);
+    wire([e, ...trail(V(e.x + 0.05, FLOOR + 0.006, e.z), V(CAB.x - 0.2, 0, CAB.z - 0.1), 4).slice(1)], 0.0065);
+  }
+
+  }
+  // ---- 3. 從天花板管線垂下來的電線（機台兩側、左邊牆）：有的懸空掛一個插頭，有的拖到地上 ----
+  for (const [ax, az, endY, sx, sz, toFloor] of [
+    [-1.38, END + 1.2, 0.55, 0.12, 0.05, false], [-1.32, END + 1.5, 0.0, 0.25, 0.1, true], [-1.4, END + 0.8, 1.1, 0.05, -0.03, false],
+    [-0.5, END + 0.35, 0.0, 0.05, 0.12, true], [-0.42, END + 0.42, 0.85, -0.04, 0.08, false],
+    [0.85, END + 0.3, 0.0, -0.05, 0.15, true], [0.95, END + 0.45, 1.25, 0.03, 0.05, false], [1.36, END + 1.0, 0.0, -0.15, 0.1, true] ]) {
+    const a = V(ax, H - 0.17 - r() * 0.3, az);
+    const pts = hang(a, endY, V(sx, 0, sz), toFloor ? V(ax + (r() - 0.5) * 0.8, 0, az + 0.5 + r() * 0.8) : null);
+    wire(pts, 0.006 + r() * 0.004);
+    if (!toFloor) plug(pts[pts.length - 1]);
+  }
+  // 兩根橫樑之間鬆垂成 U 字（框住機台上方）
+  for (const [x0, x1, z, sag] of [[-0.6, -0.15, END + 0.7, 0.9], [-0.7, 0.05, END + 0.62, 0.55], [0.6, 1.05, END + 0.5, 1.1], [0.55, 1.2, END + 0.66, 0.7]]) {
+    const pts = []; for (let k = 0; k <= 16; k++) { const t = k / 16; pts.push(V(x0 + (x1 - x0) * t, H - 0.17 - sag * 4 * t * (1 - t), z + 0.04 * Math.sin(t * 3))); }
+    wire(pts, 0.007);
+  }
+  // 機台頂上插一束線，往上接到天花板
+  for (let i = 0; i < 4; i++) { const p = V(CAB.x - 0.2 + i * 0.12, 1.8, CAB.z - 0.2 + r() * 0.1);   // Tripo 機台高 1.8m
+    wire([p, p.clone().add(V(0, 0.15, -0.05)), V(p.x + (r() - 0.5) * 0.3, 2.35, CAB.z - 0.3), V(p.x + (r() - 0.5) * 0.5, H - 0.17, CAB.z - 0.32 - r() * 0.1)], 0.007 + r() * 0.004); }
+
+  // ---- 4. 右邊：黑色鐵桁架，頂上一塊紅色 LED 點陣板（= 參考圖 2），線沿著桁架垂到地上 ----
+  const TR = { x: 1.12, z: END + 0.6 }, trussM = std(0x0b0b0c, 0.55, 0.5), TH = 2.3;
+  for (const dx of [-0.1, 0.1]) for (const dz of [-0.08, 0.08]) tube(V(TR.x + dx, 0, TR.z + dz), V(TR.x + dx, TH, TR.z + dz), 0.011, trussM, 8);
+  for (let yy = 0.05; yy < TH - 0.2; yy += 0.28) for (const dz of [-0.08, 0.08]) {                 // 前後兩面 Z 字斜撐
+    tube(V(TR.x - 0.1, yy, TR.z + dz), V(TR.x + 0.1, yy + 0.28, TR.z + dz), 0.005, trussM, 5);
+    tube(V(TR.x - 0.1, yy, TR.z + dz), V(TR.x + 0.1, yy, TR.z + dz), 0.004, trussM, 5); }
+  box(0.3, 0.012, 0.26, TR.x, 0.006, TR.z, trussM); SHAD.push([TR.x, TR.z, 0.42, 0.36, 0, 0.75]);
+  // 2026-12-08 質感：每一節接頭的螺栓板（前後兩面、左右兩根）＋板上兩顆螺栓；底座四顆地腳螺栓
+  { const boltM = new THREE.MeshStandardMaterial({ color: 0x3a3e41, roughness: 0.45, metalness: 1, envMap: envRT.texture, envMapIntensity: 0.6 });
+    for (let yy = 0.05; yy < TH - 0.2; yy += 0.28) for (const dz of [-0.08, 0.08]) for (const dx of [-0.1, 0.1]) {
+      const zz = TR.z + dz + Math.sign(dz) * 0.013; box(0.04, 0.045, 0.004, TR.x + dx, yy, zz, trussM);
+      for (const by of [-0.012, 0.012]) { const b = add(new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0045, 0.008, 6), boltM)); b.rotation.x = Math.PI / 2; b.position.set(TR.x + dx, yy + by, zz + Math.sign(dz) * 0.004); } }
+    for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const b = add(new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.01, 6), boltM)); b.position.set(TR.x + sx * 0.13, 0.017, TR.z + sz * 0.11); } }                                                // 底座
+  { const NX = 16, P = 16, cv = document.createElement('canvas'); cv.width = cv.height = NX * P; const g = cv.getContext('2d');
+    g.fillStyle = '#060000'; g.fillRect(0, 0, cv.width, cv.height);
+    const rr = mulberry(5);
+    for (let j = 0; j < NX; j++) for (let i = 0; i < NX; i++) { const dead = (j === 11) || (rr() < 0.05); const k = dead ? 0.08 : 0.75 + rr() * 0.25;   // 一整排壞掉、零星壞點
+      const gr = g.createRadialGradient(i * P + P / 2, j * P + P / 2, 0, i * P + P / 2, j * P + P / 2, P * 0.42);
+      gr.addColorStop(0, `rgba(255,${(90 * k) | 0},${(70 * k) | 0},${k})`); gr.addColorStop(0.6, `rgba(255,30,15,${0.8 * k})`); gr.addColorStop(1, 'rgba(255,0,0,0)');
+      g.fillStyle = gr; g.fillRect(i * P, j * P, P, P); }
+    const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
+    JUNK.led = new THREE.MeshBasicMaterial({ map: tx, color: 0x000000, fog: false, toneMapped: false });
+    // 2026-12-08 使用者：右上角紅色 LED 板去除（桁架保留）
+  }
+  if (!DREAM) {   // 夢核版：拿掉桁架上的控制盒和一大把線
+  // 桁架上的控制盒＋彩色排線（參考圖 2 唯一的彩色：壓暗到幾乎看不出）
+  box(0.09, 0.12, 0.05, TR.x + 0.13, 1.45, TR.z + 0.05, caseM);
+  { const pts = []; for (let k = 0; k <= 10; k++) { const t = k / 10; pts.push(V(TR.x + 0.02 + 0.05 * Math.sin(t * 7), 1.8 - t * 1.0, TR.z + 0.1 + 0.03 * Math.cos(t * 5))); }
+    wire(pts, 0.006, std(0x1a1712, 0.6)); }
+  // 沿著桁架垂下的一大把線，底下散開到地上
+  for (let i = 0; i < 9; i++) {
+    const top = V(TR.x + (r() - 0.5) * 0.18, 1.5 + r() * 0.45, TR.z + 0.1), pts = [top];
+    for (let k = 1; k <= 6; k++) { const t = k / 6; pts.push(V(TR.x + 0.06 + (r() - 0.5) * 0.06 + t * 0.08, top.y * (1 - t) + 0.05 * t, TR.z + 0.1 + t * 0.06 + 0.12 * Math.sin(t * 3 + i))); }
+    if (i % 3 === 2) { pts.splice(4); pts.push(pts[3].clone().add(V(0.06, -0.12, 0.08)), V(TR.x + 0.25, pts[3].y - 0.05, TR.z + 0.2)); wire(pts, 0.0055); continue; }   // 有幾條在半空彎出去、垂成一個圈
+    pts[pts.length - 1].y = FLOOR + 0.03;
+    wire(pts.concat(trail(V(pts[6].x, FLOOR + 0.006, pts[6].z + 0.05), V(TR.x - 0.3 + (r() - 0.5) * 0.9, 0, TR.z + 0.6 + r() * 1.1), 3).slice(1)), 0.0055 + r() * 0.003);
+  }
+  }
+}
+// ---- 2026-12-08 使用者：「盡量多一點，讓整個空間雜亂，對比出中間一台遊戲機」 ----
+//   盡頭 5 公尺兩側堆滿廢棄電器（機殼、舊 CRT、喇叭箱、鐵箱、倒下的機櫃），天花板垂滿電線、地上整片纏繞
+//   機台正前方留一條空的通道（鏡頭走的路），雜亂只在兩側和頭頂 → 中間那台更突出
+//   同材質的東西合併成一個 mesh（幾百個小零件不增加 draw call，顧 FPS）
+{
+  const r = mulberry(777);
+  const plasM = std(0x16181a, 0.55, 0.05), plasB = std(0x222427, 0.6, 0.05), glassM = new THREE.MeshStandardMaterial({ color: 0x030405, roughness: 0.12, metalness: 0.2, envMap: envRT.texture, envMapIntensity: 0.9 });
+  const caseM = steel(1, 1, 0, { color: 0x3c4146, envMapIntensity: 0.55, roughness: 0.5 }), rustM = steel(1, 1, 0, { color: 0x2a2724, envMapIntensity: 0.3, roughness: 0.8 });
+  const holeM = std(0x000000, 0.95);
+  const gloss = new THREE.MeshStandardMaterial({ color: 0x080909, roughness: 0.3, metalness: 0.35, envMap: envRT.texture, envMapIntensity: 0.6 });   // 舊塑膠外皮：黑，但邊緣會反到走廊燈 → 牆上的線在暗處也讀得出一條條
+  const cableM = [M.cable, gloss, gloss];
+  const BK = new Map(); const put = (geo, m, mat4) => { geo.applyMatrix4(mat4); if (!BK.has(m)) BK.set(m, []); BK.get(m).push(geo.index ? geo.toNonIndexed() : geo); };
+  const O = new THREE.Object3D(); const T = (x, y, z, rx = 0, ry = 0, rz = 0) => { O.position.set(x, y, z); O.rotation.set(rx, ry, rz); O.updateMatrix(); return O.matrix.clone(); };
+  const bx = (w, h, d, m, M4, lx = 0, ly = 0, lz = 0) => put(new THREE.BoxGeometry(w, h, d).translate(lx, ly, lz), m, M4);
+  const wire = (pts, rad = 0.007, m = cableM[(r() * 2) | 0]) => put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.4), pts.length * 6, rad, 8), m, new THREE.Matrix4());   // 2026-12-08 剖面 5→8 邊，比較圓
+  const F = 0.014;
+  const trail = (a, b, n) => { const pts = [a.clone()]; for (let k = 1; k <= n; k++) { const p = a.clone().lerp(b, k / n); pts.push(V(p.x + (r() - 0.5) * 0.4, F, p.z + (r() - 0.5) * 0.4));
+      if (r() < 0.3 && k < n) { const c = pts[pts.length - 1], R = 0.06 + r() * 0.12, a0 = r() * 6.28; for (let q = 1; q <= 6; q++) pts.push(V(c.x + Math.cos(a0 + q * 1.05) * R, F + (q % 2) * 0.01, c.z + Math.sin(a0 + q * 1.05) * R)); } }
+    return pts; };
+  // 一件電器：回傳高度。type 0 機殼 1 CRT 2 喇叭箱 3 鐵箱 4 小盒子
+  // 2026-12-08 質感：小細節（不用亂數，雜物的位置和原本一樣）—— 螺絲、散熱孔、旋鈕、褪色貼紙、把手
+  const screwM = new THREE.MeshStandardMaterial({ color: 0x5c6164, roughness: 0.38, metalness: 1, envMap: envRT.texture, envMapIntensity: 0.7 });
+  const stickerM = std(0x2a2823, 0.92, 0);                                             // 舊貼紙：褪成灰黃、很暗
+  const screwF = (M4, x, y, z) => put(new THREE.CylinderGeometry(0.0045, 0.0045, 0.004, 8).rotateX(Math.PI / 2).translate(x, y, z), screwM, M4);   // 正面的螺絲
+  const screwT = (M4, x, y, z) => put(new THREE.CylinderGeometry(0.0045, 0.0045, 0.004, 8).translate(x, y, z), screwM, M4);                         // 頂面的螺絲
+  const item = (type, M4) => {
+    if (type === 0) { const w = 0.42 + r() * 0.1, h = 0.07 + r() * 0.05; bx(w, h, 0.4, caseM, M4, 0, h / 2); bx(w - 0.02, h - 0.02, 0.004, plasM, M4, 0, h / 2, 0.201); for (let k = 0; k < 5; k++) bx(0.02 + r() * 0.03, 0.012, 0.006, holeM, M4, -w / 2 + 0.05 + r() * (w - 0.1), h / 2 + (r() - 0.5) * (h - 0.035), 0.203);
+      for (const sx of [-1, 1]) screwF(M4, sx * (w / 2 - 0.012), h / 2, 0.203);                                          // 機架耳朵上的螺絲
+      for (let k = 0; k < 7; k++) bx(0.11, 0.002, 0.005, holeM, M4, -w / 2 + 0.09, h + 0.001, -0.12 + k * 0.016);         // 頂蓋散熱孔
+      for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) screwT(M4, sx * (w / 2 - 0.015), h + 0.001, sz * 0.18);   // 頂蓋四角螺絲
+      bx(0.07, 0.0012, 0.045, stickerM, M4, w / 2 - 0.08, h + 0.0012, 0.1); return h; }
+    if (type === 1) { const s = 0.3 + r() * 0.16, m = r() < 0.5 ? plasM : plasB; bx(s * 1.15, s, s * 0.55, m, M4, 0, s / 2, s * 0.1); bx(s * 0.8, s * 0.7, s * 0.5, m, M4, 0, s * 0.45, -s * 0.35);   // 舊映像管電視：前框＋後面的屁股
+      bx(s * 0.95, s * 0.75, 0.01, glassM, M4, 0, s * 0.52, s * 0.38);
+      for (const kx of [0.3, 0.42]) put(new THREE.CylinderGeometry(0.012, 0.013, 0.012, 12).rotateX(Math.PI / 2).translate(kx * s, 0.07 * s, s * 0.375 + 0.006), plasB, M4);   // 旋鈕
+      bx(0.08 * s, 0.03 * s, 0.003, holeM, M4, -0.3 * s, 0.07 * s, s * 0.377);                                                  // 喇叭孔
+      for (let k = 0; k < 6; k++) bx(s * 0.5, 0.002, 0.008, holeM, M4, 0, s * 0.8 + 0.001, -s * 0.2 - k * 0.022);               // 屁股上的散熱孔
+      bx(0.06, 0.035, 0.0012, stickerM, M4, -s * 0.42, s * 0.88, s * 0.376); return s; }
+    if (type === 2) { const w = 0.26 + r() * 0.12, h = w * (1.3 + r() * 0.4); bx(w, h, w * 0.9, plasM, M4, 0, h / 2); const c = new THREE.CylinderGeometry(w * 0.32, w * 0.32, 0.01, 18).rotateX(Math.PI / 2).translate(0, h * 0.38, w * 0.45 + 0.004); put(c, holeM, M4);
+      const c2 = new THREE.CylinderGeometry(w * 0.14, w * 0.14, 0.01, 14).rotateX(Math.PI / 2).translate(0, h * 0.78, w * 0.45 + 0.004); put(c2, holeM, M4);
+      put(new THREE.TorusGeometry(w * 0.325, 0.004, 6, 28).translate(0, h * 0.38, w * 0.45 + 0.008), plasB, M4);              // 喇叭邊框
+      for (let k = 0; k < 4; k++) { const a = Math.PI / 4 + k * Math.PI / 2; screwF(M4, Math.cos(a) * w * 0.39, h * 0.38 + Math.sin(a) * w * 0.39, w * 0.45 + 0.003); }
+      for (const [sx, sy] of [[-1, 0.04], [1, 0.04], [-1, 0.96], [1, 0.96]]) screwF(M4, sx * (w / 2 - 0.015), h * sy, w * 0.45 + 0.003); return h; }
+    if (type === 3) { const w = 0.45 + r() * 0.2, h = 0.22 + r() * 0.18, d = 0.35 + r() * 0.1; bx(w, h, d, rustM, M4, 0, h / 2); bx(w * 0.6, 0.02, 0.01, holeM, M4, 0, h * 0.75, d / 2 + 0.004);
+      for (const sx of [-1, 1]) { bx(0.012, 0.012, 0.11, screwM, M4, sx * (w / 2 + 0.012), h * 0.72, 0); for (const sz of [-1, 1]) bx(0.014, 0.03, 0.014, rustM, M4, sx * (w / 2 + 0.006), h * 0.72, sz * 0.05); }   // 兩側提把
+      for (const [sx, sy] of [[-1, 0.12], [1, 0.12], [-1, 0.88], [1, 0.88]]) screwF(M4, sx * (w / 2 - 0.02), h * sy, d / 2 + 0.003);
+      put(new THREE.BoxGeometry(w + 0.004, 0.012, d + 0.004).translate(0, h - 0.006, 0), screwM, M4); return h; }                 // 上緣的金屬包邊
+    const w = 0.12 + r() * 0.12, h = 0.06 + r() * 0.08; bx(w, h, w * 1.2, r() < 0.5 ? plasB : caseM, M4, 0, h / 2); bx(w * 0.5, 0.0012, w * 0.4, stickerM, M4, 0, h + 0.0012, 0); for (let k = 0; k < 3; k++) bx(0.006, 0.004, 0.002, holeM, M4, -0.012 + k * 0.012, h * 0.5, w * 0.6 + 0.001); return h;
+  };
+  // 插頭：本體＋底下兩支金屬插腳＋線進去的地方一小段護套
+  const plugP = (p, ry) => { const M4 = T(p.x, p.y - 0.025, p.z, 0, ry * 6.28, 0); bx(0.024, 0.05, 0.018, plasM, M4); bx(0.012, 0.012, 0.012, plasB, M4, 0, 0.03, 0);
+    for (const sx of [-1, 1]) bx(0.0028, 0.016, 0.0012, screwM, M4, sx * 0.0065, -0.033, 0); };
+  const piles = [];
+  if (!DREAM) {   // 夢核版：拿掉兩側雜物堆、角落倒下的機櫃和電視、天花板 46 條垂線
+  // 兩側沿牆：從機台旁邊一路堆到盡頭前 5 公尺（越近機台越密）
+  for (const s of [-1, 1]) for (let z = END + 1.35 + r() * 0.2; z < END + 5.6; z += 0.5 + r() * 0.45) {
+    const x = s * (HW - 0.48 + r() * 0.12), M0 = T(x, z > END + 3.5 ? 0 : 0, z, 0, s * (0.3 + r() * 0.5) * (r() < 0.5 ? 1 : -1) + (s < 0 ? 0.4 : -0.4)); let y = 0;
+    const n = 1 + ((r() * (z < END + 3.5 ? 5 : 3)) | 0);
+    for (let k = 0; k < n; k++) { const tip = k === n - 1 && r() < 0.35 ? (r() - 0.5) * 0.7 : 0;
+      const M4 = M0.clone().multiply(T((r() - 0.5) * 0.06, y, (r() - 0.5) * 0.06, 0, (r() - 0.5) * 0.4, tip)); y += item(k === 0 ? [0, 1, 2, 3][(r() * 4) | 0] : [0, 0, 1, 2, 4][(r() * 5) | 0], M4) * (tip ? 0.6 : 1); }
+    piles.push(V(x, y, z)); SHAD.push([x, z, 0.62, 0.52, 0, 0.8]);
+  }
+  // 盡頭兩個角落：倒下靠牆的高機櫃＋一台側躺的 CRT
+  SHAD.push([-1.32, END + 0.35, 0.85, 0.65, 0.1, 0.8], [-0.62, END + 0.3, 0.55, 0.45, 0.5, 0.75], [0.95, END + 0.3, 0.5, 0.45, -0.35, 0.75], [CAB.x, CAB.z - 0.15, 1.1, 0.8, 0, 0.85]);
+  { const M4 = T(-1.32, 0, END + 0.35, 0, 0.1, -0.32); bx(0.5, 1.8, 0.5, rustM, M4, 0, 0.9); for (let k = 0; k < 9; k++) bx(0.44, 0.015, 0.01, holeM, M4, 0, 0.2 + k * 0.17, 0.252); }
+  item(1, T(-0.62, 0.0, END + 0.3, 0, 0.5, Math.PI / 2 * 0.98).multiply(T(0, -0.2, 0)));
+  item(1, T(0.95, 0, END + 0.3, 0, -0.35, 0)); item(4, T(0.97, 0.38, END + 0.28, 0, 0.3, 0));
+
+  // 天花板垂滿電線（避開鏡頭的通道：機台正前方 x -0.55～0.8 不垂到下面）
+  for (let i = 0; i < 46; i++) {
+    const x = -1.5 + r() * 3.0, z = END + 0.15 + r() * 5.2; const lane = x > -0.75 && x < 0.95 && z > END + 0.1;   // 機台正前方（含螢幕前）都不垂下來擋畫面
+    const top = V(x, H - 0.17 - r() * 0.25, z);
+    const endY = lane ? 1.75 + r() * 0.6 : (r() < 0.45 ? 0 : 0.3 + r() * 1.4);
+    const sw = V((r() - 0.5) * 0.25, 0, (r() - 0.5) * 0.25), pts = [top];
+    for (let k = 1; k <= 7; k++) { const t = k / 7; pts.push(V(x + sw.x * Math.sin(t * 1.57) + 0.015 * Math.sin(t * 9 + i), top.y + (endY - top.y) * t, z + sw.z * Math.sin(t * 1.57))); }
+    if (endY === 0) { pts[pts.length - 1].y = F + 0.03; wire(pts.concat(trail(V(pts[7].x, F, pts[7].z), V(x + (r() - 0.5) * 1.2, 0, z + (r() - 0.5) * 1.2), 3).slice(1)), 0.005 + r() * 0.004); }
+    else { wire(pts, 0.005 + r() * 0.004); plugP(pts[7], r()); }
+  }
+  }
+  if (DREAM) SHAD.push([CAB.x, CAB.z - 0.15, 1.1, 0.8, 0, 0.85]);
+  // 2026-12-08 使用者：「多加幾條電線垂下來遮到一點遊戲機」→ 機台和最後鏡頭之間垂幾條，避開螢幕中間（用自己的亂數，不影響其他雜物位置）
+  { const r2 = mulberry(77);
+    for (const [x, dz, endY] of [[-0.02, 1.0, 1.5], [0.36, 1.05, 1.0], [0.43, 0.95, 1.6], [0.08, 1.15, 1.8], [-0.3, 1.0, 1.2]]) {
+      const z = END + dz, top = V(x, H - 0.17 - r2() * 0.2, z), sw = V((r2() - 0.5) * 0.12, 0, (r2() - 0.5) * 0.1), pts = [top];
+      for (let k = 1; k <= 7; k++) { const t = k / 7; pts.push(V(x + sw.x * Math.sin(t * 1.57) + 0.012 * Math.sin(t * 8 + x * 9), top.y + (endY - top.y) * t, z + sw.z * Math.sin(t * 1.57))); }
+      wire(pts, 0.005 + r2() * 0.003, cableM[(r2() * 3) | 0]); plugP(pts[7], r2()); } }
+  // 2026-12-08 使用者畫的白線：左上方鏡頭前面，兩條從天花板斜斜垂到左牆、一條在天花板兩點之間垂成 U 字
+  { const r3 = mulberry(91), sagW = (A, B, sag, n = 24) => { const pts = []; for (let k = 0; k <= n; k++) { const t = k / n; pts.push(V(A.x + (B.x - A.x) * t, A.y + (B.y - A.y) * t - sag * 4 * t * (1 - t), A.z + (B.z - A.z) * t + 0.03 * Math.sin(t * 5))); } wire(pts, 0.0055 + r3() * 0.002, cableM[(r3() * 3) | 0]); };
+    // 斜的兩條：從天花板垂到畫面上緣中間，再一路斜斜掃到左牆（照使用者畫的弧度）
+    for (const [z, P] of [[END + 1.35, [[0.12, H - 0.17], [0.1, 2.1], [0.02, 1.8], [-0.2, 1.6], [-0.42, 1.47], [-0.85, 1.32], [-HW + 0.05, 1.2]]],
+                          [END + 1.5, [[0.2, H - 0.17], [0.19, 2.15], [0.12, 1.88], [-0.06, 1.68], [-0.26, 1.53], [-0.7, 1.4], [-HW + 0.05, 1.36]]]])
+      wire(P.map(([x, y], k) => V(x, y, z + 0.02 * Math.sin(k * 1.7))), 0.0055 + r3() * 0.002, cableM[(r3() * 3) | 0]);
+    sagW(V(-0.09, H - 0.17, END + 1.4), V(0.08, H - 0.17, END + 1.42), 1.3); }
+  if (!DREAM) {   // 夢核版：拿掉頭頂 U 字線、牆邊線束、地上纏繞、走廊兩側牆上的電線
+  // 頭頂一條條鬆垂的 U 字線（左右牆之間、牆到天花板）
+  for (let i = 0; i < 22; i++) { const z = END + 0.3 + r() * 5.2, x0 = -1.55 + r() * 1.2, x1 = x0 + 0.6 + r() * 1.8, sag = 0.15 + r() * 0.7, pts = [];
+    for (let k = 0; k <= 14; k++) { const t = k / 14; pts.push(V(x0 + (x1 - x0) * t, H - 0.17 - sag * 4 * t * (1 - t), z + 0.1 * Math.sin(t * 3 + i))); } wire(pts, 0.005 + r() * 0.004); }
+  // 沿著牆的電線束（從管線垂下、沿牆腳走）
+  for (const s of [-1, 1]) for (let i = 0; i < 6; i++) { const z0 = END + 0.2 + r() * 5, pts = [];
+    for (let k = 0; k <= 12; k++) { const t = k / 12; pts.push(V(s * (HW - 0.3 - 0.06 * Math.sin(t * 5 + i)), 2.3 - 2.15 * Math.min(1, t * 1.6) , z0 + t * (1.5 + r() * 0.2))); } wire(pts, 0.008 + r() * 0.006); }
+  // 地上：電器之間整片纏繞，也橫過機台前面（貼地，不擋鏡頭）
+  const ends = piles.concat([V(-0.86, 0, END + 0.8), V(1.12, 0, END + 0.6), V(CAB.x, 0, CAB.z)]);
+  for (let i = 0; i < 34; i++) { const a = ends[(r() * ends.length) | 0], b = ends[(r() * ends.length) | 0];
+    const pa = V(a.x * 0.92, Math.max(F, a.y * r()), a.z + (r() - 0.5) * 0.2);
+    wire([pa, V(pa.x * 0.9, F + 0.02, pa.z + 0.05), ...trail(V(pa.x * 0.85, F, pa.z + 0.1), V(b.x * 0.85 + (r() - 0.5) * 0.3, 0, b.z + (r() - 0.5) * 0.3), 5).slice(1)], 0.005 + r() * 0.004); }
+
+  // 2026-12-08 使用者：「整個鏡頭的過場兩邊的鐵皮也需要很多錯綜複雜電線」
+  //   整條走廊兩側牆上：一段段掛在管線支架之間鬆垂（每段 5～9 條、高低鬆緊不一），有的中途掉下來垂到水溝邊、有的斜著跨到另一段
+  //   只貼著兩側牆（|x| ≥ 1.3），中間鏡頭走的路完全空著
+  for (const s of [-1, 1]) {
+    const hooks = []; for (let z = Z0 - 0.3; z > END + 0.2; z -= 1.1 + r() * 0.9) hooks.push(z);
+    for (let h = 0; h < hooks.length - 1; h++) {
+      const za = hooks[h], zb = hooks[h + 1], n = 5 + ((r() * 5) | 0);
+      for (let c = 0; c < n; c++) {
+        const ya = 1.5 + r() * 1.15, yb = Math.max(1.3, Math.min(2.75, ya + (r() - 0.5) * 0.5)), sag = 0.05 + r() * r() * 0.8;
+        const xa = s * (HW - 0.12 - r() * 0.28), xb = s * (HW - 0.12 - r() * 0.28), pts = [];
+        const zEnd = r() < 0.15 && h < hooks.length - 2 ? hooks[h + 2] : zb;          // 有的跨兩段
+        for (let k = 0; k <= 12; k++) { const t = k / 12; pts.push(V(xa + (xb - xa) * t + s * 0.03 * Math.sin(t * 6 + c), ya + (yb - ya) * t - sag * 4 * t * (1 - t), za + (zEnd - za) * t)); }
+        wire(pts, 0.0045 + r() * 0.005);
+      }
+      // 中途斷掉／鬆脫垂下來：到水溝邊或懸在半空（末端插頭）
+      for (let c = 0; c < 2 + ((r() * 3) | 0); c++) {
+        const z0 = za + (zb - za) * r(), y0 = 1.6 + r() * 1.0, x0 = s * (HW - 0.14 - r() * 0.2), endY = r() < 0.5 ? CURB + 0.02 : 0.5 + r() * 0.9, pts = [V(x0, y0, z0)];
+        for (let k = 1; k <= 7; k++) { const t = k / 7; pts.push(V(x0 - s * 0.12 * Math.sin(t * 1.4) * r(), y0 + (endY - y0) * t, z0 + 0.06 * Math.sin(t * 4 + c))); }
+        if (endY < 0.2) { const e = pts[pts.length - 1]; for (let k = 1; k <= 4; k++) pts.push(V(s * (HW - 0.12 - r() * 0.1), CURB + 0.012, e.z - k * (0.15 + r() * 0.2))); }   // 落到水溝邊的台子上順著拖
+        else bx(0.022, 0.045, 0.016, plasM, T(pts[7].x, pts[7].y - 0.022, pts[7].z, 0, r(), 0));
+        wire(pts, 0.005 + r() * 0.004);
+      }
+      // 束線：每段一兩個地方一把線綁在一起往上接到管線
+      if (r() < 0.6) { const z0 = za + (zb - za) * (0.3 + r() * 0.4); for (let c = 0; c < 4; c++) { const y0 = 1.4 + r() * 0.3, pts = [];
+        for (let k = 0; k <= 8; k++) { const t = k / 8; pts.push(V(s * (HW - 0.2 - 0.03 * c + 0.06 * Math.sin(t * 3)), y0 + (2.55 - y0) * t, z0 + 0.012 * c + 0.05 * Math.sin(t * 5))); } wire(pts, 0.006); } }
+    }
+  }
+  }
+  for (const [m, list] of BK) add(new THREE.Mesh(mergeGeometries(list, false), m));
+}
+// ================= 前景：倒在水裡的一片鋼板、地上的電線、靠牆倒下的鐵架 =================
+if (!DREAM) { // 波浪鋼板
+  const g = new THREE.PlaneGeometry(1.5, 0.95, 90, 1), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) p.setZ(i, 0.022 * Math.sin(p.getX(i) / 0.076 * Math.PI * 2));
+  g.computeVertexNormals();
+  const m = new THREE.Mesh(g, steel(1, 1, 0, { color: 0xa2aab0, side: THREE.DoubleSide, envMapIntensity: 1.2 }));
+  m.rotation.set(-Math.PI / 2 + 0.16, 0, 0.5); m.position.set(-0.6, 0.07, -1.9); add(m);
+}
+if (!DREAM) { // 地上的電線（半泡在水裡）
+  const r = mulberry(9);
+  for (let c = 0; c < 3; c++) {
+    const pts = []; let x = -0.9 + c * 0.7, z = 1.5;
+    for (let k = 0; k < 14; k++) { pts.push(V(x, 0.012, z)); x += (r() - 0.5) * 0.5; x = Math.max(-1.3, Math.min(1.3, x)); z -= 0.6 + r() * 0.5; }
+    add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 80, 0.012, 6), M.cable));
+  }
+}
+if (!DREAM) { // 靠牆倒下的鐵架（右側）
+  const g = new THREE.Group(); g.position.set(HW - CURBW - 0.75, 0, -7.4); g.rotation.set(0, 0.25, -0.5); add(g);
+  const P = (w, h, d, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), M.trim); o.position.set(x, y, z); g.add(o); };
+  for (const x of [-0.42, 0]) for (const z of [-0.5, 0.5]) P(0.03, 1.8, 0.03, x, 0.9, z);
+  for (const y of [0.15, 0.75, 1.35]) P(0.45, 0.02, 1.03, -0.21, y, 0);
+}
+
+// ---------- 時間軸：全黑 → 燈一盞盞通電（近到遠）→ 霓虹招牌閃幾下亮起 → 鏡頭一路慢慢往前 ----------
+// 2026-12-01 使用者草圖（側面）：像雲霄飛車——從門口往前，一路微微往下沉、貼近地面衝過去，離牆還有一段距離時順著弧線往上拉起，
+// 最後衝上天花板、甚至略往回仰（像要翻進一個迴圈）。鏡頭永遠看著「前進的方向」（軌道的切線），所以往上翻是順著軌道自然轉過去，不會卡
+const TL = { power: 0.7, step: 0.24, sign: 2.2, move: [0.9, 5.0], done: 5.6 };
+const lerp = THREE.MathUtils.lerp;
+// 軌道（照草圖量的：草圖寬 728px ＝ 走廊 21.6m、牆高 343px ＝ 3m）：最近離牆約 1.5m
+const TRACK = new THREE.CatmullRomCurve3([
+  // 2026-12-08 使用者：最後停下來要「正對著遊戲機台」，招牌＋螢幕塞滿畫面（不再往左偏看側面；舊的見 _backups/arrival_before_brightcrt.html）
+  //   一路低低地衝過走廊，最後一段慢慢站起來，停在螢幕正前方約 1.4m、略高於螢幕中心（框住招牌＋螢幕＋搖桿）
+  [0.1, 1.0, 1.5], [0.1, 0.72, -7.0], [0.1, 0.6, -12.0], [0.1, 0.62, -14.5], [0.13, 0.9, -16.4], [0.15, 1.3, -17.62], [0.15, 1.4, -18.3],   // 2026-12-08 使用者：停下來再往後一點，機台入鏡多一點（原 -17.8／-18.52）；之後又要放大一點點 → -17.62／-18.3（中間 -17.5／-18.12）   // Tripo 機台：螢幕中心 1.23m、招牌 1.66m → 停在螢幕前約 1.25m、高 1.4m
+].map(([x, y, z]) => new THREE.Vector3(x, y, z)), false, 'centripetal');
+// 速度：起步加速 → 一路高速衝進彎道 → 爬上去時越來越慢、在頂端停住（像雲霄飛車爬坡）
+const ride = (() => { const n = 500, tab = new Float32Array(n + 1); let acc = 0;
+  const ss = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
+  const v = u => (0.08 + 0.92 * Math.pow(Math.min(1, u / 0.72), 2.2)) * (1 - 0.35 * ss(0.72, 0.86, u)) * Math.pow(Math.min(1, (1 - u) / 0.12), 0.7) + 0.0001;   // 2026-12-01 使用者：加速度再大一點——起步慢、越衝越快，衝進彎道時最快   // 2026-12-01 使用者：太慢 → 衝進迴圈幾乎不減速，最後在天花板上停住
+  for (let i = 1; i <= n; i++) { acc += v((i - 0.5) / n); tab[i] = acc; } for (let i = 0; i <= n; i++) tab[i] /= acc;
+  return u => { const x = Math.min(1, Math.max(0, u)) * n, i = Math.floor(x); return i >= n ? 1 : tab[i] + (tab[i + 1] - tab[i]) * (x - i); }; })();
+const _a = new THREE.Vector3(), _b = new THREE.Vector3();
+const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const hh = (a, b = 0) => { const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return x - Math.floor(x); };
+// 通電的閃：t0 之前全暗；之後 len 秒內一下亮一下暗（越來越常亮），之後穩定
+function flick(t, t0, len, seed) {
+  if (t < t0) return 0; const d = t - t0; if (d > len) return 1;
+  const on = hh(Math.floor(t * 22), seed) < 0.25 + 0.75 * (d / len) ? 1 : 0;
+  return on * (0.55 + 0.45 * hh(Math.floor(t * 22), seed + 1));
+}
+// = elevator.html 的手持晃動：三個頻率疊在一起，晃起來不規律
+function handheld(time, seed) { return Math.sin(time * 1.31 + seed) * 0.55 + Math.sin(time * 2.73 + seed * 2.1) * 0.3 + Math.sin(time * 5.17 + seed * 3.7) * 0.15; }
+function apply(t) {
+  let pw = 0;
+  FIX.forEach((f, i) => {
+    const t0 = TL.power + i * TL.step + (f.late ? 1.6 : 0);
+    let v = f.dead ? (t > t0 && t < t0 + 0.07 ? 0.7 : 0) : flick(t, t0, f.late ? 1.1 : 0.4, i * 3.1);   // 壞的那盞：通電那一下閃一次就熄
+    v *= f.k || 1; pw = Math.max(pw, Math.min(1, v));
+    f.mat.color.setRGB(LAMP[0] * v, LAMP[1] * v, LAMP[2] * v);
+    f.area.intensity = (ELOOK ? 2.2 : 0.55) * v;   // 2026-12-08 原 1.4
+    f.haze.material.color.setRGB(...f.haze.userData.c.map(c => c * v));
+    if (f.shaft) f.shaft.material.uniforms.k.value = 0.07 * v * (f.k || 1);
+  });
+  const on = sm(TL.power, TL.power + 1.5, t);                                    // 空間整體（霧、環境）
+  scene.fog.color.copy(FOG).multiplyScalar(on); scene.fog.density = 0.035;
+  hemi.intensity = (ELOOK ? 0.22 : 0.004) * on; ambient.intensity = (ELOOK ? 0.08 : 0.03) * on;
+  if (ELOOK) grade.uniforms.floorLift.value = 0.03 * on;   // 2026-12-08 原 0.006／0.07
+  farHaze.material.color.setRGB(...farHaze.userData.c.map(c => c * flick(t, TL.power + FIX.length * TL.step * 0.6, 0.5, 99)));
+  // 盡頭的燈通電：一下亮一下暗，之後穩定（= 原本招牌的閃法）
+  const sg = flick(t, TL.sign, 0.9, 50);
+  signLight.intensity = 0.35 * sg; signLow.intensity = 0.08 * sg;   // 2026-12-08 盡頭牆不要被照成一片灰（原 3／0.6）
+  signHaze.material.color.setRGB(...signHaze.userData.c.map(c => c * sg));
+  // 遊戲機通電（跟盡頭的燈同一下）：燈管、招牌、螢幕、投幣燈一起閃幾下亮起
+  const cg = flick(t, TL.sign + 0.15, 0.9, 61), sc2 = flick(t, TL.sign + 0.5, 0.7, 73);
+  CAB.tube.color.setRGB(0.75 * cg, 1.0 * cg, 1.05 * cg); CAB.light.intensity = (ELOOK ? 1.4 : 0.5) * cg;   /* 2026-12-08 使用者：機台打光更接近電梯（頂上一片白青柔光，原 0.5） */ CAB.spot.intensity = 14 * cg;
+  CAB.marq.color.setRGB(0.5 * cg, 0.5 * cg, 0.5 * cg);   // 2026-12-08 使用者：太亮 → 1.15 降到 0.5   // 2026-12-08 霓虹字招牌（原 LED 2.4）
+  CAB.screen.color.setRGB(0.9 * sc2, 0.9 * sc2, 0.88 * sc2);   // 2026-12-10 使用者：螢幕做回亮一點的白（0.55 → 0.9）   // 2026-12-08 使用者：太亮 → 1.0 降到 0.55   // 2026-12-08 老舊泛白螢幕：不再額外乘亮（原 1.3）；偏青只在邊緣（畫在 canvas 上）
+  CAB.scrLight.intensity = 1.1 * sc2; CAB.scrHaze.material.color.setRGB(...CAB.scrHaze.userData.c.map(c => c * sc2));
+  // 2026-12-13 使用者：「press start 不要馬上進入選角畫面，要先從 SUMO77 暗掉，螢幕再變暗，再慢慢浮現出選角畫面；選角畫面出來的時間要跟鏡頭停下來對上」
+  //   鏡頭推近 3.2 秒（SEL.dur）。螢幕：0～0.8 秒 SUMO77、PRESS START 淡掉 → 0.6～1.5 秒整個螢幕暗到全黑（螢幕光一起暗）→ 1.5 秒（SEL.sw）換成選角、從黑慢慢浮現，3.2 秒鏡頭停下時剛好完全出來
+  if (CAB.mode === 'select') { const ts = SELVIEW ? 99 : t - SEL.t0;
+    if (ts < SEL.sw) { const D = 1 - sm(0.6, SEL.sw, ts); CAB.screen.color.multiplyScalar(D); CAB.scrLight.intensity *= D; CAB.scrLight.color.setHex(0xe6f4ef); CAB.scrHaze.material.color.multiplyScalar(D); }
+    else { const fa = sm(SEL.sw, SEL.dur, ts); CAB.scrLight.intensity *= 0.45 * fa; CAB.scrLight.color.setRGB(0.9, 0.41, 0.34); CAB.scrHaze.material.color.multiplyScalar(0.4 * fa); } }
+  else if (SEL.on) CAB.scrLight.color.setHex(0xe6f4ef);
+   // 2026-12-08 亮的米白螢幕   // 2026-12-08 參考圖的招牌是很亮的紅：調亮讓泛光抓到（原 1／0.85）
+  CAB.red.intensity = 1.6 * Math.max(cg, sc2);
+  if (CAB.bounce) { CAB.bounce.intensity = 0.8 * cg; CAB.bounceW.intensity = 0.7 * cg; }   // 2026-12-08 修：這行原本被併進上一行的註解裡，紅光一直沒亮
+  for (const m of CAB.coin) m.color.setRGB(0.9 * cg, 0.05 * cg, 0.02 * cg);
+  // 螢幕：標題畫面的 PRESS START 慢慢一閃一閃（約 1.8 秒一次，柔和地淡入淡出）；選單畫面不閃
+  const sd = Math.floor(t * 12) % 64;   // 雜訊每秒換 12 次
+  if (CAB.mode === 'select') { const ts = SELVIEW ? 99 : t - SEL.t0;
+    if (ts < SEL.sw) { if (CAB.screen.map !== CAB.screenTex) CAB.screen.map = CAB.screenTex;
+      const wa = Math.round(40 * sm(0, 0.8, ts)) / 40, wk = 's' + wa; if (CAB.blink !== wk) { CAB.blink = wk; CAB.paint('white', wa); } }   // SUMO77、PRESS START 淡掉（用參考圖的空白螢幕蓋上去）
+    else { if (CAB.screen.map !== CAB.selTex) { CAB.screen.map = CAB.selTex; selVid(); }   // 換成選角畫面；亮相影片從這時候才開始播
+      CAB.blink = 'sel'; CAB.paint('select', sm(SEL.sw, SEL.dur, ts), t); } }
+  else if (ZOOM.done) {   // 推到底、螢幕全白之後：滾輪選單淡入（0.6 秒），上下鍵切換時平滑滑動
+    if (MENU.t0 === null) { MENU.t0 = t; MENU.lt = t; }
+    const dt = Math.max(0, Math.min(0.1, t - MENU.lt)); MENU.lt = t; MENU.pos += (MENU.sel - MENU.pos) * (1 - Math.exp(-dt * 14)); if (Math.abs(MENU.sel - MENU.pos) < 0.002) MENU.pos = MENU.sel;
+    const ma = Math.round(30 * sm(0, 0.6, t - MENU.t0)) / 30, mk = 'm' + ma + '_' + MENU.pos.toFixed(3);
+    if (CAB.blink !== mk) { CAB.blink = mk; CAB.paint('wheel', ma); } }
+  else if (CAB.mode === 'title' && ZOOM.t0 !== null) { const wa = Math.round(40 * sm(0, ZOOM.dur, t - ZOOM.t0)) / 40, wk = 'w' + wa; if (CAB.blink !== wk) { CAB.blink = wk; CAB.paint('white', wa); } }   // 按下去：字慢慢淡掉、螢幕慢慢變全白，跟鏡頭推近同時（3.2 秒）
+  else if (CAB.mode === 'title') { const b = Math.round(20 * (0.5 + 0.5 * Math.cos((t - TL.sign - 0.5) * Math.PI * 2 / 1.8))) / 20;   // 按下去之後 PRESS START 快閃（街機確認的感覺）
+    if (b !== CAB.blink || sd !== CAB.seed) { CAB.blink = b; CAB.seed = sd; CAB.paint('title', b, sd); } }
+  else if (CAB.blink !== 'menu' || sd !== CAB.seed) { CAB.blink = 'menu'; CAB.seed = sd; CAB.paint('menu', 1, sd); }
+  // 廢棄電器跟著通電：延長線開關亮紅、LED 板慢一點才亮，偶爾閃一下（接觸不良）
+  for (const m of JUNK.sw) m.color.setRGB(1.2 * cg, 0.08 * cg, 0.03 * cg);
+  const lg = flick(t, TL.sign + 0.8, 0.9, 88) * (t > TL.sign + 2 && Math.sin(t * 13.1) * Math.sin(t * 3.7) > 0.93 ? 0.35 : 1);
+  if (JUNK.ledHaze) { JUNK.led.color.setRGB(1.5 * lg, 1.5 * lg, 1.5 * lg); JUNK.ledHaze.material.color.setRGB(...JUNK.ledHaze.userData.c.map(c => c * lg)); }
+  // 鏡頭：低處，從電梯門口慢慢往前推（越來越慢），手持的輕晃
+  // 雲霄飛車運鏡：位置沿軌道走，方向＝軌道切線（前後各看一點點取平均，轉得更順）
+  const s = ride((t - TL.move[0]) / (TL.move[1] - TL.move[0]));
+  camera.position.copy(TRACK.getPointAt(s));
+  TRACK.getPointAt(Math.min(1, s + 0.015), _a); TRACK.getPointAt(Math.max(0, s - 0.015), _b); _a.sub(_b);
+  if (s >= 0.985) { TRACK.getPointAt(1, _a); TRACK.getPointAt(0.97, _b); _a.sub(_b); }   // 到頂端：維持最後的方向
+  let pitch = Math.atan2(_a.y, -_a.z); if (pitch < -Math.PI / 2) pitch += Math.PI * 2;   // 往上翻；過 180° 不跳回負的（倒過來繼續翻）
+  pitch = lerp(pitch, Math.atan2(1.38 - camera.position.y, camera.position.z - CAB.z), sm(0.55, 1, s));   // 2026-12-08：靠近時慢慢仰起來看機台螢幕（低角度，= 參考圖 2）
+  // 手持晃動（2026-12-01 使用者：像電梯動畫）——直接用 elevator.html 的 handheld() 和同樣的幅度（度）；停住後保留四成（= 電梯的 idle）
+  const amp = 2.2 * (1 - 0.6 * sm(TL.move[1] - 0.2, TL.move[1] + 0.4, t)), D = Math.PI / 180;   // 2026-12-01 使用者：晃再大一點（電梯的 2.2 倍）
+  camera.position.x += handheld(t * 0.8, 2.6) * 0.018 * amp; camera.position.y += handheld(t * 0.9, 5.3) * 0.018 * amp;
+  const yaw = sm(0.55, 1, s) * Math.atan2(-(CAB.x - camera.position.x), -(CAB.z - camera.position.z));   // 2026-12-08：偏到左邊後轉頭看著機台
+  // 2026-12-08 使用者：一到地下室就跟電梯裡一樣，有到約 20 度的旋轉晃動，走的時候都晃
+  //   慢慢左右擺（兩個慢頻率疊在一起，不規律），在接電梯的第 0.6 秒剛好是 0 度 → 接上電梯最後的水平畫面不會跳
+  //   2026-12-08 使用者：停下來之後不要再晃 → 鏡頭快停的時候（第 4.4～5.6 秒）大擺動慢慢收回水平，停在機台前只剩原本細微的手持晃
+  const u = t - 0.6, roll = 20 * D * (0.72 * Math.sin(u * 0.95) + 0.28 * Math.sin(u * 1.83)) * (1 - sm(TL.move[1] - 0.6, TL.move[1] + 0.6, t));
+  camera.rotation.set(pitch + handheld(t, 4.2) * 0.55 * D * amp, yaw + handheld(t, 1.7) * 0.75 * D * amp, roll + handheld(t, 7.9) * 0.45 * D * amp);
+  if (camera.fov !== 58) { camera.fov = 58; camera.updateProjectionMatrix(); }
+  // 2026-12-08 使用者：按任何按鍵 → 鏡頭拉近進入遊戲機畫面，最後螢幕佔滿整個畫面
+  //   目標：正對螢幕（沿螢幕的法線往外），距離剛好讓螢幕蓋滿視窗（再近 8%，連圓角邊框都裁掉）；3.2 秒慢進慢出，手持晃動一路收掉
+  if (ZOOM.t0 === null) fadeOut.value = 0;
+  // 2026-12-13 使用者：「按任何按鈕那邊螢幕應該要放大到這個大小」（給了截圖＝原版推近後的大小：螢幕約佔畫面寬 2/3、邊框和兩側機殼還在）
+  //   → 選角流程分兩段放大：按鍵＝第一段（跟原版一樣的位置和 3.2 秒），在這個大小選角；確定＝第二段，從這裡再推到螢幕蓋滿 → 進比賽
+  if (SEL.on && SEL.t0 !== null && CAB.scrMesh) {
+    const k1 = Math.min(1, Math.max(0, (t - SEL.t0) / SEL.dur)), e1 = k1 < 0.5 ? 4 * k1 * k1 * k1 : 1 - Math.pow(-2 * k1 + 2, 3) / 2;
+    const m = CAB.scrMesh.matrixWorld, ctr = _zc.setFromMatrixPosition(m), nrm = _zn.set(0, 0, 1).transformDirection(m);
+    const th = Math.tan(camera.fov * Math.PI / 360), d1 = Math.max(CAB.scrW / 2 / (th * camera.aspect * 0.66 * 0.92), CAB.scrH / 2 / (th * 0.74 * 0.92));
+    _zp.copy(ctr).addScaledVector(nrm, d1); _zq.setFromRotationMatrix(_zm.lookAt(_zp, ctr, _zu.set(0, 1, 0)));
+    camera.position.lerp(_zp, e1); camera.quaternion.slerp(_zq, e1);
+    const hv = 0.2 * Math.PI / 180 * e1; camera.rotateX(handheld(t * 0.7, 3.1) * hv); camera.rotateY(handheld(t * 0.6, 8.4) * hv); camera.rotateZ(handheld(t * 0.5, 5.9) * hv * 0.6);
+    camera.position.x += handheld(t * 0.6, 2.2) * 0.002 * e1; camera.position.y += handheld(t * 0.7, 6.1) * 0.002 * e1;
+    { const w = 1 - 0.7 * e1; CAB.spot.intensity *= w; CAB.light.intensity *= w; CAB.red.intensity *= 1 - 0.5 * e1; }   // 跟原版推近一樣：打在機殼上的燈減弱，重點是螢幕
+  }
+  if (ZOOM.t0 !== null && CAB.scrMesh) {
+    const k = Math.min(1, Math.max(0, (t - ZOOM.t0) / ZOOM.dur)), e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+    const m = CAB.scrMesh.matrixWorld, ctr = _zc.setFromMatrixPosition(m), nrm = _zn.set(0, 0, 1).transformDirection(m);
+    const th = Math.tan(camera.fov * Math.PI / 360), d = SEL.on ? Math.min(CAB.scrW / 2 / (th * camera.aspect), CAB.scrH / 2 / th) / 1.04 : Math.max(CAB.scrW / 2 / (th * camera.aspect * 0.66 * 0.92), CAB.scrH / 2 / (th * 0.74 * 0.92));   // 之後再縮小 8%   // 2026-12-08 使用者給截圖：螢幕約佔畫面寬 2/3，邊框和兩側機殼留在畫面裡（原本蓋滿全螢幕）
+    _zp.copy(ctr).addScaledVector(nrm, d); _zq.setFromRotationMatrix(_zm.lookAt(_zp, ctr, _zu.set(0, 1, 0)));
+    camera.position.lerp(_zp, e); camera.quaternion.slerp(_zq, e);
+    // 2026-12-08 使用者：停住後加回很些微的晃動（約 0.2 度、2 毫米，比走廊停下來時的手持晃再小一半以上；推進到底才完全換成這個）
+    const hv = 0.2 * Math.PI / 180 * e; camera.rotateX(handheld(t * 0.7, 3.1) * hv); camera.rotateY(handheld(t * 0.6, 8.4) * hv); camera.rotateZ(handheld(t * 0.5, 5.9) * hv * 0.6);
+    camera.position.x += handheld(t * 0.6, 2.2) * 0.002 * e; camera.position.y += handheld(t * 0.7, 6.1) * 0.002 * e;
+    { const w = 1 - 0.7 * e; CAB.spot.intensity *= w; CAB.light.intensity *= w; CAB.scrLight.intensity *= 1 - 0.75 * e; CAB.red.intensity *= 1 - 0.5 * e; }   // 2026-12-08 使用者：推近後反光改弱，重點是螢幕（螢幕本身亮度不動，只減打在機殼上的燈）
+    fadeOut.value = SEL.on && !SELVIEW ? sm(0.7, 1, k) : 0;   // 2026-12-08 使用者：去掉後面的撞破玻璃影片 → 不再變黑，停在螢幕前（原 sm(0.1, 1, k) 淡到全黑）
+    if (k >= 1 && !ZOOM.done) { ZOOM.done = true; if (SEL.on) selGo(); else if (window.parent !== window) window.parent.postMessage({ sumo: 'arcade-enter' }, '*'); }
+  }
+}
+const ZOOM = { t0: null, dur: 3.2, done: false };
+const MENU = { items: ['PRACTICE', '1V1', '4P', 'SETTINGS'], sel: 1, pos: 1, t0: null, lt: 0 };   // 滾輪選單：預設停在 1V1；上下可一直轉（循環）
+document.fonts && document.fonts.load('64px "Rozha One"');   // 2026-12-08 使用者：再慢一點（原 1.8 秒）
+const _zc = new THREE.Vector3(), _zn = new THREE.Vector3(), _zp = new THREE.Vector3(), _zu = new THREE.Vector3(), _zq = new THREE.Quaternion(), _zm = new THREE.Matrix4();
+// 螢幕亮起來之後才能進（自由視角時不算）；進了就不能再按
+// 選角（?select）：標題畫面按任何鍵 → 選角；左右（或 A／D）換格；Enter／空白／J 確定 → 鏡頭放大 → 進比賽（對手隨機挑另一隻）
+// 只播選到的那隻：換到一隻角色＝亮相從頭播（沒有亮相就直接站姿循環）；其他的停掉
+const selVid = () => { for (const [k, e] of Object.entries(SEL.vids)) {
+  if (k === SEL.chars[SEL.sel]) { if (e.cur) continue;
+    e.cur = e.intro && !e.intro.bad ? e.intro : e.loop; e.loop.pause(); e.loop.currentTime = 0;
+    e.cur.currentTime = 0; e.cur.play().catch(() => {}); }
+  else { if (e.intro) e.intro.pause(); e.loop.pause(); e.cur = null; } } };
+const selEnter = () => { if (free || CAB.mode !== 'title' || ZOOM.t0 !== null || now() < TL.sign + 1.2) return; CAB.mode = 'select'; SEL.t0 = now(); selHiRes(); };   // 2026-12-13 換貼圖、播影片改在畫面浮現時（SEL.sw）
+// 換格：左右＝同一排（到頭繞回來）；上下＝換排（停在同一欄）
+const selMove = (dx, dy = 0) => { if (CAB.mode !== 'select' || SEL.picked || (!SELVIEW && now() < SEL.t0 + SEL.sw)) return;
+  const n = SEL.chars.length, rows = Math.ceil(n / SEL.cols); let c = SEL.sel % SEL.cols, r = Math.floor(SEL.sel / SEL.cols);
+  c = (c + dx + SEL.cols) % SEL.cols; r = (r + dy + rows) % rows; SEL.sel = Math.min(n - 1, r * SEL.cols + c); selVid(); };
+const selConfirm = () => { if (SELVIEW || free || CAB.mode !== 'select' || SEL.picked || now() < SEL.t0 + SEL.dur) return;   // 2026-12-13 鏡頭停下、選角畫面完全出來之後才能確定
+  if (!SEL.chars[SEL.sel]) return;   // 還沒有模型的新角色：按確定沒反應
+  SEL.picked = true; ZOOM.t0 = now(); };
+const selGo = () => { const me = SEL.chars[SEL.sel], pool = ['fighter1', 'fighter2', 'fighter3', 'fighter4', 'fighter5'].filter(k => k !== me),   // 2026-12-13 對手也可能抽到 AZRA
+   url = 'sumo.html?char=' + me + '&foe=' + pool[Math.floor(Math.random() * pool.length)];
+  SEL.url = url; if (QS0.has('nogo')) return;   // ?nogo：測試用，放大完不跳走
+  if (window.parent !== window) window.parent.postMessage({ sumo: 'start-match', url }, '*'); else location.href = '../' + url; };
+const selKey = k => { if (CAB.mode === 'title') selEnter(); else if (k === 'ArrowLeft' || k === 'a' || k === 'A') selMove(-1); else if (k === 'ArrowRight' || k === 'd' || k === 'D') selMove(1);
+  else if (k === 'ArrowUp' || k === 'w' || k === 'W') selMove(0, -1); else if (k === 'ArrowDown' || k === 's' || k === 'S') selMove(0, 1); else if (k === 'Enter' || k === ' ' || k === 'j' || k === 'J') selConfirm(); };
+// 手把（選角流程）：標題畫面按任何鈕＝進選角；十字鍵或左搖桿＝換格（左右同一排、上下換排；按住會連續換）；A 或 START＝確定
+const PAD = { any: false, lx: 0, ly: 0, ok: false, rep: 0 };
+const selPad = () => { if (!SEL.on || !navigator.getGamepads) return;
+  let any = false, lx = 0, ly = 0, ok = false;
+  for (const p of navigator.getGamepads()) { if (!p || !p.connected) continue;
+    const b = i => !!(p.buttons[i] && p.buttons[i].pressed);
+    for (let i = 0; i < p.buttons.length; i++) if (b(i)) any = true;
+    if (b(14) || p.axes[0] < -0.5) lx = -1; else if (b(15) || p.axes[0] > 0.5) lx = 1;
+    if (b(12) || p.axes[1] < -0.5) ly = -1; else if (b(13) || p.axes[1] > 0.5) ly = 1;
+    if (b(0) || b(9)) ok = true; }
+  const n = performance.now();
+  if (CAB.mode === 'title') { if (any && !PAD.any) selEnter(); }
+  else if (CAB.mode === 'select') {
+    if ((lx || ly) && (lx !== PAD.lx || ly !== PAD.ly || n > PAD.rep)) { selMove(lx, lx ? 0 : ly); PAD.rep = n + (lx !== PAD.lx || ly !== PAD.ly ? 380 : 170); }
+    if (ok && !PAD.ok) selConfirm(); }
+  PAD.any = any; PAD.lx = lx; PAD.ly = ly; PAD.ok = ok; };
+const startZoom = () => { if (free || ZOOM.t0 !== null || now() < TL.sign + 1.2) return; ZOOM.t0 = now(); };
+
+// ---------- 播放控制（同走廊）：?wait 等外層叫開始；空白鍵暫停；F 自由視角 ----------
+let start = performance.now(), fixedT = null;
+if (SELVIEW) start -= (TL.done + 1.5) * 1000;   // ?selview：時間直接跳到走廊走完
+const QS = new URLSearchParams(location.search), WAIT = QS.has('wait');
+let waiting = WAIT, warm = 0, doneSent = false;
+if (WAIT) fixedT = 0;
+if (QS.has('embed')) { document.getElementById('hint').style.display = 'none'; document.getElementById('ctl').style.display = 'none'; }   // 2026-12-08 接在電梯後：按鈕也藏起來
+addEventListener('message', e => { if (e.data && e.data.sumo === 'arrival-start') { waiting = false; fixedT = null; paused = false; start = performance.now() - (e.data.t || 0) * 1000; } });   // 2026-12-08：t = 從第幾秒開始（接電梯時跳過開頭的全黑）
+let paused = false, pausedT = 0, free = false;
+const now = () => fixedT !== null ? fixedT : paused ? pausedT : (performance.now() - start) / 1000;
+const bPause = document.getElementById('bPause'), bFree = document.getElementById('bFree');
+function setPause(v) { if (v === paused) return; if (v) pausedT = now(); else start = performance.now() - pausedT * 1000; paused = v; bPause.textContent = v ? '繼續' : '暫停'; bPause.classList.toggle('on', v); }
+const controls = new OrbitControls(camera, renderer.domElement); controls.enabled = false; controls.enableDamping = true; controls.dampingFactor = 0.12;
+const keys = {};
+function setFree(v) {
+  if (v === free) return; free = v; controls.enabled = v; bFree.classList.toggle('on', v);
+  if (v) { const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion); controls.target.copy(camera.position).addScaledVector(fwd, 4); camera.up.set(0, 1, 0); camera.lookAt(controls.target); controls.update(); }
+  else camera.rotation.order = 'YXZ';
+}
+bPause.onclick = () => setPause(!paused); bFree.onclick = () => setFree(!free);
+addEventListener('keydown', e => {
+  if (SEL.on && (QS.has('embed') || !/^[rRfF]$/.test(e.key))) { selKey(e.key); e.preventDefault(); return; }   // 選角流程：單獨開這頁時 R（重來）、F（自由視角）照舊
+  if (SEL.on && (e.key === 'r' || e.key === 'R')) { SEL.sel = 0; SEL.picked = false; SEL.t0 = null; Object.values(SEL.vids).forEach(e => { if (e.intro) e.intro.pause(); e.loop.pause(); e.cur = null; }); CAB.screen.map = CAB.screenTex; }
+  if (ZOOM.done) {   // 選單：上／下（或 W／S）轉滾輪；其他鍵之後接選角
+    if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') { MENU.sel--; e.preventDefault(); }
+    else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') { MENU.sel++; e.preventDefault(); }
+    if (!(e.key === 'r' || e.key === 'R') || QS.has('embed')) return; }
+  if (QS.has('embed')) { startZoom(); return; }   // 接在電梯後（正式流程）：任何鍵都是 START
+  if (e.key === 'r' || e.key === 'R') { fixedT = null; setPause(false); start = performance.now(); doneSent = false; CAB.mode = 'title'; ZOOM.t0 = null; ZOOM.done = false; MENU.t0 = null; MENU.sel = MENU.pos = 1; CAB.blink = null; }
+  else if (e.code !== 'Space' && e.key !== 'f' && e.key !== 'F' && !free) startZoom();   // 單獨開這頁時 R／空白鍵／F 留給測試用
+  if (e.code === 'Space') { e.preventDefault(); setPause(!paused); }
+  if (e.key === 'f' || e.key === 'F') setFree(!free);
+  keys[e.code] = true;
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+// 2026-12-08 使用者：點擊螢幕（畫面任何地方）才進入選單；螢幕要先通電亮起（自由視角時不算）
+renderer.domElement.addEventListener('click', () => { if (!SEL.on) startZoom(); else if (CAB.mode === 'title') selEnter(); else selConfirm(); });   // 點一下也算
+let lastF = performance.now();
+function freeMove() {
+  const n = performance.now(), dt = Math.min(0.05, (n - lastF) / 1000); lastF = n;
+  if (!free) return;
+  const f = new THREE.Vector3(); camera.getWorldDirection(f); f.y = 0; f.normalize();
+  const r = new THREE.Vector3().crossVectors(f, camera.up).normalize(), m = new THREE.Vector3();
+  if (keys.KeyW) m.add(f); if (keys.KeyS) m.sub(f); if (keys.KeyD) m.add(r); if (keys.KeyA) m.sub(r); if (keys.KeyE) m.y += 1; if (keys.KeyQ) m.y -= 1;
+  if (m.lengthSq()) { m.normalize().multiplyScalar((keys.ShiftLeft || keys.ShiftRight ? 9 : 3.5) * dt); camera.position.add(m); controls.target.add(m); }
+  controls.update();
+}
+
+// ---------- 後製：和電梯、走廊同一套（泛光 → 輸出 → 調色 → FXAA）；不加光條（紅招牌不要拉出藍光） ----------
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 0 }));
+composer.setSize(innerWidth, innerHeight);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.42, 0.55, 1.05); composer.addPass(bloom);
+if (ELOOK) { bloom.strength = 0.62; bloom.radius = 0.7; bloom.threshold = 0.85; }   // 亮處柔光暈開（像電梯影片）   // = 電梯
+composer.addPass(new OutputPass());
+const fadeOut = { value: 0 }, flash = { value: 0 };
+const grade = new ShaderPass(gradeShader()); grade.uniforms.flash = flash; grade.uniforms.fade = fadeOut; composer.addPass(grade);
+// 2026-12-08 參考圖調色：暗部帶青綠、亮部偏青、對比更強（紅色保留飽和）
+grade.uniforms.lift.value.set(0.0, 0.016, 0.018); grade.uniforms.gainC.value.set(0.8, 1.0, 1.02); grade.uniforms.contrast.value = 1.12;
+grade.uniforms.hiKeep.value = 1;   // 2026-12-08 螢幕中間要泛白不偏青（調色把紅壓到 80%，亮的東西都只能是青色）
+const fxaa = new ShaderPass(FXAAShader); composer.addPass(fxaa);
+// 2026-12-08 使用者：鏡頭質感 → 亮部邊緣紅色光暈（底片 halation）、很細的顆粒、畫面四角微微失焦（?realold 關掉）
+const film = new ShaderPass({ uniforms: { tDiffuse: { value: null }, px: { value: new THREE.Vector2(1 / 1920, 1 / 1080) }, time: { value: 0 } },
+  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }`,
+  fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 px; uniform float time; varying vec2 vUv;
+    float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+    void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb; vec2 d = vUv - 0.5; float r = length(d * vec2(1.4, 1.0));
+      float bl = smoothstep(0.42, 0.85, r) * 2.6; vec3 b = c, h = vec3(0.0);
+      for (int i = 0; i < 8; i++) { float a = float(i) * 0.785398; vec2 o = vec2(cos(a), sin(a));
+        b += texture2D(tDiffuse, vUv + o * px * bl).rgb;                       // 四角失焦
+        vec3 s = texture2D(tDiffuse, vUv + o * px * 7.0).rgb; h += max(s - 0.72, 0.0); }   // 亮部周圍
+      c = mix(c, b / 9.0, smoothstep(0.42, 0.85, r));
+      float hl = dot(h / 8.0, vec3(0.3, 0.5, 0.2)); c += vec3(1.0, 0.22, 0.12) * hl * 0.55;   // halation：亮的東西外面一圈紅
+      float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); float n = hash(floor(gl_FragCoord.xy) + fract(time) * 91.7) - 0.5;
+      c += n * 0.028 * (0.35 + 0.65 * smoothstep(0.0, 0.25, l) * (1.0 - smoothstep(0.6, 1.0, l)));   // 顆粒（中間調最明顯）
+      gl_FragColor = vec4(max(c, 0.0), 1.0); }` });
+if (REAL) composer.addPass(film);
+const fxaaRes = () => { const pr = renderer.getPixelRatio(); fxaa.material.uniforms.resolution.value.set(1 / (innerWidth * pr), 1 / (innerHeight * pr)); };
+fxaaRes();
+{ const pr = renderer.getPixelRatio(); film.uniforms.px.value.set(1 / (innerWidth * pr), 1 / (innerHeight * pr)); }
+// 2026-12-13 使用者：選角畫面「畫質再調好一點」→ 進選角後畫面改用螢幕原生解析度（Retina＝2 倍；走廊時是 1.5 倍）、選角畫布的斜看貼圖過濾開到最高
+//   ?selq=old：維持原本（對照用，也回到原本偏右的格子位置）
+function selHiRes() { if (QS0.get('selq') === 'old') return; const pr = Math.min(2, devicePixelRatio || 1); CAB.selTex.anisotropy = renderer.capabilities.getMaxAnisotropy(); CAB.selTex.needsUpdate = true;
+  if (renderer.getPixelRatio() === pr) return; renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight); composer.setPixelRatio(pr); composer.setSize(innerWidth, innerHeight); fxaaRes(); film.uniforms.px.value.set(1 / (innerWidth * pr), 1 / (innerHeight * pr)); }
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight); fxaaRes(); const pr = renderer.getPixelRatio(); film.uniforms.px.value.set(1 / (innerWidth * pr), 1 / (innerHeight * pr)); });
+
+{ // 2026-12-08 接地陰影（假的環境光遮蔽）：東西底下、牆腳、水溝邊一圈暗，讓東西「放在地上」而不是浮著
+  //   全部合併成兩個網格（貼地的軟方塊、沿牆的漸層條），一共只多 2 次繪圖
+  const at = canvasTex(128, 128, (x, y) => { const u = Math.abs(x / 63.5 - 1), v = Math.abs(y / 63.5 - 1), d = Math.pow(Math.pow(u, 4) + Math.pow(v, 4), 0.25);
+    const a = Math.pow(Math.min(1, Math.max(0, (1 - d) / 0.5)), 1.6) * 255; return [a, a, a]; });
+  at.wrapS = at.wrapT = THREE.ClampToEdgeWrapping;
+  const mk = (alphaMap) => new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, vertexColors: true, alphaMap, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const quad = (cx, y, cz, w, d, ry, a4) => { const g = new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2).rotateY(ry).translate(cx, y, cz);
+    g.setAttribute('color', new THREE.Float32BufferAttribute(a4.flatMap(a => [0, 0, 0, a]), 4)); return g; };
+  const gs = SHAD.map(([x, z, w, d, ry, a]) => quad(x, 0.0135, z, w * 1.45, d * 1.45, ry, [a, a, a, a]));
+  scene.add(new THREE.Mesh(mergeGeometries(gs), mk(at)));
+  // 牆腳／水溝邊：漸層條（靠牆那邊最暗）
+  const ss = [];
+  for (const sd of [-1, 1]) {
+    const inner = quad(sd * (HW - CURBW - 0.13), 0.0135, ZC, 0.26, LEN + 2, 0, sd < 0 ? [0.55, 0, 0.55, 0] : [0, 0.55, 0, 0.55]);   // 地上：貼著水溝邊
+    const top = quad(sd * (HW - 0.09), CURB + 0.002, ZC, 0.18, LEN + 2, 0, sd < 0 ? [0.6, 0, 0.6, 0] : [0, 0.6, 0, 0.6]);              // 水溝邊上面：貼著牆
+    ss.push(inner, top); }
+  scene.add(new THREE.Mesh(mergeGeometries(ss), mk(null)));
+}
+{ // 2026-12-08 使用者：地下室質感做到最精細 → 所有東西加上髒污／刮痕／鏽／積灰（shared/materials/grime.js，世界座標投影、不加繪圖次數）
+  //   Tripo 機台不動（它有自己的貼圖）；地板、純黑、半透明的不動
+  const skip = new Set([M.black, M.seam, M.conc]);
+  const byM = new Map([[M.wall, 'wall'], [M.wallB, 'wall'], [M.pipe, 'pipe'], [M.duct, 'pipe'], [M.beam, 'pipe'], [M.shut, 'rusty'], [M.trim, 'pipe'], [M.ceil, 'pipe'], [M.cable, 'cable']]);
+  const lin = new THREE.Color();
+  if (!QS0.has('nogrime')) scene.traverse(o => { const m = o.material; if (!o.isMesh || !m || Array.isArray(m) || !m.isMeshStandardMaterial || skip.has(m) || m.alphaMap || m.transparent || m.userData.grime) return;
+    let k = byM.get(m);
+    if (!k) { lin.copy(m.color); const L = 0.2126 * lin.r + 0.7152 * lin.g + 0.0722 * lin.b;
+      if (m.roughness < 0.2) k = 'glass';                                   // 舊電視的玻璃
+      else if (m.color.getHex() === 0x0b0b0c || m.color.getHex() === 0x2a2724) k = 'rusty';   // 桁架、鐵箱
+      else if (m.metalness >= 0.4 || m.map) k = 'metal';
+      else if (L < 0.004) k = 'cable';                                      // 很黑的塑膠：電線、延長線、插頭
+      else k = 'plastic'; }
+    const G = GRIME[k], h = DREAM ? 0.25 : ELOOK ? 0.5 : 1;   // 夢核版：再乾淨一半   // 電梯感：鏽、髒、水痕減半
+    applyGrime(m, { ...G, grime: G.grime * h, rust: G.rust * h, streak: G.streak * h, scratch: G.scratch * (ELOOK ? 0.7 : 1) }); });
+  if (ELOOK) for (const m of [M.wall, M.wallB]) { m.roughness *= 0.8; m.envMapIntensity *= 1.6; }   // 牆板反光滑順一點（拉絲不鏽鋼）
+}
+{ // 效能：不會動的零件依材質合併
+  scene.updateMatrixWorld(true);
+  const groups = new Map();
+  scene.traverse(o => {
+    if (!o.isMesh || o.isInstancedMesh || o.isReflector || Array.isArray(o.material) || o.material.isMeshBasicMaterial || !o.geometry.index) return;
+    if (!groups.has(o.material)) groups.set(o.material, []); groups.get(o.material).push(o);
+  });
+  for (const [m, list] of groups) {
+    if (list.length < 2) continue;
+    const gs = list.map(o => { const g = o.geometry.clone(); g.applyMatrix4(o.matrixWorld); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k); return g; });
+    const merged = mergeGeometries(gs); if (!merged) continue;
+    for (const o of list) o.parent.remove(o);
+    scene.add(new THREE.Mesh(merged, m));
+  }
+}
+// 金屬上的倒影（環境光）也跟著通電：沒電的時候金屬是黑的，不會先發銀光
+const ENVM = []; scene.traverse(o => { if (o.isMesh && o.material && o.material.envMap && !o.material.userData.noEnvPower && !ENVM.includes(o.material)) { o.material.userData.envBase = o.material.envMapIntensity; ENVM.push(o.material); } });
+function envPower(v) { for (const m of ENVM) m.envMapIntensity = m.userData.envBase * v * 0.12; }   // 金屬倒影壓暗（幾乎全黑，只在招牌和燈附近讀得到金屬）
+const _p = new THREE.Vector3(), _q = new THREE.Quaternion();
+(function frame() { const t = now();
+  envPower(sm(TL.power, TL.power + FIX.length * TL.step + 0.4, t));
+  if (free) { _p.copy(camera.position); _q.copy(camera.quaternion); apply(t); camera.position.copy(_p); camera.quaternion.copy(_q); }
+  else apply(t);
+  freeMove(); selPad();
+  if (SELVIEW && CAB.mode === 'title' && CAB.selTex) selEnter();   // ?selview：直接進選角（鏡頭停在機台前、跟正常流程看到的一樣大；不推近）
+  film.uniforms.time.value = performance.now() / 1000;
+  if (!waiting || warm++ < 4) composer.render();
+  if (!doneSent && !waiting && window.parent !== window && t > TL.done) { doneSent = true; window.parent.postMessage({ sumo: 'arrival-done' }, '*'); }
+  requestAnimationFrame(frame); })();
+window.__arr = { ZOOM, SEL, CAB, selKey, setT: v => { fixedT = v; }, renderAt: v => { fixedT = v; envPower(sm(TL.power, TL.power + FIX.length * TL.step + 0.4, v)); apply(v); composer.render(); }, renderer, camera, scene, composer, THREE };   // renderAt：分頁在背景時也能出圖
+</script>
+</body>
+</html>

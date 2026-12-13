@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SUMO77 開場測試</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  #elev { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #000; visibility: hidden; }
+  #imp { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #000; visibility: hidden; }
+  #arr { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: #000; visibility: hidden; }
+  #match { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .5s; z-index: 5; }
+</style>
+</head>
+<body>
+<!-- 開場測試（2026-12-01 使用者）：警告卡（黑底紅字）→ 按任意鍵 → 角色一撞上螢幕左中 → 碎玻璃飛散 → 電梯
+     電梯先用使用者給的 Seedance 寫實版影片（video/elevator_seedance.mp4）：錄好的影片，不會卡 -->
+<!-- 2026-12-08 使用者：反向做法——電梯的光條暗一點（接地下室比較順）。影片不能單改燈 → 播放時套「只壓亮部」曲線：一半以下不動，最亮降到 75%
+     ?elevdim=2 更暗（最亮 63%）、?elevdim=0 原本 -->
+<svg width="0" height="0" style="position:absolute"><filter id="elevHi" color-interpolation-filters="sRGB"><feComponentTransfer>
+  <feFuncR type="table" tableValues="0 0.1 0.2 0.3 0.4 0.5 0.565 0.61 0.655 0.7 0.745"/><feFuncG type="table" tableValues="0 0.1 0.2 0.3 0.4 0.5 0.565 0.61 0.655 0.7 0.745"/><feFuncB type="table" tableValues="0 0.1 0.2 0.3 0.4 0.5 0.565 0.61 0.655 0.7 0.745"/></feComponentTransfer></filter>
+  <filter id="elevHi2" color-interpolation-filters="sRGB"><feComponentTransfer>
+  <feFuncR type="table" tableValues="0 0.1 0.2 0.3 0.38 0.45 0.5 0.54 0.575 0.605 0.63"/><feFuncG type="table" tableValues="0 0.1 0.2 0.3 0.38 0.45 0.5 0.54 0.575 0.605 0.63"/><feFuncB type="table" tableValues="0 0.1 0.2 0.3 0.38 0.45 0.5 0.54 0.575 0.605 0.63"/></feComponentTransfer></filter></svg>
+<video id="elev" src="video/elevator_seedance.mp4" playsinline preload="auto"></video>
+<script>{ const d = new URLSearchParams(location.search).get('elevdim'); if (d !== '0') document.getElementById('elev').style.filter = d === '2' ? 'url(#elevHi2)' : 'url(#elevHi)'; }</script>
+<!-- 2026-12-08 使用者：電梯後接地下室遊戲機。影片最後鏡頭穿過打開的門、約 14.6 秒全黑；地下室也是從全黑開始（之後燈一盞盞通電）
+     → 在全黑那一刻直接切過去，看起來是同一個鏡頭。地下室先在背後載好、停在第 0 秒等（?wait），不會卡 -->
+<iframe id="arr" allow="autoplay; gamepad"></iframe>
+<!-- 2026-12-13 ?select：機台螢幕上選角 → 確定後放大 → 進比賽（沒加就是原本的流程：放大後出現模式選單） -->
+<!-- 2026-12-13 使用者：「這邊選完角色就直接接到遊戲裡」→ 選角流程變成預設（不用再加 ?select）；?menu＝舊的模式選單流程
+     舊連結 index.html?char=…（以前首頁就是比賽）→ 直接轉到比賽頁 -->
+<script>if (new URLSearchParams(location.search).has('char')) location.replace('sumo.html' + location.search);
+  window.SUMO_SELECT = !new URLSearchParams(location.search).has('menu');
+  document.getElementById('arr').src = 'scenes/arrival.html?wait&embed' + (window.SUMO_SELECT ? '&select' : '');
+  // 2026-12-13 使用者：選角時就先載入比賽（兩隻角色以外的東西先載）→ 一打開就在背景開比賽頁（看不見），電梯那十幾秒先載好
+  //   ?prewarm=off：不預先載入（對照用：放大完才換頁，會看到原本的載入畫面）
+  { const q = new URLSearchParams(location.search); if (window.SUMO_SELECT && q.get('prewarm') !== 'off') {
+    const m = document.createElement('iframe'); m.id = 'match'; m.allow = 'autoplay; gamepad; fullscreen'; m.src = 'sumo.html?prewarm'; document.body.appendChild(m); } }</script>
+<!-- 2026-12-08 使用者：遊戲機按 START → 鏡頭推進螢幕同時變黑 → 接撞破螢幕的影片（Runway Aleph 版，壓暗＋交叉淡化） -->
+<!-- 2026-12-08 使用者：去除撞破玻璃影片（原 <video id="imp" src="video/impact_aleph_dark.mp4">） -->
+<script type="importmap">
+  { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+                 "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
+</script>
+<script type="module">
+  import { runOpening, DRAFT } from './ui/opening.js?v=20261203q';   // 改了 opening.js 就換這個號碼，免得瀏覽器拿舊的快取
+  const ev = document.getElementById('elev'), arr = document.getElementById('arr');
+  // 2026-12-08 使用者：開門到地下室中間的黑盡量縮短
+  //   影片：14.1 秒亮度已剩 4%（門框幾乎看不見）就切，不等到全黑（原 14.6，而且 timeupdate 一秒才報 4 次，實際常拖到 14.8）
+  //   地下室：直接從第 0.6 秒開始（第 0.7 秒第一盞燈通電），跳過開頭 0.6 秒的全黑
+  const CUT = 14.1, ARR_T0 = 0.6;
+  // 2026-12-13 ?select：機台選角確定、鏡頭放大完 → 進比賽（網址由地下室頁給；只接受同一個網站傳來的 sumo.html?char=…&foe=…）
+  //   有預先載入（#match）：放大完 → 叫比賽頁讀兩隻角色 → 讀好、預熱完（match-ready）→ 淡入比賽頁、叫它開打，地下室那頁拿掉（釋放顯示記憶體）
+  //   沒有預先載入：照舊換頁
+  const match = document.getElementById('match'), M = { zoom: false, ready: false, pre: false, url: null, shown: false };
+  const reveal = () => { if (M.shown || !M.zoom || !M.ready) return; M.shown = true;
+    match.contentWindow.postMessage({ sumo: 'match-go' }, location.origin);
+    match.style.opacity = '1'; match.style.pointerEvents = 'auto'; match.focus(); match.contentWindow.focus();
+    history.replaceState(null, '', M.url); };   // 之後重新整理＝直接開這場比賽
+  addEventListener('message', e => {
+    if (e.origin !== location.origin || !e.data) return; const d = e.data;
+    if (d.sumo === 'start-match' && typeof d.url === 'string') { const mm = d.url.match(/^sumo\.html\?char=(fighter\d)&foe=(fighter\d)$/); if (!mm) return;
+      if (!match) { location.href = d.url; return; }
+      M.url = d.url; M.zoom = true; M.t = performance.now();
+      // 放大完畫面已經全黑：地下室那頁（還在一直畫 3D）和電梯影片馬上拿掉，不跟比賽搶資源；
+      //   原本等比賽淡入後才拿掉，拆掉的那一下卡約 1 秒，剛好落在開場動畫裡
+      arr.remove(); ev.remove();
+      match.contentWindow.postMessage({ sumo: 'set-fighters', char: mm[1], foe: mm[2] }, location.origin);
+      setTimeout(() => { if (!M.shown) location.href = d.url; }, 50000);   // 保險：比賽頁 50 秒都沒好 → 照舊換頁
+      reveal(); }
+    if (match && e.source === match.contentWindow) {
+      if (d.sumo === 'match-preloaded') { M.pre = true; M.preT = performance.now(); }
+      if (d.sumo === 'match-ready') { M.ready = true; M.readyT = performance.now(); reveal(); } } });
+  window.__open = M;
+  let cut = false;
+  const toArrival = () => { if (cut) return; cut = true;
+    arr.style.visibility = 'visible'; ev.style.visibility = 'hidden'; ev.pause();
+    arr.contentWindow.postMessage({ sumo: 'arrival-start', t: ARR_T0 }, '*'); arr.focus(); };
+  // 每一格都檢查（requestVideoFrameCallback），切點準到一格；不支援的瀏覽器退回 timeupdate
+  if (ev.requestVideoFrameCallback) { const chk = (_, m) => { if (m.mediaTime >= CUT) toArrival(); else ev.requestVideoFrameCallback(chk); }; ev.requestVideoFrameCallback(chk); }
+  ev.addEventListener('timeupdate', () => { if (ev.currentTime >= CUT) toArrival(); });
+  ev.addEventListener('ended', toArrival);
+  // ?draft：撞擊草稿（給 Runway 的底稿），右上角有調整面板，播完不接電梯
+  const panel = DRAFT ? (await import('./dev/impactPanel.js?v=7')).initImpactPanel() : null;
+  const ARR_TEST = new URLSearchParams(location.search).has('elevator');
+  // ?arcade：跳過警告卡和電梯，直接從走到遊戲機開始（測試用）；有預先載入時先等比賽頁把角色以外的東西載好，走路才不會卡
+  const ARC = new URLSearchParams(location.search).has('arcade');
+  if (ARC) { const go = () => { if (arr.contentWindow && arr.contentWindow.__arr && (!match || M.pre)) toArrival(); else setTimeout(go, 100); }; go(); }
+  if (!ARR_TEST && !ARC) runOpening({ onDone: (black) => {
+    if (panel) return panel.done();
+    ev.style.visibility = 'visible'; ev.currentTime = 0; ev.play().catch(() => {});
+    black.style.transition = 'opacity .4s'; black.style.opacity = '0'; setTimeout(() => black.remove(), 500);
+  } });
+  // 地下室推進到全黑（arcade-enter）→ 切到撞破螢幕影片；影片從黑開始、最後也是黑，接縫看不出來
+  const imp = null;   // 2026-12-08 已去除
+  if (imp) addEventListener('message', e => { if (!e.data || e.data.sumo !== 'arcade-enter') return;
+    imp.style.visibility = 'visible'; arr.style.visibility = 'hidden'; imp.currentTime = 0;
+    imp.play().catch(() => { imp.muted = true; imp.play().catch(() => {}); }); });
+  addEventListener('keydown', e => { if ((e.key === 'r' || e.key === 'R') && ev.style.visibility === 'visible') location.reload(); });
+  // ?elevator：跳過警告卡和撞碎螢幕，只播電梯 → 地下室遊戲機
+  if (ARR_TEST) { ev.style.visibility = 'visible'; ev.muted = true; ev.play().catch(() => {}); }   // 2026-12-08 使用者：只看「電梯 → 地下室遊戲機」，從電梯第 0 秒開始
+</script>
+</body>
+</html>

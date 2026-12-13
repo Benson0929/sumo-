@@ -3,535 +3,102 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SUMO</title>
+<title>SUMO77 開場測試</title>
 <style>
-  html, body { margin: 0; height: 100%; background: #070b14; overflow: hidden;
-    font-family: -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; color: #eee; }
-  canvas { display: block; position: relative; z-index: 0; }   /* 2026-12-07：調色原本是畫布上的瀏覽器濾鏡，濾鏡讓畫布自成一層、蓋在比分／量表／鏡頭滑桿／調整面板上面（所以一直看不到它們）。
-     調色改到 WebGL 之後用這行維持同樣的上下順序，畫面跟原本一樣；要讓這些介面出現，拿掉 position 和 z-index */
-  #hint { position: fixed; left: 16px; top: 12px; font-size: 12px; opacity: .65; line-height: 1.7; max-width: 38vw; }
-  #timer { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); font-size: 26px; font-weight: 700;
-    font-variant-numeric: tabular-nums; letter-spacing: .05em; text-shadow: 0 0 8px #000; }
-  #hud { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); display: flex; gap: 70px; pointer-events: none; }
-  .card { min-width: 200px; text-align: center; text-shadow: 0 0 10px #000, 0 0 3px #000;
-    background: rgba(0,0,0,.62); border-radius: 6px; padding: 8px 14px 10px; }
-  .card .name { font-size: 13px; letter-spacing: .2em; opacity: .85; }
-  .card .name i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
-  /* 10 格量表：格數越多越容易被打飛 */
-  .card .gauge { display: grid; grid-template-columns: repeat(12, 13px); gap: 4px 3px; justify-content: center; margin: 8px 0 6px; }
-  .card .gauge span { width: 13px; height: 17px; box-sizing: border-box; border: 1px solid rgba(255,255,255,.5); background: rgba(0,0,0,.25); border-radius: 3px; transform: skewX(-12deg); }
-  .card .gauge span.on { background: #f5b544; border-color: #f5b544; }
-  .card .gauge span.on.full { background: #f0643a; border-color: #f0643a; }   /* 集滿的一欄：變紅、鎖定 */
-  .card .gauge.danger span.on:not(.full) { animation: pulse .5s infinite alternate; }
-  @keyframes pulse { to { opacity: .45; } }
-  .card .wins span { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin: 0 4px; border: 2px solid #eee; box-sizing: border-box; }
-  .card .wins span.won { background: #eee; }
-  /* 道場的電影感：四周壓暗、偏冷 */
-  #grade { position: fixed; inset: 0; pointer-events: none;
-    background: radial-gradient(ellipse 75% 70% at 50% 52%, rgba(4,8,18,0) 55%, rgba(4,8,18,.55) 100%); }
-  #flash { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; transition: opacity .45s ease-out; }
-  #vig { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity .12s;
-    background: radial-gradient(ellipse at center, rgba(0,0,0,0) 45%, rgba(0,0,0,.75) 100%); }
-  #loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
-    background: #070b14; z-index: 50; transition: opacity .5s; letter-spacing: .3em; }
-  #loading .t { font-size: 44px; font-weight: 800; }
-  #loading .s { font-size: 13px; opacity: .7; }
-  #loading .bar { width: 220px; height: 4px; background: rgba(255,255,255,.15); border-radius: 2px; overflow: hidden; }
-  #loading .bar i { display: block; height: 100%; width: 0; background: #d8261b; transition: width .3s; }
-  #langBtn { position: fixed; left: 16px; bottom: 14px; z-index: 40; background: rgba(0,0,0,.55); color: #eee; border: 1px solid #444;
-    border-radius: 6px; padding: 6px 12px; font-size: 12px; letter-spacing: .1em; cursor: pointer; }
-  #langBtn:hover, #frameBtn:hover { border-color: #d8261b; }
-  #frameBtn { position: fixed; left: 16px; bottom: 50px; z-index: 40; background: rgba(0,0,0,.55); color: #eee; border: 1px solid #444;
-    border-radius: 4px; padding: 5px 10px; font: inherit; font-size: 12px; cursor: pointer; }
-  #tutBtn { position: fixed; left: 16px; bottom: 86px; z-index: 40; background: rgba(0,0,0,.55); color: #eee; border: 1px solid #444;
-    border-radius: 4px; padding: 5px 10px; font: inherit; font-size: 12px; cursor: pointer; }
-  #tutBtn:hover { border-color: #d8261b; }
-  /* 選角：左下角按鈕＋選角畫面（自己和對手各選一隻） */
-  /* 畫面質感：暗角＋底片顆粒（蓋在遊戲畫面上、介面文字底下；不擋滑鼠） */
-  #filmfx { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
-  #filmfx .vig { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 50%, rgba(0,0,0,0) 45%, rgba(0,0,0,.85) 100%); }
-  #filmfx .grain { position: absolute; inset: -2px; mix-blend-mode: overlay; background-repeat: repeat; image-rendering: pixelated; background-size: 256px 256px; }
-  #pickBtn { position: fixed; left: 16px; bottom: 122px; z-index: 40; background: rgba(0,0,0,.55); color: #eee; border: 1px solid #444;
-    border-radius: 4px; padding: 5px 10px; font: inherit; font-size: 12px; cursor: pointer; }
-  #pickBtn:hover { border-color: #d8261b; }
-  /* 2026-12-09 輔助瞄準開關（O 鍵同效果）：開的時候框是紅的 */
-  #assistBtn { position: fixed; left: 16px; bottom: 158px; z-index: 40; background: rgba(0,0,0,.55); color: #eee; border: 1px solid #444;
-    border-radius: 4px; padding: 5px 10px; font: inherit; font-size: 12px; cursor: pointer; }
-  #assistBtn.on { border-color: #d8261b; }
-  #pick { display: none; position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.72); align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; }
-  #pick.on { display: flex; }
-  #pick .box { background: #161616; border: 1px solid #333; border-radius: 10px; padding: 20px 22px; width: min(560px, 100%); color: #eee; }
-  #pick .ttl { font-size: 18px; font-weight: 700; letter-spacing: .1em; margin-bottom: 14px; }
-  #pick .lab { font-size: 12px; opacity: .7; margin: 12px 0 6px; }
-  #pick .opts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-  #pick .opts button { background: #262626; color: #eee; border: 1px solid #3a3a3a; border-radius: 6px; padding: 10px 4px; font: inherit; font-size: 13px; cursor: pointer; }
-  #pick .opts button:hover { border-color: #888; }
-  #pick .opts.focus { outline: 1px solid #666; outline-offset: 5px; border-radius: 6px; }
-  #pick .opts[data-side="mode"] { grid-template-columns: repeat(2, 1fr); }
-  #pick .opts button.off { opacity: .35; cursor: not-allowed; }
-  #pick .lab .rdy { color: #d8261b; font-weight: 700; margin-left: .6em; opacity: 1; }
-  #pick .phint { font-size: 12px; opacity: .7; margin-top: 12px; min-height: 1.4em; line-height: 1.5; }
-  #pick .opts button.sel { background: #d8261b; border-color: #d8261b; color: #fff; font-weight: 700; }
-  #pick .acts { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; margin-top: 18px; }
-  #pick .acts button { background: #333; color: #eee; border: 1px solid #444; border-radius: 6px; padding: 8px 14px; font: inherit; font-size: 13px; cursor: pointer; }
-  #pick .acts button.go { background: #d8261b; border-color: #d8261b; color: #fff; font-weight: 700; }
-  
-  /* 教程卡片：畫面上方中央 */
-  #tut { position: fixed; left: 50%; top: 58px; transform: translateX(-50%); z-index: 45; display: none; width: min(460px, 86vw);
-    background: rgba(8,10,16,.78); border: 1px solid #3a3d47; border-radius: 12px; padding: 14px 18px 12px; text-align: center;
-    box-shadow: 0 8px 30px rgba(0,0,0,.45); transition: border-color .2s, box-shadow .2s; }
-  #tut.on { display: block; }
-  #tut.done { border-color: #46c47f; box-shadow: 0 0 0 1px #46c47f, 0 8px 30px rgba(0,0,0,.45); }
-  #tut .tstep { font-size: 11px; letter-spacing: .18em; opacity: .6; }
-  #tut .ttitle { font-size: 20px; font-weight: 700; margin: 4px 0 8px; letter-spacing: .04em; }
-  #tut .tkeys { display: flex; gap: 6px; justify-content: center; align-items: center; flex-wrap: wrap; min-height: 34px; }
-  #tut .tkeys kbd { display: inline-block; min-width: 30px; padding: 5px 9px; font: inherit; font-size: 14px; font-weight: 700; color: #fff;
-    background: rgba(255,255,255,.08); border: 1px solid #8a8d98; border-bottom-width: 3px; border-radius: 7px; }
-  #tut .tkeys kbd.lit { background: #d8261b; border-color: #ff7a6e; }
-  #tut .tkeys span { font-size: 12px; opacity: .7; }
-  #tut .tdesc { font-size: 13px; line-height: 1.6; opacity: .88; margin: 9px 0 10px; }
-  #tut .tbar { height: 4px; background: rgba(255,255,255,.13); border-radius: 2px; overflow: hidden; }
-  #tut .tbar i { display: block; height: 100%; width: 0; background: #d8261b; transition: width .08s linear; }
-  #tut.done .tbar i { background: #46c47f; width: 100% !important; }
-  #tut .tfoot { display: flex; justify-content: space-between; align-items: center; margin-top: 9px; font-size: 11px; }
-  #tut .tok { color: #46c47f; font-weight: 700; letter-spacing: .1em; visibility: hidden; }
-  #tut.done .tok { visibility: visible; }
-  #tutSkip { background: none; color: #bbb; border: 1px solid #555; border-radius: 5px; padding: 3px 9px; font: inherit; font-size: 11px; cursor: pointer; }
-  #tutSkip:hover { color: #fff; border-color: #d8261b; }
-  /* 平台預覽模式（網址加 ?view=platform）：只留平台，其他介面都收起來 */
-  body.viewonly #hud, body.viewonly #timer, body.viewonly #hint, body.viewonly #camRail, body.viewonly #tutBtn, body.viewonly #frameBtn, body.viewonly #pickBtn, body.viewonly #assistBtn,
-  body.viewonly #langBtn, body.viewonly #msg, body.viewonly #vig, body.viewonly #tut, body.viewonly #fps { display: none !important; }
-  #viewHelp { display: none; position: fixed; left: 16px; top: 12px; z-index: 40; font-size: 12px; line-height: 1.8; opacity: .8; }
-  body.viewonly #viewHelp { display: block; }
-  body.charview { background: #fff; }
-  body.charview #grade { display: none; }
-  body.charview #viewHelp { color: #333; opacity: 1; }
-  body.charview #viewHelp a { color: #222; background: rgba(255,255,255,.85); border-color: #c8c8c8; }
-  #viewHelp a, #viewBtn, #charBtn { color: #eee; background: rgba(0,0,0,.55); border: 1px solid #444; border-radius: 4px; padding: 3px 9px; font: inherit; font-size: 11px; text-decoration: none; cursor: pointer; }
-  #viewHelp a:hover, #viewBtn:hover, #charBtn:hover { border-color: #d8261b; }
-  #framesOv { position: fixed; inset: 0; z-index: 90; display: none; background: rgba(4,6,12,.82); padding: 3vh 3vw; }
-  #framesOv.on { display: block; }
-  #framesOv iframe { width: 100%; height: 100%; border: 1px solid #2a3348; border-radius: 10px; background: #070b14; }
-  #framesClose { position: absolute; top: calc(3vh + 12px); right: calc(3vw + 22px); z-index: 2; width: 36px; height: 36px; border-radius: 50%;
-    background: #d8261b; color: #fff; border: 0; font-size: 18px; cursor: pointer; }
-  #fps { position: fixed; right: 16px; bottom: 12px; font: 600 16px/1.4 ui-monospace, monospace; color: #fff; background: rgba(0,0,0,.6); padding: 4px 10px; border-radius: 4px; text-align: right; pointer-events: none; z-index: 50; }   /* 2026-12-07 使用者：幀數要在右下角看得清楚（試玩量效能用） */
-  .card.clashing::after { content: attr(data-clash); display: block; font-size: 12px; letter-spacing: .15em; margin-top: 4px; animation: pulse .25s infinite alternate; }
-  .card .gauge span.pend { animation: pulse .12s infinite alternate; background: #fff; border-color: #fff; }
-  #msg { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
-    font-size: 64px; font-weight: 800; letter-spacing: .1em; pointer-events: none; opacity: 0;
-    transition: opacity .15s; text-shadow: 0 0 20px #000; text-align: center; white-space: pre-line; }
-  #pause { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center;
-    gap: 12px; pointer-events: none; text-shadow: 0 0 12px #000, 0 0 4px #000; }
-  #pause.on { display: flex; }
-  #pause .title { font-size: 56px; font-weight: 800; letter-spacing: .3em; }
-  #pause .sub { font-size: 14px; opacity: .85; }
-  #camRail { position: fixed; left: 16px; top: 50%; transform: translateY(-50%); width: 56px;
-    display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 0;
-    background: rgba(20,20,20,.85); border: 1px solid #333; border-radius: 8px; font-size: 11px; user-select: none; }
-  #camRail .cap { opacity: .7; }
-  #camRail button { width: 32px; height: 26px; background: #333; color: #eee; border: 0; border-radius: 4px;
-    cursor: pointer; font-size: 11px; touch-action: none; }
-  #camRail button:active { background: #d8261b; }
-  #camRail .track { position: relative; width: 8px; height: min(260px, 40vh); background: #333; border-radius: 4px;
-    cursor: ns-resize; touch-action: none; }
-  #camRail .track::before { content: ''; position: absolute; inset: 0 -14px; }
-  #camRail .fill { position: absolute; left: 0; right: 0; bottom: 0; background: #d8261b; border-radius: 4px; }
-  #camRail .thumb { position: absolute; left: 50%; width: 22px; height: 18px; margin-left: -11px; background: #eee;
-    border-radius: 4px; box-shadow: 0 1px 4px rgba(0,0,0,.6); }
-  #camRail .val { font-variant-numeric: tabular-nums; opacity: .85; }
-  #panel { position: fixed; top: 16px; right: 16px; width: 240px; max-height: calc(100% - 32px); overflow-y: auto;
-    background: rgba(20,20,20,.85); border: 1px solid #333; border-radius: 8px; padding: 12px 14px; font-size: 12px; box-sizing: border-box; }
-  #panel h3 { margin: 0 0 8px; font-size: 13px; display: flex; justify-content: space-between; }
-  #keysHelp { font-size: 11px; line-height: 1.75; opacity: .85; margin-bottom: 6px; }
-  #keysHelp b { color: #fff; font-weight: 600; }
-  #panel h4 { margin: 12px 0 4px; font-size: 11px; opacity: .6; font-weight: 500; }
-  #panel button { background: #333; color: #eee; border: 0; border-radius: 4px; padding: 2px 8px; cursor: pointer; font-size: 11px; }
-  .row { margin: 6px 0; }
-  .row label { display: flex; justify-content: space-between; }
-  .row input { width: 100%; accent-color: #d8261b; }
-  .camBtns { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 8px 0 4px; }
-  #panel .camBtns button { padding: 6px 0; font-size: 12px; user-select: none; touch-action: none; }
-  #panel .camBtns button:active { background: #d8261b; }
-  #panel.hidden .body { display: none; }
-  /* 朋友測試版（<body data-build="public">）：藏起開發用的面板、鏡頭軌、FPS；按 H 仍可打開面板 */
-  body[data-build="public"] #panel:not(.open), body[data-build="public"] #camRail { display: none; }
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  #elev { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #000; visibility: hidden; }
+  #imp { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #000; visibility: hidden; }
+  #arr { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: #000; visibility: hidden; }
+  #match { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .5s; z-index: 5; }
 </style>
+</head>
+<body>
+<!-- 開場測試（2026-12-01 使用者）：警告卡（黑底紅字）→ 按任意鍵 → 角色一撞上螢幕左中 → 碎玻璃飛散 → 電梯
+     電梯先用使用者給的 Seedance 寫實版影片（video/elevator_seedance.mp4）：錄好的影片，不會卡 -->
+<!-- 2026-12-08 使用者：反向做法——電梯的光條暗一點（接地下室比較順）。影片不能單改燈 → 播放時套「只壓亮部」曲線：一半以下不動，最亮降到 75%
+     ?elevdim=2 更暗（最亮 63%）、?elevdim=0 原本 -->
+<svg width="0" height="0" style="position:absolute"><filter id="elevHi" color-interpolation-filters="sRGB"><feComponentTransfer>
+  <feFuncR type="table" tableValues="0 0.1 0.2 0.3 0.4 0.5 0.565 0.61 0.655 0.7 0.745"/><feFuncG type="table" tableValues="0 0.1 0.2 0.3 0.4 0.5 0.565 0.61 0.655 0.7 0.745"/><feFuncB type="table" tableValues="0 0.1 0.2 0.3 0.4 0.5 0.565 0.61 0.655 0.7 0.745"/></feComponentTransfer></filter>
+  <filter id="elevHi2" color-interpolation-filters="sRGB"><feComponentTransfer>
+  <feFuncR type="table" tableValues="0 0.1 0.2 0.3 0.38 0.45 0.5 0.54 0.575 0.605 0.63"/><feFuncG type="table" tableValues="0 0.1 0.2 0.3 0.38 0.45 0.5 0.54 0.575 0.605 0.63"/><feFuncB type="table" tableValues="0 0.1 0.2 0.3 0.38 0.45 0.5 0.54 0.575 0.605 0.63"/></feComponentTransfer></filter></svg>
+<video id="elev" src="video/elevator_seedance.mp4" playsinline preload="auto"></video>
+<script>{ const d = new URLSearchParams(location.search).get('elevdim'); if (d !== '0') document.getElementById('elev').style.filter = d === '2' ? 'url(#elevHi2)' : 'url(#elevHi)'; }</script>
+<!-- 2026-12-08 使用者：電梯後接地下室遊戲機。影片最後鏡頭穿過打開的門、約 14.6 秒全黑；地下室也是從全黑開始（之後燈一盞盞通電）
+     → 在全黑那一刻直接切過去，看起來是同一個鏡頭。地下室先在背後載好、停在第 0 秒等（?wait），不會卡 -->
+<iframe id="arr" allow="autoplay; gamepad"></iframe>
+<!-- 2026-12-13 ?select：機台螢幕上選角 → 確定後放大 → 進比賽（沒加就是原本的流程：放大後出現模式選單） -->
+<!-- 2026-12-13 使用者：「這邊選完角色就直接接到遊戲裡」→ 選角流程變成預設（不用再加 ?select）；?menu＝舊的模式選單流程
+     舊連結 index.html?char=…（以前首頁就是比賽）→ 直接轉到比賽頁 -->
+<script>if (new URLSearchParams(location.search).has('char')) location.replace('sumo.html' + location.search);
+  window.SUMO_SELECT = !new URLSearchParams(location.search).has('menu');
+  document.getElementById('arr').src = 'scenes/arrival.html?wait&embed' + (window.SUMO_SELECT ? '&select' : '');
+  // 2026-12-13 使用者：選角時就先載入比賽（兩隻角色以外的東西先載）→ 一打開就在背景開比賽頁（看不見），電梯那十幾秒先載好
+  //   ?prewarm=off：不預先載入（對照用：放大完才換頁，會看到原本的載入畫面）
+  { const q = new URLSearchParams(location.search); if (window.SUMO_SELECT && q.get('prewarm') !== 'off') {
+    const m = document.createElement('iframe'); m.id = 'match'; m.allow = 'autoplay; gamepad; fullscreen'; m.src = 'sumo.html?prewarm'; document.body.appendChild(m); } }</script>
+<!-- 2026-12-08 使用者：遊戲機按 START → 鏡頭推進螢幕同時變黑 → 接撞破螢幕的影片（Runway Aleph 版，壓暗＋交叉淡化） -->
+<!-- 2026-12-08 使用者：去除撞破玻璃影片（原 <video id="imp" src="video/impact_aleph_dark.mp4">） -->
 <script type="importmap">
   { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
                  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
 </script>
-</head>
-<body data-build="public">
-<script>
-// 乾淨截圖模式（給 Runway 當參考圖用）：網址加 ?clean，隱藏比分、量表、按鈕、提示等所有介面，只留遊戲畫面
-if (new URLSearchParams(location.search).has('clean')) document.write('<style>#timer,#hud,#combo,#hint,#msg,#viewHelp,#fps,#langBtn,#frameBtn,#tutBtn,#pickBtn,#assistBtn,#camRail,#panel,#tut,#pause,#tags,#colorPanel{display:none!important}</style>');
-</script>
-<div id="timer">0 － 0</div>
-<div id="hud">
-  <div class="card" id="card0">
-    <div class="name"><i style="background:#e8a07a"></i><span data-i18n="you">你</span></div>
-    <div class="gauge"></div>
-    <div class="wins"></div>
-  </div>
-  <div class="card" id="card1">
-    <div class="name"><i style="background:#5b82c0"></i>CPU</div>
-    <div class="gauge"></div>
-    <div class="wins"></div>
-  </div>
-</div>
-<div id="hint" data-i18n="hint"></div>
-<div id="grade"></div>
-<div id="vig"></div>
-<div id="flash"></div>
-<div id="msg"></div>
-<div id="viewHelp"><b>平台預覽</b><br>左鍵拖曳：旋轉　·　滾輪：縮放　·　右鍵拖曳：平移<br>H：開關調整面板　　<a id="viewBack" href="#">回到遊戲</a></div>
-<div id="fps"></div>
-<button id="langBtn" title="Language / 語言">EN</button>
-<button id="frameBtn" title="T" data-i18n="frameBtn"></button>
-<button id="tutBtn" data-i18n="tutBtn"></button>
-<button id="pickBtn" data-i18n="pickBtn"></button>
-<button id="assistBtn" title="O"></button>
-<div id="pick"><div class="box">
-  <div class="ttl" data-i18n="pickTitle"></div>
-  <div class="lab" data-side="char"></div><div class="opts" data-side="char"></div>
-  <div class="lab" data-side="mode"></div><div class="opts" data-side="mode"></div>
-  <div class="lab" data-side="foe"></div><div class="opts" data-side="foe"></div>
-  <div class="phint"></div>
-  <div class="acts"><button id="pickCancel" data-i18n="pickCancel"></button><button id="pickView" data-i18n="pickView"></button><button id="pickGo" class="go" data-i18n="pickGo"></button></div>
-</div></div>
-<div id="tut">
-  <div class="tstep"></div>
-  <div class="ttitle"></div>
-  <div class="tkeys"></div>
-  <div class="tdesc"></div>
-  <div class="tbar"><i></i></div>
-  <div class="tfoot"><span class="tok" data-i18n="tutOk"></span><button id="tutSkip" data-i18n="tutSkip"></button></div>
-</div>
-<div id="framesOv"><button id="framesClose" title="Esc">✕</button><iframe id="framesFrame" title="Frame Data"></iframe></div>
-<div id="loading"><div class="t">SUMO</div><div class="bar"><i></i></div><div class="s" data-i18n="loading">載入中…</div></div>
-<div id="camRail" title="鏡頭高度：拖動、滾輪或按住 ▲▼（Q / E）">
-  <div class="cap">鏡頭高度</div>
-  <button data-d="1">▲</button>
-  <div class="track"><div class="fill"></div><div class="thumb"></div></div>
-  <button data-d="-1">▼</button>
-  <div class="val" id="camYVal"></div>
-</div>
-<div id="pause">
-  <div class="title" data-i18n="paused">暫停</div>
-  <div class="sub" data-i18n="resume">按 P 或 Esc 繼續</div>
-</div>
-<div id="panel" class="hidden">
-  <h3>調整 <span><button id="viewBtn">平台預覽</button> <button id="charBtn">角色預覽</button> <button id="resetParams">預設值</button></span></h3>
-  <div class="body"><h4 data-i18n="keysTitle"></h4><div id="keysHelp" data-i18n="hintKeys"></div><div id="sliders"></div></div>
-</div>
-
 <script type="module">
-import * as THREE from 'three';
-// 介面文字（中英文）→ ui/i18n.js
-import { tr, getLang, initLang } from './ui/i18n.js';
-initLang(() => { if (typeof renderTut === 'function') renderTut(); });
-import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-// 發光特效的數量（有發光的特效時才開泛光）→ fx/glow.js
-import { glowFx, glowAdd, glowRelease } from './fx/glow.js';
-// 特效：小粒子（煙、火花、衝擊圈），用完回收再用 → fx/particles.js
-import { fx, impactFx, puff, ring, spark, stepFx, bindParticles, initImpactLight } from './fx/particles.js';
-// 汗水：立體水珠＋地上濕點 → fx/sweat.js
-import { bindSweat, stepSweat } from './fx/sweat.js';
-// 汗水噴濺連續圖（Blender 流體模擬）→ fx/splash.js
-import { bindSplash, stepSplash } from './fx/splash.js';
-// 月牙殘影（出招的刀光）→ fx/slash.js
-import { bindSlash, stepSlash, slashWarmExtras } from './fx/slash.js';
-// 控制器（玩家和 CPU 共用）→ game/controller.js
-import { makeController } from './game/controller.js';
-// CPU：電腦對手怎麼想、怎麼出招（用和玩家一樣的控制器） → game/ai.js
-import { ai, updateAI, bindAI } from './game/ai.js';
-// 教學：第一次打開網頁時照著指示把每個動作做一次（可以跳過） → ui/tutorial.js
-import { ROLL_A_LAG, ROLL_A_FROM, TUT_STEPS, beginTutorial, endTutorial, renderTut, stepTutorial, tut, tutWanted, bindTutorial } from './ui/tutorial.js';
-// 第一個鬥士的材質與光：皮膚、帽子、圍兜的著色、凹凸、自己的影子 → fighters/fighter1/look.js
-import { F1U, f1Cavity, f1Env, f1Look, f1ShadowSetup, f1Tex, f1TexReady, renderF1Shadows, syncF1, bindF1Look } from './fighters/fighter1/look.js';
-// 可調參數與比賽規則：物理、量表、招式數值（DEFAULTS＝預設值，P＝目前值，調整面板會改 P） → game/params.js
-import { AIR_COUNTER_V, BEAR_K, BODY_R, CAM_Y_MAX, CAM_Y_MIN, CLASH_NEED, CLASH_STARTUP, CLASH_STOP, CLASH_TIME, CLIMB_DUR, DEFAULTS, EDGE_HOLD, FIN_SNAP, FIN_WIND, GAUGE_COLS, GAUGE_DECAY, GAUGE_MAX, GAUGE_REST, GAUGE_ROWS, GAUGE_STEP, GROUPS, HANG_OFF, INTRO, LEDGE_Y, MAX_FALL, MOVES, OFF_AIR, OFF_FALL, P, PARRY_CPU, PARRY_DMG, PARRY_HOP, PARRY_MISS, PARRY_PEAK, PARRY_PUSH, PARRY_RISE, PARRY_SKIP, PARRY_STUN, PARRY_WIN, ROW_PTS, UNDER, UNDER_ON, VIEW_Q, addDamage, gaugeRow, outOfBounds, sz, bindParams } from './game/params.js';
-// HUD：比賽畫面上的名字卡、量表格子、計時 → ui/hud.js
-import { updateHud, bindHud } from './ui/hud.js';
-import { bindCombo, updateCombo } from './ui/combo.js';
-import { stepCombo } from './game/combo.js';
-import { updateTags, bindTags } from './ui/tags.js';
-import { initColorPanel } from './dev/colorPanel.js';
-import { bindRipple, stepRipple } from './fx/ripple.js';
-// 共用的計時狀態（停格、震動、慢動作、出招序號、掛邊計時）→ game/state.js
-import { S } from './game/state.js';
-// 扛擂台的人：一群人撐著平台，跟著平台傾斜蹲低、吃力、被震到；道服角色版 → match/bearers.js
-import { animateBearers, bearerCorner, bearers, buildBearers, collapseTilt, cornerW, corners, giBear, hurtBearers, joltBearers, loadDone, resetBearers, sinkAt, stepBearers, updateGrip, bindBearers, initBearers } from './match/bearers.js';
-// 輸入：鍵盤、手把 → 玩家的控制器（和 CPU 用同一種控制器）；選單、暫停的按鍵 → game/input.js
-import { human, human2, keys, updateHuman, bindInput } from './game/input.js';
-import { TWO_P } from './game/params.js';   // 2026-12-11 雙人同機模式（?p2=1）
-import { bindRumble } from './game/rumble.js';   // 2026-12-11 手把震動
-// 物理與戰鬥：出招、命中、擊飛、掛邊、平台傾斜、集滿演出（連打對決） → game/combat.js
-import { LEAN_H, QUAKE, STAGE, applyHit, isArmored, isInvuln, ko, land, ledgeClipTime, moveTune, processHits, quake, releaseLedgeVisual, respawn, saved, someoneHanging, startClash, startMove, stepClash, stepMove, stepStage, stepTilt, tilt, tryLedge, vigEl, bindCombat } from './game/combat.js';
-// 身體尺寸 → fighters/_common/body.js
-import { LEG, FOOT_H, UPPER_ARM, FORE_ARM, BODY_Y } from './fighters/_common/body.js';
-// 角色移動：每一步的速度、重力、落地、出界、翻滾、掛邊、身體互相擠開 → game/movement.js
-import { pushApart, stepFighter, turnTo, bindMovement } from './game/movement.js';
-// 出局點陣化：角色一碰到地板（或飛出界），當下的姿勢變成上萬個紅點散開 → fx/koDissolve.js
-import { KOFX, dissolveEnd, ghostStep, koDissolve, stepKoFx, bindKoFx, koPrepare, koWarmPoints } from './fx/koDissolve.js';
-// 預熱：載入畫面還在時，把每個東西（含第一刀、第一次擊倒）先畫一次 → 比賽中不會臨時編譯著色器、上傳貼圖而卡住 → shared/warmup.js
-import { warmUp } from './shared/warmup.js';
-// 鏡頭的共用狀態（轉角、看的高度、窄畫面拉遠）→ match/view.js
-import { V } from './match/view.js';
-// 鏡頭：自動把雙方框在畫面裡、電影感運鏡、事件鏡頭（KO、勝負時切側面遠景） → match/camera.js
-import { camFocus, camImpact, updateCamera, bindCamera } from './match/camera.js';
-// 骨架姿勢：方塊人（和沒有模型時）的走路、出招、受擊、掛邊姿勢 → fighters/_common/pose.js
-import { animateFighter, bindPose } from './fighters/_common/pose.js';
-// 比賽流程：倒數、開打、回合結束、整場勝負、重新開始 → game/match.js
-import { game, msgEl, resetFighter, startMatch, updateGame, bindMatch } from './game/match.js';
-// 暫停畫面、幀數表、鏡頭按鍵、調整面板（滑桿）、鏡頭高度軌 → ui/pause.js
-import { cameraKeys, framesOpen, paused, resize, setPaused, toggleFrames, bindPause, initPause } from './ui/pause.js';
-// 骨架人物：載入 Mixamo 模型與動作、套到選手身上，每格更新姿勢（誇張化、出拳瞄準、看對手、腳步 IK、翹小指） → fighters/_common/model.js
-import { CHAR_MODE, CHAR_SPEC, CONTACT, FOE_MODE, HITANIM, updateModel, bindModel, initModel, PREWARM, PRELOAD, setFighters } from './fighters/_common/model.js';
-// 場景：渲染器、燈光、擂台平台與榻榻米、光之盒、黑色鏡面地板、後製（泛光、畫面質感） → match/arena.js
-import { BOX, CAM_AZIM, FLOOR, FX_GLOW, applyLighting, bloomPass, boxCol, buildLightBox, buildMats, buildSlab, camera, composer, diag, draw, edgeDist, edgeInfo, fill, floorApply, floorFit, fromUV, hemi, heriMat, loadTatami, makeHeriTex, platScreenW, platform, platformVisual, postActive, renderer, rhombus, scene, screenDir, sizeComposer, spot, stepFilmFx, targetPR, toU, toV, updateCamBase } from './match/arena.js';
-// 兩位選手：方塊人身體（模型載入前或沒有模型時用）、每位選手的狀態資料（位置、速度、量表、出招…） → fighters/_common/fighters.js
-import { player, cpu, fighters } from './fighters/_common/fighters.js';
-// 選角畫面：選自己和對手的鬥士，開始比賽或看自己的鬥士 → ui/pick.js
-import { PICK_KEYS, charViewUrl, openPick, pickSel, renderPick, setPickMode } from './ui/pick.js';
-// 預覽模式（開發用）：?view=platform 只看平台、?view=character 只看自己的鬥士 → dev/preview.js
-import { VIEW_MODE, VIEW_ONLY, CHAR_VIEW, charViewSim, initCharView, stepCharCam, stepPlatformView } from './dev/preview.js';
-// 效能：幀數顯示（F 鍵）、卡頓時自動降低解析度 → dev/perf.js
-import { autoRes, fpsEl, fpsStat, stepAutoRes, updateFps } from './dev/perf.js';
-import { paceFence, paceRendered, paceSkip } from './match/pacing.js';
-// 角色 → fighters/（共用的動作資料、各角色會晃的零件）
-import { rigAssets, mirrorClip, lockRoot, findPunches, findRunSpeed, findImpact, SLAM_SRC, buildSlamClip, CC_TO_MIXAMO, retargetCC, PACK_MAGIC, loadAnimPack, makeAnimPack, rigidFace } from './fighters/_common/rig.js';
-import { setupBib, stepBib, useParams as bibParams } from './fighters/fighter1/bib.js';
-import { F_BONE_REF, setupTail, stepTail, attachParts, useParams as tailParams } from './fighters/fighter2/ponytail.js';
-import { setupSkirt, stepSkirt, f2PushVest, useParams as skirtParams } from './fighters/samurai/hakama.js';
-tailParams(P); skirtParams(P); bibParams(P);   // 角色零件用到的調整參數
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-
-bindMatch({ cpu, fighters, fromUV, player, setPaused });
-
-bindBearers({ FLOOR, camera, fill, fromUV, platform, scene, toU, toV, fighters });
-initBearers();
-import('./fx/finisher.js').then(m => { m.bindFinisher({ scene, camera, platform, renderer }); window.__finStep = m.stepFinisher; window.__fin = m; });   // 2026-12-10 12 連擊最後一擊演出
-import('./ui/povCam.js').then(m => { m.initPovCam({ camera, platform, player, CAM_AZIM }); window.__pov = m; });   // 2026-12-09 測試：第一／第三視角（V 切換）
-import('./ui/aimGuide.js').then(m => { m.initAimGuide({ platform, player, fighters, game }); window.__aim = m; });   // 2026-12-09 玩家腳下的方向＋射程扇形（跟輔助瞄準同一個開關）
-import('./fx/debris.js').then(m => { m.initDebris({ scene, platform }); window.__debris = m; });   // 角落重擊／塌陷時底座掉碎屑（2026-12-07）
-
-bindParticles({ FX_GLOW, camera, platform, sz }); initImpactLight();
-bindRipple({ platform });
-bindSweat({ platform, onPlat: (x, z) => rhombus(x, z) < 1, lightCol: boxCol });
-bindSplash({ platform, camera, lightCol: boxCol });
-bindSlash({ platform, FX_GLOW });
-
-
-// =====================================================================
-// 骨架人物（Mixamo）
-//   assets/character.fbx：人物本體（附帶 Body Block 動作）；idle / punch / hit：只有動作。
-//   載入完成前（或載入失敗時）沿用程式組成的方塊人。位移由遊戲物理控制，所以把動作的水平位移鎖住。
-bindHud({ fighters, game, player, cpu });
-bindRumble({ player, cpu });
-bindCombo({ fighters });
-bindTags({ fighters, camera, labelOf: TWO_P ? ((f, i) => (i === 0 ? { text: '1P', color: '#d8382c' } : { text: '2P', color: '#f2f2f2' })) : undefined });
-initColorPanel();
-
-
-
-// =====================================================================
-// 主迴圈（固定 60Hz 遊戲邏輯步長＋畫面內插）
-// =====================================================================
-window.__sumo = { playerMoves() { if (!player.heavy) return MOVES; const o = {}; for (const k in MOVES) { const t = moveTune(player, k), d = MOVES[k]; o[k] = t.su || t.wl ? { ...d, startup: d.startup + t.su, whiff: d.whiff != null ? d.whiff + t.wl : d.whiff } : d; } return o; }, quake, QUAKE, makeAnimPack, tut, beginTutorial, endTutorial, get bloomPass() { return bloomPass; }, retargetCC, rigAssets, HITANIM, applyHit, startClash, player, cpu, P, game, human, ai, tilt, bearers, corners, camera, platform, MOVES, isPaused: () => paused };   // 除錯用
-// 2026-12-07 教授診斷：原本 1/120 步長、畫面直接畫最後一步的結果。60Hz 螢幕一格剛好 2 步，時間戳抖一點點就變成 1 步或 3 步
-//   → 角色每格移動距離忽大忽小（骨架動畫和鏡頭卻是平滑的），看起來一頓一頓。
-//   改成：遊戲邏輯固定 60Hz（之後做 rollback 用格數算）；畫面在「上一步」和「這一步」之間按比例取中間值（內插）
-const STEP = 1 / 60;
-let acc = 0, last = performance.now();
-const INTERP_KEYS = ['x', 'y', 'z', 'yaw'];
-const prevF = fighters.map(() => ({})), realF = fighters.map(() => ({})), prevTilt = {}, realTilt = {};
-function snapPrev() {                      // 每一步開始前記下狀態
-  fighters.forEach((f, i) => { for (const k of INTERP_KEYS) prevF[i][k] = f[k]; });
-  prevTilt.x = tilt.x; prevTilt.y = tilt.y; prevTilt.z = tilt.z;
-}
-snapPrev();
-function applyInterp(alpha) {              // 畫面用：暫時把位置換成兩步之間的值（畫完 restoreReal 換回來，遊戲邏輯不受影響）
-  fighters.forEach((f, i) => {
-    const p = prevF[i], r = realF[i];
-    for (const k of INTERP_KEYS) r[k] = f[k];
-    if (!INTERP_KEYS.every(k => Number.isFinite(p[k]))) return;
-    if (Math.hypot(f.x - p.x, f.y - p.y, f.z - p.z) > 3) return;   // 瞬間移動（重生、開場）不內插
-    f.x = p.x + (f.x - p.x) * alpha; f.y = p.y + (f.y - p.y) * alpha; f.z = p.z + (f.z - p.z) * alpha;
-    let dy = f.yaw - p.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); f.yaw = p.yaw + dy * alpha;
-  });
-  realTilt.x = tilt.x; realTilt.y = tilt.y; realTilt.z = tilt.z;
-  tilt.x = prevTilt.x + (tilt.x - prevTilt.x) * alpha; tilt.y = prevTilt.y + (tilt.y - prevTilt.y) * alpha; tilt.z = prevTilt.z + (tilt.z - prevTilt.z) * alpha;
-}
-function restoreReal() {
-  fighters.forEach((f, i) => { for (const k of INTERP_KEYS) f[k] = realF[i][k]; });
-  tilt.x = realTilt.x; tilt.y = realTilt.y; tilt.z = realTilt.z;
-}
-startMatch();
-
-// 角色模型：開始載入
-bindModel({ CHAR_VIEW, cpu, fighters, platform, player, edgeDist });
-initModel();
-// 2026-12-13 ?prewarm（opening.html?select 在電梯時就在背景開這頁，看不見）：角色以外的東西（程式、擂台、扛擂台的人、神像、動作包）先載好；
-//   選好角色、鏡頭放大完 → 外層傳 set-fighters，這時才讀兩隻角色 → 預熱完傳 match-ready → 外層淡入這頁時傳 match-go 才開打
-const PRE = { set: false, sent: false, ready: false, go: false, warmed: false };
-const toParent = msg => { if (window.parent !== window) window.parent.postMessage(msg, location.origin); };
-if (PREWARM) {
-  document.getElementById('loading').style.display = 'none';   // 露出來的時候已經載好，不需要載入畫面
+  import { runOpening, DRAFT } from './ui/opening.js?v=20261203q';   // 改了 opening.js 就換這個號碼，免得瀏覽器拿舊的快取
+  const ev = document.getElementById('elev'), arr = document.getElementById('arr');
+  // 2026-12-08 使用者：開門到地下室中間的黑盡量縮短
+  //   影片：14.1 秒亮度已剩 4%（門框幾乎看不見）就切，不等到全黑（原 14.6，而且 timeupdate 一秒才報 4 次，實際常拖到 14.8）
+  //   地下室：直接從第 0.6 秒開始（第 0.7 秒第一盞燈通電），跳過開頭 0.6 秒的全黑
+  const CUT = 14.1, ARR_T0 = 0.6;
+  // 2026-12-13 ?select：機台選角確定、鏡頭放大完 → 進比賽（網址由地下室頁給；只接受同一個網站傳來的 sumo.html?char=…&foe=…）
+  //   有預先載入（#match）：放大完 → 叫比賽頁讀兩隻角色 → 讀好、預熱完（match-ready）→ 淡入比賽頁、叫它開打，地下室那頁拿掉（釋放顯示記憶體）
+  //   沒有預先載入：照舊換頁
+  const match = document.getElementById('match'), M = { zoom: false, ready: false, pre: false, url: null, shown: false };
+  const reveal = () => { if (M.shown || !M.zoom || !M.ready) return; M.shown = true;
+    match.contentWindow.postMessage({ sumo: 'match-go' }, location.origin);
+    match.style.opacity = '1'; match.style.pointerEvents = 'auto'; match.focus(); match.contentWindow.focus();
+    history.replaceState(null, '', M.url); };   // 之後重新整理＝直接開這場比賽
   addEventListener('message', e => {
-    if (e.origin !== location.origin || !e.data) return;
-    const d = e.data;
-    if (d.sumo === 'set-fighters' && !PRE.set && CHAR_SPEC[d.char] && CHAR_SPEC[d.foe]) {
-      PRE.set = true; loadDone.t0 = performance.now();
-      history.replaceState(null, '', 'sumo.html?char=' + d.char + '&foe=' + d.foe);   // 之後重新整理、比賽裡換角色都照一般網址
-      pickSel.char = d.char; pickSel.foe = d.foe;
-      setFighters(d.char, d.foe);
-    }
-    if (d.sumo === 'match-go') PRE.go = true;
-  });
-}
-// 2026-12-12 預熱（整合自 Bruno 的 PR #1，shared/warmup.js）：載入畫面拿掉之前，把每個特效在看不到的地方先畫一次，
-//   讓第一刀、第一次打中、第一次擊倒不用在比賽中途編譯著色器、上傳貼圖（本機實測原本卡 0.13～2 秒）
-//   只在載入畫面還蓋著時跑；不動畫格節奏、不動畫質。網址加 ?warm=off 回到不預熱（對照用）
-const WARM_OFF = new URLSearchParams(location.search).get('warm') === 'off';
-// 正式比賽時，載入畫面等擂台底下的神像蓋好才拿掉（loadDone.statues，match/statues.js 蓋好時設 true），預熱才包得到神像；
-//   平台／角色預覽不蓋神像、?bearers 沒有神像 → 照舊不等
-const STATUES_WAIT = !new URLSearchParams(location.search).has('bearers') && !VIEW_ONLY && !CHAR_VIEW;
-if (STATUES_WAIT) loadDone.statues = false;
-async function warmScene() {   // ?prewarm 選角色之前用：warmAll 的前半段，只是還沒有角色
-  puff(0, -50, 0); puff(0, -50, 0, { solid: true }); ring(0, -50, 0);
-  try { await warmUp(renderer, scene, camera, draw, [...await slashWarmExtras(), koWarmPoints()]); } finally { stepFx(99); }
-}
-async function warmAll() {
-  if (PREWARM) await f1TexReady();   // ?prewarm：角色貼圖在背景解碼，等好了再預熱（最多 8 秒）
-  puff(0, -50, 0); puff(0, -50, 0, { solid: true }); ring(0, -50, 0);
-  try {
-    await warmUp(renderer, scene, camera, draw, [...await slashWarmExtras(), koWarmPoints()]);   // 平常的樣子（含每種刀光、擊倒紅點）
-    const back = fighters.map(f => (f.mesh ? koPrepare(f) : () => {}));                         // 再來是擊倒溶解的樣子
-    try { await warmUp(renderer, scene, camera, draw); } finally { back.forEach(b => b()); }
-  } finally { stepFx(99); }
-}
-// 畫格節奏（match/pacing.js）：畫不到螢幕刷新率時，鎖在穩定的「每 k 次刷新畫一格」，避免 16／33／50 ms 混在一起的微卡
-function frame(now) {
-  if (paceSkip(now)) { requestAnimationFrame(frame); return; }   // 這次刷新不畫，等下一次
-  paceRendered(now);
-  frameBody(now);
-  paceFence();                              // 畫完放記號：之後檢查顯示卡做完沒（判斷能不能升一檔）
-  requestAnimationFrame(frame);
-}
-function frameBody(now) {
-  if (PREWARM && !PRE.set) {   // ?prewarm 還沒選角色：不畫、不跑比賽，只讓神像先蓋（地板高度只跟扛擂台的人有關，不用等角色）
-    last = now;
-    if (loadDone.bear && loadDone.mat && STATUES_WAIT) floorFit();
-    const sceneOk = loadDone.bear && loadDone.mat && loadDone.statues !== false;
-    // 角色以外的東西先預熱（擂台、神像、刀光、擊倒粒子：編譯、上傳貼圖）；選好角色後 warmAll 再跑一次，已經做過的會直接跳過，只剩角色本身
-    if (sceneOk && !PRE.warmed && !WARM_OFF) { PRE.warmed = 'busy'; warmScene().catch(err => console.warn('[prewarm] scene warm-up skipped', err)).finally(() => { PRE.warmed = true; }); }
-    if (!PRE.sent && sceneOk && PRELOAD.fighters && (PRE.warmed === true || WARM_OFF)) { PRE.sent = true; toParent({ sumo: 'match-preloaded' }); }
-    return;
-  }
-  stepFilmFx(now);
-  stepAutoRes(now - fpsStat.last, now);
-  updateFps(now);
-  const realDt = Math.min(0.1, (now - last) / 1000);
-  last = now;
-  cameraKeys(realDt);
-  if (!loadDone.shown) {                    // 載入中：先不開始比賽
-    const n = (loadDone.rig ? 1 : 0) + (loadDone.bear ? 1 : 0) + (loadDone.mat ? 1 : 0);
-    document.querySelector('#loading .bar i').style.width = `${15 + n * 28}%`;
-    // 神像要等地板高度算好才蓋：原本地板高度是比賽第一格才算 → 神像一定在載入畫面拿掉之後才出現、貼圖那時才上傳（卡約 0.17 秒）
-    //   改成三樣都載完就先算（floorFit 只算一次，之後比賽每格呼叫都會直接跳過），等神像蓋好再預熱
-    if (n === 3 && STATUES_WAIT) floorFit();
-    const ready = n === 3 && loadDone.statues !== false;
-    if (ready && !loadDone.warm && WARM_OFF) loadDone.warm = true;      // ?warm=off：不預熱（對照用）
-    if (ready && !loadDone.warm) { loadDone.warm = 'busy'; warmAll().catch(err => console.warn('warm-up skipped', err)).finally(() => { loadDone.warm = true; }); }
-    // 40 秒逾時：預熱正在跑的時候不算（預熱中隱藏的東西暫時打開、角色套著擊倒材質，這時開始比賽畫面會錯；預熱的編譯每一輪最多等 10 秒，不會卡住）
-    const loaded = (ready && loadDone.warm === true) || (performance.now() - loadDone.t0 > 40000 && loadDone.warm !== 'busy');
-    if (loaded && PREWARM && !PRE.go) { if (!PRE.ready) { PRE.ready = true; toParent({ sumo: 'match-ready' }); } return; }   // ?prewarm：載好了，等外層說開始才開打
-    if (loaded) {
-      loadDone.shown = true;
-      const el = document.getElementById('loading'); el.style.opacity = 0; setTimeout(() => el.remove(), 600);
-      startMatch();
-      if (CHAR_VIEW) initCharView();
-      if (tutWanted() && !VIEW_ONLY && !CHAR_VIEW && !TWO_P) beginTutorial();      // 第一次打開：先玩教程
-    } else { if (!PREWARM) draw(); return; }   // ?prewarm：這頁還看不到，不用畫（第一次畫角色留給預熱，貼圖那時已經在背景解碼好）
-  }
-  if (VIEW_ONLY) { stepPlatformView(); draw(); return; }
-  if (CHAR_VIEW && paused) setPaused(false);
-  if (paused) { draw(); return; }
-
-  if (!Number.isFinite(S.hitStop)) S.hitStop = 0;
-  if (!Number.isFinite(S.slowT)) S.slowT = 0;
-  let dt = realDt;
-  if (S.slowT > 0) { S.slowT -= realDt; dt *= 0.3; }       // 決勝瞬間慢動作
-  else if (game.state === 'play' && someoneHanging()) { dt *= P.ledgeSlow; S.ledgeClock = 1 / P.ledgeSlow; }   // 有人掛在邊緣：整個遊戲放慢，拉高張力
-  else S.ledgeClock = 1;
-  if (S.hitStop > 0) { S.hitStop -= realDt; stepSweat(realDt * 0.05); stepSplash(realDt * 0.05); } else acc += dt;  // 打擊停格（汗水不完全凍住：用極慢的速度繼續飄）
-  while (acc >= STEP) {
-    snapPrev();
-    const active = game.state === 'play';
-    updateHuman(STEP);
-    if (CHAR_VIEW) { charViewSim(); stepFighter(player, human, STEP, true); charViewSim(); stepFx(STEP); stepSweat(STEP); stepSplash(STEP); stepSlash(STEP); acc -= STEP; continue; }
-    stepBearers(STEP);
-    stepTilt(STEP);
-    if (game.clash && active) stepClash(STEP);               // 連打對決：只有攻擊方能動
-    else {
-      game.clash = null;
-      if (!TWO_P) updateAI(STEP);
-      stepFighter(player, human, STEP, active);
-      stepFighter(cpu, TWO_P ? human2 : ai, STEP, active);   // 雙人模式：第二支手把取代 CPU
-      pushApart(player, cpu);
-      processHits(player, cpu);
-      processHits(cpu, player);
-    }
-    stepCombo(fighters, STEP);               // 連擊計時（停格時不走）
-    stepFx(STEP); stepSweat(STEP); stepSplash(STEP); stepSlash(STEP);
-    acc -= STEP;
-  }
-  for (const f of fighters) {              // 防護：角色的位置或速度壞掉 → 放回平台中央
-    if (![f.x, f.y, f.z, f.vx, f.vy, f.vz, f.yaw].every(Number.isFinite)) { f.x = f.z = f.y = f.vx = f.vz = f.vy = 0; f.yaw = 0; f.ground = true; f.move = null; diag.pos++; }
-  }
-  if (![tilt.x, tilt.z, tilt.y].every(Number.isFinite)) { Object.assign(tilt, { x: 0, z: 0, y: 0, vx: 0, vz: 0, vy: 0 }); diag.pos++; }
-  if (CHAR_VIEW) { platform.rotation.set(0, 0, 0); platform.position.y = 0; animateFighter(player, dt); stepCharCam(); draw(); return; }
-  updateGame(dt);
-  if (tut.active) stepTutorial(realDt);
-  applyInterp(Math.min(1, acc / STEP));   // 以下都是畫面：用兩步之間的位置畫
-  floorFit();
-  platformVisual(dt);
-  animateBearers(dt);
-  window.__debris?.stepDebris(dt);
-  for (const f of fighters) { animateFighter(f, dt); updateGrip(f); }   // 對決中被打的人：動作放慢
-  window.__aim?.stepAimGuide(dt);
-  updateCamera(realDt);
-  window.__pov?.stepPovCam(realDt);
-  window.__finStep?.(realDt);
-  updateHud(); updateCombo(); updateTags(); stepRipple(fighters);
-  draw();
-  restoreReal();
-}
-bindPause({ FLOOR, applyLighting, autoRes, buildLightBox, buildMats, buildSlab, camera, getComposer: () => composer, floorApply, heriMat, loadTatami, makeHeriTex, renderer, sizeComposer, targetPR, updateCamBase });
-initPause();
-requestAnimationFrame(frame);
-// 搬出去的模組要用的東西：全部宣告完之後一次傳進去（第一格畫面之前）
-bindAI({ BODY_R, P, PARRY_CPU, PARRY_SKIP, TUT_STEPS, cornerW, corners, cpu, edgeDist, edgeInfo, game, gaugeRow, isInvuln, rhombus, sz, tut });
-bindTutorial({ CLASH_NEED, ROW_PTS, cpu, edgeDist, fromUV, game, human, keys, player, resetFighter, startMatch, toU });
-bindF1Look({ P, fighters, renderer, spot });
-bindParams({ edgeDist });
-bindBearers({ STAGE, game, tilt });   // 這三個在後面才宣告
-// 擂台底下的四尊大神像（會跟著擂台蹲／跪）、地板降到 12 公尺 → match/statues.js（正式版預設；網址加 ?bearers 換回扛擂台的人）
-if (!new URLSearchParams(location.search).has('bearers')) import('./match/statues.js').then(m => m.initStatues({ FLOOR, floorApply, scene, fromUV, platform })).catch(e => { console.warn('[statues] import fail', e); loadDone.statues = true; });
-bindInput({ PICK_KEYS, fpsEl, framesOpen, game, openPick, isPaused: () => paused, pickSel, renderPick, setPickMode, screenDir, setPaused, startMatch, toggleFrames });
-bindCombat({ BOX, CONTACT, boxCol, camFocus, camImpact, getCamYaw: () => V.camYaw, camera, diag, edgeDist, edgeInfo, fighters, fill, game, hemi, player, rhombus, scene, spot, koDissolve, pushApart, stepFighter, turnTo });
-bindMovement({ game, rhombus });
-bindKoFx({ fighters, platform, renderer, scene });
-bindCamera({ CAM_AZIM, camera, diag, edgeDist, fighters, game, platScreenW, platform, rhombus, scene, toU });
-bindPose({ edgeDist, updateModel });
+    if (e.origin !== location.origin || !e.data) return; const d = e.data;
+    if (d.sumo === 'start-match' && typeof d.url === 'string') { const mm = d.url.match(/^sumo\.html\?char=(fighter\d)&foe=(fighter\d)$/); if (!mm) return;
+      if (!match) { location.href = d.url; return; }
+      M.url = d.url; M.zoom = true; M.t = performance.now();
+      // 放大完畫面已經全黑：地下室那頁（還在一直畫 3D）和電梯影片馬上拿掉，不跟比賽搶資源；
+      //   原本等比賽淡入後才拿掉，拆掉的那一下卡約 1 秒，剛好落在開場動畫裡
+      arr.remove(); ev.remove();
+      match.contentWindow.postMessage({ sumo: 'set-fighters', char: mm[1], foe: mm[2] }, location.origin);
+      setTimeout(() => { if (!M.shown) location.href = d.url; }, 50000);   // 保險：比賽頁 50 秒都沒好 → 照舊換頁
+      reveal(); }
+    if (match && e.source === match.contentWindow) {
+      if (d.sumo === 'match-preloaded') { M.pre = true; M.preT = performance.now(); }
+      if (d.sumo === 'match-ready') { M.ready = true; M.readyT = performance.now(); reveal(); } } });
+  window.__open = M;
+  let cut = false;
+  const toArrival = () => { if (cut) return; cut = true;
+    arr.style.visibility = 'visible'; ev.style.visibility = 'hidden'; ev.pause();
+    arr.contentWindow.postMessage({ sumo: 'arrival-start', t: ARR_T0 }, '*'); arr.focus(); };
+  // 每一格都檢查（requestVideoFrameCallback），切點準到一格；不支援的瀏覽器退回 timeupdate
+  if (ev.requestVideoFrameCallback) { const chk = (_, m) => { if (m.mediaTime >= CUT) toArrival(); else ev.requestVideoFrameCallback(chk); }; ev.requestVideoFrameCallback(chk); }
+  ev.addEventListener('timeupdate', () => { if (ev.currentTime >= CUT) toArrival(); });
+  ev.addEventListener('ended', toArrival);
+  // ?draft：撞擊草稿（給 Runway 的底稿），右上角有調整面板，播完不接電梯
+  const panel = DRAFT ? (await import('./dev/impactPanel.js?v=7')).initImpactPanel() : null;
+  const ARR_TEST = new URLSearchParams(location.search).has('elevator');
+  // ?arcade：跳過警告卡和電梯，直接從走到遊戲機開始（測試用）；有預先載入時先等比賽頁把角色以外的東西載好，走路才不會卡
+  const ARC = new URLSearchParams(location.search).has('arcade');
+  if (ARC) { const go = () => { if (arr.contentWindow && arr.contentWindow.__arr && (!match || M.pre)) toArrival(); else setTimeout(go, 100); }; go(); }
+  if (!ARR_TEST && !ARC) runOpening({ onDone: (black) => {
+    if (panel) return panel.done();
+    ev.style.visibility = 'visible'; ev.currentTime = 0; ev.play().catch(() => {});
+    black.style.transition = 'opacity .4s'; black.style.opacity = '0'; setTimeout(() => black.remove(), 500);
+  } });
+  // 地下室推進到全黑（arcade-enter）→ 切到撞破螢幕影片；影片從黑開始、最後也是黑，接縫看不出來
+  const imp = null;   // 2026-12-08 已去除
+  if (imp) addEventListener('message', e => { if (!e.data || e.data.sumo !== 'arcade-enter') return;
+    imp.style.visibility = 'visible'; arr.style.visibility = 'hidden'; imp.currentTime = 0;
+    imp.play().catch(() => { imp.muted = true; imp.play().catch(() => {}); }); });
+  addEventListener('keydown', e => { if ((e.key === 'r' || e.key === 'R') && ev.style.visibility === 'visible') location.reload(); });
+  // ?elevator：跳過警告卡和撞碎螢幕，只播電梯 → 地下室遊戲機
+  if (ARR_TEST) { ev.style.visibility = 'visible'; ev.muted = true; ev.play().catch(() => {}); }   // 2026-12-08 使用者：只看「電梯 → 地下室遊戲機」，從電梯第 0 秒開始
 </script>
 </body>
 </html>
