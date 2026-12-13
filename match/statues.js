@@ -6,7 +6,7 @@
 //   參數：?statues=12（地板深度，預設 12）  ?bearers（不用神像、換回扛擂台的人）  &sk=0.7（往中心縮：1 = 站在邊的正中間底下）  &ssat=0.4（顏色飽和度：1 = 原本的銅綠、0 = 全灰）  &prim（基本形狀版）  &box（方塊）
 import * as THREE from 'three';
 import { P, UNDER } from '../game/params.js';
-import { setBearersVisible } from './bearers.js';
+import { setBearersVisible, loadDone } from './bearers.js';
 import { PV_SUPPORT } from './arena.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
@@ -241,6 +241,7 @@ export function initStatues({ FLOOR, floorApply, scene, fromUV, platform }) {
         PV_SUPPORT.pts = pts;
       }
       console.log('[statues] floor', FLOOR.y, 'height', h.toFixed(2), 'inset', K, model ? 'model' : 'primitive', rigs[0] ? 'maxDrop ' + rigs[0].maxDrop.toFixed(2) : '');
+      loadDone.statues = true;                                 // 2026-12-12：神像蓋好了 → 載入畫面才拿掉、先預熱（不然神像貼圖在比賽開始後才第一次上傳，卡約 0.17 秒）
     }
     if (rigs.length) {
       platform.updateMatrixWorld(true);

@@ -17,9 +17,18 @@ const _sd = new THREE.Vector3();
 // 影子投影方向（擂台座標）：跟擂台頂燈一樣直直往下 → 刀光正下方的地板變暗（像角色腳下的影子）
 //   試過沿鏡頭視線投影：影子剛好藏在刀光背後，幾乎看不到
 function shadowDir() { return _sd.set(0, -1, 0); }
+let vfxReady = null;                                               // 刀光素材載入中的 promise（預熱等同一個，不重複下載）
 export function bindSlash(o) {
   ({ platform } = o); FX_GLOW = o.FX_GLOW ?? FX_GLOW;
-  if (VFX) loadSlashVfx().then(a => { vfxAssets = a; });
+  if (VFX) vfxReady = loadSlashVfx().then(a => (vfxAssets = a));
+}
+// 2026-12-12（Bruno PR #1）預熱（shared/warmup.js）：每種刀光外觀各做一份，載入時畫一次 → 第一刀不用臨時編譯著色器、上傳貼圖
+//   外觀照 SLASH_BUILD 自動列出（鬥士一、二、三都包含，之後新增的鬥士也會自動算進去）
+export async function slashWarmExtras() {
+  if (!VFX) return [];
+  vfxAssets = await (vfxReady ?? loadSlashVfx());
+  const looks = [{}, ...Object.values(SLASH_BUILD).filter(b => b.opt && VFX === 'light').map(b => b.opt)];
+  return looks.flatMap(o => { const fx = new SlashVfx(vfxAssets, { preset: VFX, seed: 1, ring: true, arc: 170, thick: 1, ...o }); return [fx.group, fx.shadowGroup].filter(Boolean); });
 }
 
 // 共用的格子：u 沿著弧（0 起點 → 1 終點）、v 橫跨寬度（0 內緣 → 1 外緣）；真正的形狀在著色器裡算
@@ -162,7 +171,7 @@ export function stepSlash(dt) {
     const p = vlive[i]; p.t += dt;
     if (p.t < p.follow) vfxPlace(p);
     p.fx.syncShadow(0.02, shadowDir());                             // 地板影子：沿視線投到擂台面（角色站地上時 y = 0）
-    if (!p.fx.update(p.t, performance.now() / 1000)) { platform.remove(p.fx.group); if (p.fx.shadowGroup) platform.remove(p.fx.shadowGroup); vlive.splice(i, 1); if (VFX !== 'blur') glowRelease(); }
+    if (!p.fx.update(p.t, performance.now() / 1000)) { platform.remove(p.fx.group); if (p.fx.shadowGroup) platform.remove(p.fx.shadowGroup); p.fx.dispose(); vlive.splice(i, 1); if (VFX !== 'blur') glowRelease(); }
   }
   for (let i = live.length - 1; i >= 0; i--) {
     const p = live[i], U = p.m.material.uniforms;

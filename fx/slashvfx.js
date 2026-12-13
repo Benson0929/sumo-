@@ -542,6 +542,13 @@ export class SlashVfx {
   setBg(rgbLinear) { this.mainMat.uniforms.uBg.value.set(...rgbLinear); }
   // 模糊版：給「不含刀光的畫面副本」（線性色 render target 的 texture）和它的像素大小
   setScene(tex, w, h) { this.sceneU.tScene.value = tex; this.sceneU.uRes.value.set(w, h); }
+  // 2026-12-12（Bruno PR #1，改過）：刀光結束時釋放這道刀光自己做的形狀（光點、煙；原本每出一招就多一份、永遠不釋放）
+  //   主體弧形不釋放：ringGeometry 有快取，同形狀的刀光共用同一份（釋放會害還在播的刀光重新上傳）
+  //   材質也不釋放：留著，著色器才會一直保持編譯好，下一刀不用重編
+  dispose() {
+    this.spark?.geometry.dispose();
+    if (this.smoke) { this.smoke.geometry.dispose(); this.smoke.dispose(); }
+  }
 
   place(pos = [0, 1, 0], euler = [0, 0, 0], scale = 1) { unityTRS(pos, euler, scale, this.group.matrix); this.group.matrixWorldNeedsUpdate = true; }
 

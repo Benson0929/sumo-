@@ -243,7 +243,7 @@ import { bindSweat, stepSweat } from './fx/sweat.js';
 // 汗水噴濺連續圖（Blender 流體模擬）→ fx/splash.js
 import { bindSplash, stepSplash } from './fx/splash.js';
 // 月牙殘影（出招的刀光）→ fx/slash.js
-import { bindSlash, stepSlash } from './fx/slash.js';
+import { bindSlash, stepSlash, slashWarmExtras } from './fx/slash.js';
 // 控制器（玩家和 CPU 共用）→ game/controller.js
 import { makeController } from './game/controller.js';
 // CPU：電腦對手怎麼想、怎麼出招（用和玩家一樣的控制器） → game/ai.js
@@ -276,7 +276,9 @@ import { LEG, FOOT_H, UPPER_ARM, FORE_ARM, BODY_Y } from './fighters/_common/bod
 // 角色移動：每一步的速度、重力、落地、出界、翻滾、掛邊、身體互相擠開 → game/movement.js
 import { pushApart, stepFighter, turnTo, bindMovement } from './game/movement.js';
 // 出局點陣化：角色一碰到地板（或飛出界），當下的姿勢變成上萬個紅點散開 → fx/koDissolve.js
-import { KOFX, dissolveEnd, ghostStep, koDissolve, stepKoFx, bindKoFx } from './fx/koDissolve.js';
+import { KOFX, dissolveEnd, ghostStep, koDissolve, stepKoFx, bindKoFx, koPrepare, koWarmPoints } from './fx/koDissolve.js';
+// 預熱：載入畫面還在時，把每個東西（含第一刀、第一次擊倒）先畫一次 → 比賽中不會臨時編譯著色器、上傳貼圖而卡住 → shared/warmup.js
+import { warmUp } from './shared/warmup.js';
 // 鏡頭的共用狀態（轉角、看的高度、窄畫面拉遠）→ match/view.js
 import { V } from './match/view.js';
 // 鏡頭：自動把雙方框在畫面裡、電影感運鏡、事件鏡頭（KO、勝負時切側面遠景） → match/camera.js
@@ -377,6 +379,22 @@ startMatch();
 // 角色模型：開始載入
 bindModel({ CHAR_VIEW, cpu, fighters, platform, player, edgeDist });
 initModel();
+// 2026-12-12 預熱（整合自 Bruno 的 PR #1，shared/warmup.js）：載入畫面拿掉之前，把每個特效在看不到的地方先畫一次，
+//   讓第一刀、第一次打中、第一次擊倒不用在比賽中途編譯著色器、上傳貼圖（本機實測原本卡 0.13～2 秒）
+//   只在載入畫面還蓋著時跑；不動畫格節奏、不動畫質。網址加 ?warm=off 回到不預熱（對照用）
+const WARM_OFF = new URLSearchParams(location.search).get('warm') === 'off';
+// 正式比賽時，載入畫面等擂台底下的神像蓋好才拿掉（loadDone.statues，match/statues.js 蓋好時設 true），預熱才包得到神像；
+//   平台／角色預覽不蓋神像、?bearers 沒有神像 → 照舊不等
+const STATUES_WAIT = !new URLSearchParams(location.search).has('bearers') && !VIEW_ONLY && !CHAR_VIEW;
+if (STATUES_WAIT) loadDone.statues = false;
+async function warmAll() {
+  puff(0, -50, 0); puff(0, -50, 0, { solid: true }); ring(0, -50, 0);
+  try {
+    await warmUp(renderer, scene, camera, draw, [...await slashWarmExtras(), koWarmPoints()]);   // 平常的樣子（含每種刀光、擊倒紅點）
+    const back = fighters.map(f => (f.mesh ? koPrepare(f) : () => {}));                         // 再來是擊倒溶解的樣子
+    try { await warmUp(renderer, scene, camera, draw); } finally { back.forEach(b => b()); }
+  } finally { stepFx(99); }
+}
 // 畫格節奏（match/pacing.js）：畫不到螢幕刷新率時，鎖在穩定的「每 k 次刷新畫一格」，避免 16／33／50 ms 混在一起的微卡
 function frame(now) {
   if (paceSkip(now)) { requestAnimationFrame(frame); return; }   // 這次刷新不畫，等下一次
@@ -395,7 +413,14 @@ function frameBody(now) {
   if (!loadDone.shown) {                    // 載入中：先不開始比賽
     const n = (loadDone.rig ? 1 : 0) + (loadDone.bear ? 1 : 0) + (loadDone.mat ? 1 : 0);
     document.querySelector('#loading .bar i').style.width = `${15 + n * 28}%`;
-    if (n === 3 || performance.now() - loadDone.t0 > 40000) {
+    // 神像要等地板高度算好才蓋：原本地板高度是比賽第一格才算 → 神像一定在載入畫面拿掉之後才出現、貼圖那時才上傳（卡約 0.17 秒）
+    //   改成三樣都載完就先算（floorFit 只算一次，之後比賽每格呼叫都會直接跳過），等神像蓋好再預熱
+    if (n === 3 && STATUES_WAIT) floorFit();
+    const ready = n === 3 && loadDone.statues !== false;
+    if (ready && !loadDone.warm && WARM_OFF) loadDone.warm = true;      // ?warm=off：不預熱（對照用）
+    if (ready && !loadDone.warm) { loadDone.warm = 'busy'; warmAll().catch(err => console.warn('warm-up skipped', err)).finally(() => { loadDone.warm = true; }); }
+    // 40 秒逾時：預熱正在跑的時候不算（預熱中隱藏的東西暫時打開、角色套著擊倒材質，這時開始比賽畫面會錯；預熱的編譯每一輪最多等 10 秒，不會卡住）
+    if ((ready && loadDone.warm === true) || (performance.now() - loadDone.t0 > 40000 && loadDone.warm !== 'busy')) {
       loadDone.shown = true;
       const el = document.getElementById('loading'); el.style.opacity = 0; setTimeout(() => el.remove(), 600);
       startMatch();
@@ -466,7 +491,7 @@ bindF1Look({ P, fighters, renderer, spot });
 bindParams({ edgeDist });
 bindBearers({ STAGE, game, tilt });   // 這三個在後面才宣告
 // 擂台底下的四尊大神像（會跟著擂台蹲／跪）、地板降到 12 公尺 → match/statues.js（正式版預設；網址加 ?bearers 換回扛擂台的人）
-if (!new URLSearchParams(location.search).has('bearers')) import('./match/statues.js').then(m => m.initStatues({ FLOOR, floorApply, scene, fromUV, platform }));
+if (!new URLSearchParams(location.search).has('bearers')) import('./match/statues.js').then(m => m.initStatues({ FLOOR, floorApply, scene, fromUV, platform })).catch(e => { console.warn('[statues] import fail', e); loadDone.statues = true; });
 bindInput({ PICK_KEYS, fpsEl, framesOpen, game, openPick, isPaused: () => paused, pickSel, renderPick, setPickMode, screenDir, setPaused, startMatch, toggleFrames });
 bindCombat({ BOX, CONTACT, boxCol, camFocus, camImpact, getCamYaw: () => V.camYaw, camera, diag, edgeDist, edgeInfo, fighters, fill, game, hemi, player, rhombus, scene, spot, koDissolve, pushApart, stepFighter, turnTo });
 bindMovement({ game, rhombus });

@@ -70,6 +70,59 @@ export function dissolveEnd(f) {
   for (const [m, orig] of d.saved) { const r = m.material; (Array.isArray(r) ? r : [r]).forEach(x => x.dispose()); m.material = orig; }
   f.dis = null; f.ghost = 0; f.mesh.visible = false;
 }
+// The KO's red points (moved here unchanged from koDissolve, so the warm-up can make one at load)
+function koPointsMaterial(floorY) {
+  return new THREE.ShaderMaterial({
+    uniforms: { uT: { value: 0 }, uDur: { value: P.koFxTime }, uFloor: { value: floorY + 0.03 }, uPx: { value: renderer.getPixelRatio() } },
+    vertexShader: `
+      attribute vec3 aVel; attribute vec3 aSeed;
+      uniform float uT, uDur, uFloor, uPx;
+      varying float vA; varying vec3 vC;
+      void main() {
+        float s = aSeed.x, d = aSeed.z;
+        float t = max(0.0, uT - d);                         // 離開身體之前：跟著身體的動作走（位置每格由 CPU 更新）
+        float k = t * t / (t + 0.55);                       // 滑順地起步，之後持續往外飄
+        vec3 p = position + aVel * k * 0.55;
+        p.y += t * t * 0.22;
+        p += vec3(sin(uT * 2.1 + s * 40.0), sin(uT * 1.7 + s * 23.0), cos(uT * 1.9 + s * 31.0)) * 0.08 * k;
+        if (p.y < uFloor) { p.y = uFloor; }
+        float life = clamp(uT / uDur, 0.0, 1.0);
+        float twinkle = 0.55 + 0.45 * sin(uT * (9.0 + s * 18.0) + s * 60.0);
+        vA = (1.0 - smoothstep(0.5, 1.0, life)) * mix(1.0, twinkle, smoothstep(0.0, 0.6, t));
+        vec3 deep = vec3(0.55, 0.02, 0.02), hot = vec3(1.0, 0.16, 0.08), white = vec3(1.0, 0.75, 0.68);
+        vC = mix(deep, hot, s * s) * (1.05 - 0.45 * life);
+        if (s > 0.985) vC = white * 1.6 * (1.0 - life);
+        vec4 mv = modelViewMatrix * vec4(p, 1.0);
+        float sz = (0.02 + 0.035 * fract(s * 7.13)) * (1.0 - 0.4 * life);
+        gl_PointSize = clamp(sz * uPx * 900.0 / -mv.z, 1.0, 7.0);
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `
+      varying float vA; varying vec3 vC;
+      void main() {
+        vec2 c = gl_PointCoord - 0.5; float r = length(c);
+        float a = smoothstep(0.5, 0.0, r); a *= a;
+        if (a * vA < 0.003) discard;
+        gl_FragColor = vec4(vC * a * vA, 1.0);
+      }`,
+    transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false,
+  });
+}
+// Warm-up (shared/warmup.js): the KO compiles its own shaders the first time it happens, mid-match. At load, put the
+// dissolving copies on the fighter for the hidden frame and make one set of red points. The copies are kept, never
+// disposed, so every later KO finds its shaders ready. koPrepare returns a function that puts the normal materials back.
+const KEEP = [];
+export function koPrepare(f) {
+  const meshes = []; f.mesh.traverse(o => { if (o.isSkinnedMesh) meshes.push(o); });
+  if (!meshes.length) f.mesh.traverse(o => { if (o.isMesh && o.geometry && o.geometry.attributes.position) meshes.push(o); });
+  dissolveStart(f, meshes, 0, 1, 1); const d = f.dis; f.dis = null;
+  return () => { for (const [m, orig] of d.saved) { KEEP.push(m.material); m.material = orig; } };
+}
+export function koWarmPoints() {
+  const g = new THREE.BufferGeometry();
+  for (const n of ["position", "aVel", "aSeed"]) g.setAttribute(n, new THREE.BufferAttribute(new Float32Array(3), 3));
+  return new THREE.Points(g, koPointsMaterial(0));
+}
 export function koDissolve(f) {
   const meshes = [];
   f.mesh.updateMatrixWorld(true);
@@ -124,41 +177,7 @@ export function koDissolve(f) {
   g.setAttribute('aVel', new THREE.BufferAttribute(vel, 3));
   g.setAttribute('aSeed', new THREE.BufferAttribute(seed, 3));
   const floorY = window.__FLOOR && window.__FLOOR.fit && window.__FLOOR.group.visible ? window.__FLOOR.y : -1e4;
-  const mat = new THREE.ShaderMaterial({
-    uniforms: { uT: { value: 0 }, uDur: { value: P.koFxTime }, uFloor: { value: floorY + 0.03 }, uPx: { value: renderer.getPixelRatio() } },
-    vertexShader: `
-      attribute vec3 aVel; attribute vec3 aSeed;
-      uniform float uT, uDur, uFloor, uPx;
-      varying float vA; varying vec3 vC;
-      void main() {
-        float s = aSeed.x, d = aSeed.z;
-        float t = max(0.0, uT - d);                         // 離開身體之前：跟著身體的動作走（位置每格由 CPU 更新）
-        float k = t * t / (t + 0.55);                       // 滑順地起步，之後持續往外飄
-        vec3 p = position + aVel * k * 0.55;
-        p.y += t * t * 0.22;
-        p += vec3(sin(uT * 2.1 + s * 40.0), sin(uT * 1.7 + s * 23.0), cos(uT * 1.9 + s * 31.0)) * 0.08 * k;
-        if (p.y < uFloor) { p.y = uFloor; }
-        float life = clamp(uT / uDur, 0.0, 1.0);
-        float twinkle = 0.55 + 0.45 * sin(uT * (9.0 + s * 18.0) + s * 60.0);
-        vA = (1.0 - smoothstep(0.5, 1.0, life)) * mix(1.0, twinkle, smoothstep(0.0, 0.6, t));
-        vec3 deep = vec3(0.55, 0.02, 0.02), hot = vec3(1.0, 0.16, 0.08), white = vec3(1.0, 0.75, 0.68);
-        vC = mix(deep, hot, s * s) * (1.05 - 0.45 * life);
-        if (s > 0.985) vC = white * 1.6 * (1.0 - life);
-        vec4 mv = modelViewMatrix * vec4(p, 1.0);
-        float sz = (0.02 + 0.035 * fract(s * 7.13)) * (1.0 - 0.4 * life);
-        gl_PointSize = clamp(sz * uPx * 900.0 / -mv.z, 1.0, 7.0);
-        gl_Position = projectionMatrix * mv;
-      }`,
-    fragmentShader: `
-      varying float vA; varying vec3 vC;
-      void main() {
-        vec2 c = gl_PointCoord - 0.5; float r = length(c);
-        float a = smoothstep(0.5, 0.0, r); a *= a;
-        if (a * vA < 0.003) discard;
-        gl_FragColor = vec4(vC * a * vA, 1.0);
-      }`,
-    transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false,
-  });
+  const mat = koPointsMaterial(floorY);
   const pts = new THREE.Points(g, mat); pts.frustumCulled = false; pts.renderOrder = 6;
   scene.add(pts);
   KOFX.push({ pts, t0: performance.now() / 1000 + Math.max(0, S.hitStop), f, bone, boneOf, off, rel: seed.slice(), N, lastV: new THREE.Vector3() });
