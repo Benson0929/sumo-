@@ -117,7 +117,7 @@ export const CHAR_SPEC = { fighter1: { file: 'fighter1v2', size: 2.05 / 1.85, he
   //   招式先借 BULK（heavy：BULK 那套動作、走路稍慢、BULK 的刀光體型；使用者「借 bulk」）；選角亮相也先借 BULK 的戰吼
   //   身上藍色顏料在每次攻擊出手時發光（fighters/fighter5/stripes.js）
   fighter5: { file: 'fighter8', size: 1.85 / 1.85, heavy: true,   // 2026-12-13 使用者：175 → 185 公分
-              pick: 'f1pick', handsStill: true, slash: 'f5',   // slash：刀光＝藍紋發光的藍（fx/slashvfx.js SLASH_BUILD.f5）
+              pick: 'f5crouch', pickIntro: { clip: 'f5crouch' }, pickSeq: [{ clip: 'f5bounce' }], pickYaw: -20, pickWrist: { twist: 40 }, pickGlow: 2, handsStill: true, slash: 'f5',   // 選角（2026-12-13 使用者「接在一起作為 azra 的開場動畫」）：蹲著站起來一次 → 彈跳備戰一直循環   // slash：刀光＝藍紋發光的藍（fx/slashvfx.js SLASH_BUILD.f5）
     ring: { file: 'assets/fighter8/ring.glb', height: 1.85 },   // 背後懸空的青銅圓環（fighters/fighter5/ring.js）
     fistMesh: !/fist=off/.test(location.search),   // 握拳：載入時把手的網格捏成拳頭（fighters/fighter5/fist.js；?fist=off 對照原本的手）
   },   // handsStill：手指不動（Mixamo 手指骨綁錯，見下面 handsStill 說明）
@@ -126,7 +126,7 @@ export const CHAR_SPEC = { fighter1: { file: 'fighter1v2', size: 2.05 / 1.85, he
   // 鬥士二 RYZEN（2026-12-12 使用者）：綁髮髻＋長馬尾的年輕武者、無袖灰紫和服、超寬燈籠褲（Tripo → Mixamo，模型檔 fighter7，材質名 F9_0）；總高 178 公分、頭 0.95 倍
   //   招式：先沿用踢腿組（KICKER_KIT，跟 KAI 一樣），他自己的跑步、L、跳 L、第 12 下接好後逐項換掉；J 還沒給
   //   取代下面的舊鬥士二（髒辮），舊的改名 fighter2old 留著
-  fighter2: { file: 'fighter7', size: 1.78 / 1.85, headScale: 0.95, slash: 'f2', pick: 'f2npick', ...KICKER_KIT,   // 2026-12-12 使用者：身高 185 → 178、頭 90% → 95%
+  fighter2: { file: 'fighter7', size: 1.78 / 1.85, headScale: 0.95, slash: 'f2', pick: 'f2ndismiss', pickSeq: [{ clip: 'f2ndismiss' }, { clip: 'f2ncatwalk' }],   /* 選角（2026-12-13 使用者「接在一起作為 ryzen 的開場動畫」）：揮手不屑 → 伸展台扭身，整套循環 */ ...KICKER_KIT,   // 2026-12-12 使用者：身高 185 → 178、頭 90% → 95%
     // 第 12 下：Armada（2.67 秒）—— 往前一步（0.35）→ 轉身背對、左腳開始抬（cock 0.92）→ 左腳在高處橫掃一大圈（1.10 經過正前方時在對手頭上 1 公尺）
     //   → 往下掃到頭肩高度（hit 1.18）；finAim：整個人轉 -0.7（約 -40°），讓往下掃的那一格正好在正前方、腳尖打在對手頭的位置（2026-12-12 量測）
     //   打中後收招播 1.15 秒（蹲低再轉一圈、站穩在 2.25 秒）；跳＋L：Martelo do Chão（時間點見 F2N_SLAM_SRC）
@@ -157,14 +157,14 @@ export const CHAR_SPEC = { fighter1: { file: 'fighter1v2', size: 2.05 / 1.85, he
     jabs: { jab1: 'f2zatk', jab2: ['f2zatk', 'mirror'], jab3: 'f2zkick', strong: 'f2zpunch' },
     win: { strong: { start: 0.8, charge: 1.25, lead: 0.02 } } },   // L：從 0.8 秒開始往後拉，蓄力停在右手拉到最後、身體蹲最低（1.25 秒）；放開直接接到出拳打到（1.55 秒）   // J：Zombie Attack 左右各一下，第三段 Zombie Kicking；L：Zombie Punching
   // 鬥士三（2026-12-12 使用者）：橘色刺蝟頭、金墨鏡、SUMO77 短褲疊超寬牛仔褲（Tripo → Mixamo，模型檔 fighter5，材質名 F6_0）；總高 180 公分（含頭髮）；踢腿組＋金色刀光（slash 'f3' = 鬥士二改紫色前的亮黃金）
-  fighter3: { file: 'fighter5', size: 1.68 / 1.85, slash: 'f3', pick: 'f3pick', pickLen: 4,   // pickLen：亮相只播 4 秒就接站姿（2026-12-13 使用者「只想讓他跳舞 4 秒」；街舞原本 11.6 秒）
+  fighter3: { file: 'fighter5', size: 1.68 / 1.85, slash: 'f3', pick: 'f3dance', pickSeq: [{ clip: 'f3dance' }],   // 2026-12-13 使用者：「kai 選角動畫改成這個跳舞，跳完就重新循環，她的選角就是一直跳舞」（原本 f3pick 只跳 4 秒接站姿）
   ...KICKER_KIT,   // KAI：總高 168 公分（2026-12-12 使用者「他只有 168」；原本 180）
     run: { ...KICKER_KIT.run, cadence: 0.65 }, jabLeg: { jab1: { amp: 0, cap: 1.15, clear: 0.24 }, jab2: { amp: 0, cap: 1.15, clear: 0.24 } },   // 2026-12-12 使用者試玩：「跑步腿可以動慢一點點」（步頻 0.75 → 0.65）；「J 前兩段腿踢太高，動作可以小一點」→ 不放大＋限高，使用者從頭／肩膀／胸口三種選了胸口（cap 1.15，腳踝約在對手胸口）
     kick: { ...KICKER_KIT.kick, finAim: { yaw: -0.585, x: 1.31, z: -0.15 }, freeze: true,   // z：-0.26 → -0.15（2026-12-12 KAI 縮成 168 公分、腳變短，往前補 0.14 公尺，腳尖回到約 1.86）
       finT: { from: 0.13, cock: 0.24, creep: 0.01, hit: 0.62, wind: 0.30, pause: 0.12, snap: 0.15, hold: 0.7 } } },   // 第 12 腳的節奏（2026-12-12 使用者「像踢球先往後蓄力再用力踢」）：量過 Drop Kick 原檔腳在 0.24 秒拉到最後面（原本 cock 0.40 其實已經往前擺）→ 0.30 秒拉到底、停 0.12 秒、0.15 秒越踢越快打中（總蓄力仍 0.42 秒，跟特寫鏡頭同步）   // 第 12 腳依鬥士三身材重量（2026-12-12：原本偏左 5° → 轉正；往後 0.17，腳尖停在對手胸口表面、不穿進去）；freeze：最後一擊定格時停在打中那一格（不然收招的腿會在定格中落進對手腰部），定格結束才接著收招
   // 鬥士四（2026-12-12 使用者）：黑白前衛、白金寸頭、黑刺毛領、前臂巨大圓筒護套各垂兩條皮帶、前後白圍裙、黑燈籠褲（Tripo → Mixamo，模型檔 fighter6，材質名 F7_0）；總高 190 公分
   //   招式還沒接（先用共用的拳）：J＝Quad Punch 兩拳×2＋Hook、L＝Smash、跑＝Standing Run Forward、12 連擊第 12 下＝Run Jump Attack（動作檔 assets/f4_*.fbx）
-  fighter4: { file: 'fighter6', size: 1.90 / 1.85, headScale: 0.9, geo: 'assets/fighter6/f7_geo.bin', slash: /f4col=off/.test(location.search) ? null : 'f4', pick: 'f4pick',   // slash：黑＋咖啡色、細白邊的刀光（fx/slashvfx.js 的 SLASH_BUILD.f4）   // geo：Blender 把前後圍裙從褲子上切開、底下那層塗黑後的網格（2026-12-13，換掉 FBX 裡的網格，骨架不動）
+  fighter4: { file: 'fighter6', size: 1.90 / 1.85, headScale: 0.9, geo: 'assets/fighter6/f7_geo.bin', slash: /f4col=off/.test(location.search) ? null : 'f4', pick: 'f4pick', pickSeq: [{ clip: 'f4idle0' }, { clip: 'f4pick', from: 0.45 }],   // pickSeq：2026-12-13 使用者「Idle 接在 CORVUS 現在的動作前面，組成完整的一套」；站姿端詳從 0.45 秒開始（開頭會彈手）   // slash：黑＋咖啡色、細白邊的刀光（fx/slashvfx.js 的 SLASH_BUILD.f4）   // geo：Blender 把前後圍裙從褲子上切開、底下那層塗黑後的網格（2026-12-13，換掉 FBX 裡的網格，骨架不動）
       // headScale：頭縮成 0.9 倍（2026-12-12 使用者「頭調小 10%」；身體不變，頭頂低約 2 公分）
     run: { clip: 'f4run', cadence: 1, arms: 15 },   // 跑步：Standing Run Forward 整段循環（0.87 秒），沒有轉身動作；arms：手臂往外張 15°（手垂在身側，前臂的大護套會陷進燈籠褲；試過 12° 剛好離開、20° 太張）
     jabs: { jab1: 'f4quad', jab2: 'f4quad', jab3: 'f4j3', strong: 'f4cross' },
@@ -245,7 +245,13 @@ const RIG_CLIPS = {
   f4pick:   { file: 'f4_pick', stand: 0.651 },                 // CORVUS：Standing Idle 03 Examine（3.6 秒）—— 也是四隻角色亮相完之後共用的站姿（PICK_IDLE）
   // boost（2026-12-13 使用者「放大鞠躬」）：原檔鞠躬很含蓄（脊椎三節加起來才 14°、主要只是低頭 18°）→ 脊椎相對第一格的轉動放大 BOW_K 倍
   f2npick:  { file: 'f2n_pick', stand: 0.651, boost: { bones: /Spine\d?\.quaternion$/, k: BOW_K } },   // RYZEN：Quick Formal Bow（6.87 秒）
-  f3pick:   { file: 'f3_pick', stand: 0.651 },                 // KAI：Hip Hop Dancing
+  f3pick:   { file: 'f3_pick', stand: 0.651 },                 // KAI：Hip Hop Dancing（舊的，2026-12-13 換成 f3dance）
+  f3dance:  { file: 'f3_dance', stand: 0.651 },                // KAI 選角（2026-12-13 使用者換）：另一段 Hip Hop Dancing，整段一直循環
+  f4idle0:  { file: 'f4_idle0', stand: 0.651 },                // CORVUS 選角前半（2026-12-13 使用者）：Idle → 接 f4pick（站姿端詳）組成一套循環
+  f5crouch: { file: 'f5_crouch', stand: 0.651 },               // AZRA 選角開場（2026-12-13 使用者）：Crouched To Standing 播一次 → 接 f5bounce
+  f5bounce: { file: 'f5_bounce', stand: 0.651 },               // AZRA 選角：Bouncing Fight Idle 一直循環
+  f2ndismiss: { file: 'f2n_dismiss', stand: 0.651 },           // RYZEN 選角（2026-12-13 使用者）：Dismissing Gesture → 接 f2ncatwalk，整套循環
+  f2ncatwalk: { file: 'f2n_catwalk', stand: 0.651 },           // RYZEN 選角：Catwalk Idle To Twist R
   f4run:    { file: 'f4_run', stand: 0.59 },                   // 鬥士四跑步：Standing Run Forward
   f2nrun2:  { file: 'f2n_run2', stand: 0.651 },                // RYZEN 跑步（2026-12-13 換）：Run Forward Arc Right（0.9 秒一圈）
   f2nrun:   { file: 'f2n_run', stand: 0.63 },                  // RYZEN 跑步：Sprint（動作檔骨架的髖部高度 0.63 公尺）
@@ -859,6 +865,9 @@ async function loadRig() {
         if (spec.fin) A.fin = spec.fin;
         if (spec.pick) A.pick = spec.pick;
         if (spec.pickLen) A.pickLen = spec.pickLen;
+        if (spec.pickSeq) A.pickSeq = spec.pickSeq;
+        if (spec.pickYaw) A.pickYaw = spec.pickYaw; if (spec.pickWrist) A.pickWrist = spec.pickWrist; if (spec.pickGlow) A.pickGlow = spec.pickGlow;   // 選角亮相：身體轉角、手腕、藍紋常亮（AZRA，見 pickTweak）
+        if (spec.pickIntro) A.pickIntro = spec.pickIntro;
         if (spec.drive) A.drive = spec.drive;
         if (spec.run) A.run = spec.run;
         if (spec.idle) A.idle = spec.idle;
@@ -1105,6 +1114,14 @@ function pickClip(f) {
     const AC = f.alt.clips, own = f.alt.pick && f.alt.pick !== PICK_IDLE && AC[f.alt.pick], id = 'pick' + (f.showPick === true ? '' : f.showPick);
     if (f.pickId !== id) { f.pickId = id; f.pickT = 0; }
     f.pickT += M.dt || 0;
+    // pickSeq：選角時一直循環的一套動作（一段接一段、最後一段接回第一段；每段結束前 0.3 秒就淡入下一段，接點不會跳）
+    //   pickIntro：循環之前先播一次的開場（例：AZRA 蹲著站起來）
+    const seg = s => s && AC[s.clip] ? { ...s, len: Math.max(0.5, AC[s.clip].duration - (s.from || 0) - 0.3) } : null;
+    const seq = f.alt.pickSeq && f.alt.pickSeq.map(seg).filter(Boolean), intro = seg(f.alt.pickIntro);
+    if (seq && seq.length && intro && f.pickT < intro.len) { Object.assign(r, { want: intro.clip, key: id + 'in', loop: false, startAt: intro.from || 0, fade: 0.2 }); return r; }
+    if (seq && seq.length) { const tq = f.pickT - (intro ? intro.len : 0), P = seq.reduce((a, s) => a + s.len, 0), cyc = Math.floor(tq / P); let t = tq - cyc * P, i = 0;
+      while (i < seq.length - 1 && t >= seq[i].len) { t -= seq[i].len; i++; }
+      Object.assign(r, { want: seq[i].clip, key: id + 's' + cyc + '_' + i, loop: false, startAt: seq[i].from || 0, fade: 0.3 }); return r; }
     const ownEnd = f.alt.pickLen ? Math.min(f.alt.pickLen, own ? own.duration - 0.3 : 0) : (own ? own.duration - 0.3 : 0);   // 有設 pickLen：只播這麼久
     if (own && f.pickT < ownEnd) { Object.assign(r, { want: f.alt.pick, key: id, loop: false, fade: 0.2 }); return r; }
     if (AC[PICK_IDLE]) { Object.assign(r, { want: PICK_IDLE, key: id + 'idle', loop: true, fade: 0.3 }); return r; }
@@ -1254,6 +1271,29 @@ function spreadArms(M, deg, sh = 0) {   // deg：上臂繞身體前方軸往外�
     touch(M, b); b.parent.getWorldQuaternion(_saQ); _saI.copy(_saQ).invert();
     _saR.setFromAxisAngle(_saV, s * d * Math.PI / 180);
     b.quaternion.premultiply(_saI.multiply(_saR).multiply(_saQ));   // 世界座標的轉動換成骨頭自己的：P⁻¹ R P
+  }
+}
+// 選角亮相的微調（2026-12-13 使用者看 AZRA 選角影片：「拳頭角度不對，手腕再轉一點」「整個身體往畫面左邊轉一點」）
+//   pickYaw：整個身體繞垂直軸轉幾度（負＝往畫面左邊轉；AZRA 用 −20）
+//   藍紋常亮：pickGlow（fighters/fighter5/stripes.js；AZRA 用 2，出手最亮是 6）；背後圓環的綠鏽本來就跟著藍紋一起亮
+//   pickWrist：{ twist, roll, flex } 幾度，左右手鏡像：twist＝繞前臂轉（正＝拳頭往外翻；使用者從對照圖挑 twist +40）、roll＝繞身體前方軸轉（正＝拳頭上緣往中線倒）、flex＝繞左右軸轉（正＝手腕往手背那邊折）
+const _ptQ = new THREE.Quaternion(), _ptP = new THREE.Quaternion(), _ptI = new THREE.Quaternion(), _ptA = new THREE.Vector3(), _ptF = new THREE.Vector3(), _ptS = new THREE.Vector3();
+function pickTweak(M, A) {
+  if (A.pickYaw) M.pivot.rotation.y += A.pickYaw * Math.PI / 180;
+  const W = A.pickWrist; if (!W) return;
+  M.pivot.updateMatrixWorld(true);
+  M.model.getWorldQuaternion(_ptQ); _ptF.set(0, 0, 1).applyQuaternion(_ptQ).normalize(); _ptS.set(1, 0, 0).applyQuaternion(_ptQ).normalize();   // 身體前方、身體左邊（模型面向 +z）
+  for (const [n, s] of [['Left', 1], ['Right', -1]]) {
+    const b = (M.armB ??= {})[n + 'Hand'] ??= M.model.getObjectByName('mixamorig' + n + 'Hand'); if (!b) continue;
+    touch(M, b);
+    for (const [k, axis] of [['flex', _ptS], ['roll', _ptF], ['twist', null]]) {
+      const d = W[k]; if (!d) continue;
+      b.parent.getWorldQuaternion(_ptP); _ptI.copy(_ptP).invert();
+      if (axis) _ptA.copy(axis); else { b.getWorldQuaternion(_ptQ); _ptA.set(0, 1, 0).applyQuaternion(_ptQ).normalize(); }   // twist：手骨自己的長軸（手腕 → 手指）
+      const sg = k === 'flex' ? 1 : s;
+      b.quaternion.premultiply(_ptI.clone().multiply(new THREE.Quaternion().setFromAxisAngle(_ptA, sg * d * Math.PI / 180)).multiply(_ptP));   // 世界座標的轉動換成骨頭自己的：P⁻¹ R P
+      b.updateMatrixWorld(true);
+    }
   }
 }
 function untouch(M) {
@@ -1684,6 +1724,7 @@ export function updateModel(f, dt, spinX, spinY) {
   M.legK = (M.legK || 0) + ((legs ? 1 : 0) - (M.legK || 0)) * Math.min(1, dt * 12);                       // 下半身帶動的比例：平滑進出
   const lk = M.legK, hipYaw = M.punchTw * 0.45 * lk;
   M.pivot.rotation.set(M.punchLean * 0.3 - Math.abs(tw) * 0.2, M.yawOff + (r.spin ? spinY : 0) - tw * 0.7 + M.punchTw * 0.3 * (1 - lk), tw * 0.24);
+  if (f.showPick && f.alt) pickTweak(M, f.alt);   // 選角亮相：整個身體轉一點、手腕轉（AZRA）
   // 掛邊、爬上來：把身體往下、往平台方向移，讓雙手剛好搭在平台邊緣（只在掛邊時套用，爬完瞬間取消）
   const hangK = f.ledge ? (f.ledge.climb ? 1 : Math.min(1, f.ledge.t / 0.1)) : 0;
   const fa = f.alt && f.alt.kick && f.alt.kick.finAim, finOn = fa && (r.want === 'clashR') ? 1 : 0;   // 第 12 腳的對準：進出都平滑

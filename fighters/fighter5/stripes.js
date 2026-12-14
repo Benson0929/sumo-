@@ -17,7 +17,12 @@ export function stripeFire(f, charge = 0) {
   if (!s.on) { s.on = true; glowAdd(); }
 }
 export function stepStripes(f, dt) {
-  const s = f.stripe; if (!s || !s.on) return;
+  const s = f.stripe; if (!s) return;
+  // 選角亮相（2026-12-13 使用者：AZRA 選角「身上藍色斑紋發光」）：一直亮著（f.alt.pickGlow＝亮度，出手最亮是 STRIPE.peak）
+  const pg = f.showPick && f.alt && f.alt.pickGlow;
+  if (pg) { if (!s.on) { s.on = true; glowAdd(); } s.pick = true; s.t = 99; s.u.value = pg; return; }
+  if (s.pick) { s.pick = false; s.on = false; s.u.value = 0; glowRelease(); return; }
+  if (!s.on) return;
   s.t += dt; const D = STRIPE.decay * (0.8 + 0.4 * s.k);
   const v = s.t < STRIPE.rise ? s.t / STRIPE.rise : Math.exp(-(s.t - STRIPE.rise) / D);
   s.u.value = v * s.k * STRIPE.peak;

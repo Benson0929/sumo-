@@ -31,7 +31,7 @@
      舊連結 index.html?char=…（以前首頁就是比賽）→ 直接轉到比賽頁 -->
 <script>if (new URLSearchParams(location.search).has('char')) location.replace('sumo.html' + location.search);
   window.SUMO_SELECT = !new URLSearchParams(location.search).has('menu');
-  document.getElementById('arr').src = 'scenes/arrival.html?wait&embed' + (window.SUMO_SELECT ? '&select' : '');
+  document.getElementById('arr').src = 'scenes/arrival.html?wait&embed' + (window.SUMO_SELECT ? '&select' : '') + (new URLSearchParams(location.search).has('pop') ? '&pop=' + encodeURIComponent(new URLSearchParams(location.search).get('pop')) : '') + (new URLSearchParams(location.search).has('selpr') ? '&selpr=' + encodeURIComponent(new URLSearchParams(location.search).get('selpr')) : '');   // ?pop=a／b／c：確定選角後的浮出特效（測試用，還沒定案）
   // 2026-12-13 使用者：選角時就先載入比賽（兩隻角色以外的東西先載）→ 一打開就在背景開比賽頁（看不見），電梯那十幾秒先載好
   //   ?prewarm=off：不預先載入（對照用：放大完才換頁，會看到原本的載入畫面）
   { const q = new URLSearchParams(location.search); if (window.SUMO_SELECT && q.get('prewarm') !== 'off') {
