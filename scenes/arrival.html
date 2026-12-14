@@ -416,7 +416,16 @@ function mkTileFx(TW, TH, SH) {
 //   vids：亮相影片（從遊戲逐格錄的，黑底）。intro＝選到時從頭播一次（角色自己的亮相動作）、loop＝播完接著一直循環的站姿；
 //     兩段是同一次錄影切開的，接點不會跳。CORVUS 的亮相就是站姿，所以只有 loop
 const SEL = { on: QS0.has('select') || SELVIEW, sel: 0, t0: null, dur: 3.2, sw: 1.5, picked: false, cols: 3,
-  chars: ['fighter4', 'fighter2', null, 'fighter5', 'fighter3', 'fighter1'], pics: ['corvus', 'ryzen', 'paint', 'stripe', 'kai', 'bulk'], imgs: [], vids: {} };
+  chars: ['fighter4', 'fighter2', null, 'fighter5', 'fighter3', 'fighter1'], pics: ['corvus', 'ryzen', 'paint', 'stripe', 'kai', 'bulk'], imgs: [], vids: {},
+  cpu: 4, cpuPicked: false, cpuNext: 0 };
+// 2026-12-14 使用者：「選角除了我左邊要選，右邊 CPU 也要選」→ ?cpusel：右半邊放電腦選的角色（框跟左邊對稱、影片左右翻＝面向左，名字＋能力值在右上）；
+//   格子上多一個白框游標（右上角「CPU」），你的金框左上角加「1P」。電腦平常每 0.9～1.6 秒隨機換一格；你按確定時電腦也鎖定（停在沒有模型的格子就換一隻）→ 對手＝電腦選的
+//   ?demo（錄影用，含 cpusel）：標題畫面自動按鍵，兩邊照固定路線各停 1.4 秒再確定（不會同時停在同一格）：
+//   你：CORVUS → AZRA → KAI → RYZEN → KAI（確定）；電腦：KAI → RYZEN → CORVUS → AZRA（先確定）
+//   2026-12-14 使用者：「選角時加上電腦會自動選角，我等下直接在課堂操作遊戲」→ 改成預設開（?cpusel=off 關掉＝回到原本只有你一個游標、對手隨機）；
+//     電腦自己逛 4.5～7 秒就鎖定（白框開始閃），你先確定的話電腦當下就鎖定
+const CPUSEL = QS0.get('cpusel') !== 'off' || QS0.has('demo'), DEMO = QS0.has('demo');
+const DEMO_PLAN = [[1.0, 'p', 0, 1], [1.7, 'c', 0, -1], [2.4, 'p', 1, 0], [3.1, 'c', -1, 0], [3.8, 'p', 0, -1], [4.5, 'c', 0, 1], [5.2, 'p', 0, 1], [6.4, 'c', 'ok'], [7.2, 'p', 'ok']];   // [秒（從選角畫面出現後 2.4 秒算）, 誰, 左右, 上下]
 // 2026-12-13 上線：影片從 dev/ 搬到 assets/ui/select/；RYZEN、BULK 還沒錄（之後錄好再加回：fighter2 ryzen_pick_intro/loop、fighter1 bulk_pick_intro/loop），先不讀，線上才不會一直 404
 // 2026-12-13 使用者換選角動作：KAI 一直跳舞（新的 Hip Hop Dancing）、CORVUS＝Idle 接站姿端詳一整套、RYZEN＝揮手不屑接伸展台扭身一整套 → 都只有 loop（錄第二輪，頭尾接得上）；
 //   AZRA＝蹲著站起來（intro，連第一輪彈跳）→ 彈跳備戰（loop）
@@ -556,15 +565,33 @@ const cb = (w, h, d, x, y, z, m, rx = 0) => { const o = new THREE.Mesh(new THREE
         const fb = dh * 0.07, gr = og.createLinearGradient(0, ch, 0, ch - fb); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); og.fillStyle = gr; og.fillRect(0, ch - fb, cw, fb);
         if (!popOn) { G.save(); G.globalCompositeOperation = 'screen'; G.drawImage(oc, 0, 0); G.restore(); } SEL.ocNew = true; }
       else if (v && !v.bad && SEL.oc && SEL.ocKey === SEL.chars[SEL.sel] && !popOn) { G.save(); G.globalCompositeOperation = 'screen'; G.drawImage(SEL.oc, 0, 0); G.restore(); }   // 2026-12-14 影片這格還沒準備好（換影片、找畫格）：畫上一格，不要整隻消失
+      // 2026-12-14 ?cpusel：電腦選的角色畫在右半邊（框跟左邊對稱：草稿 x 660～897），整張影片左右翻＝面向左；取景、往下移的量都跟左邊一樣
+      //   確定後浮出時：電腦這隻不浮出、留在螢幕上（跟背景一起）
+      const k2 = CPUSEL ? SEL.chars[SEL.cpu] : null;
+      if (k2) { const e2 = SEL.vids[k2], v2 = e2 && e2.cur;
+        if (v2 && !v2.bad && v2.readyState >= 2 && v2.videoWidth && !v2.seeking) {
+          const vw = v2.videoWidth, cm = SEL_CM[k2] || 180, head = 990 - 5.1 * cm, body = 990 - head, sy = Math.max(0, head - 0.035 * body), sh = head + 0.55 * body - sy;
+          const cx1 = X(944 - (47 + 284) / 2), dy = Y(110), dh = Math.min(H2, Y(607)) - dy, ky = dh / sh, kx = ky * W2 / (H2 * R), cw = W2, ch = Math.ceil(dy + dh);
+          const oc = SEL.oc2 || (SEL.oc2 = document.createElement('canvas')); if (oc.width !== cw || oc.height !== ch) { oc.width = cw; oc.height = ch; }
+          const og = oc.getContext('2d'); og.globalCompositeOperation = 'source-over'; og.fillStyle = '#000'; og.fillRect(0, 0, cw, ch); og.imageSmoothingQuality = 'high';
+          const cdy = SH((QS0.has('chardy') ? +QS0.get('chardy') : 20) + ({ fighter3: 18, fighter2: 24 }[k2] || 0));
+          og.save(); og.translate(2 * cx1, 0); og.scale(-1, 1);   // 以框的中線左右翻
+          og.drawImage(v2, 0, 0, vw, sy + sh, cx1 - (vw / 2 + 32) * kx, dy - sy * ky + cdy, vw * kx, (sy + sh) * ky); og.restore();
+          const fb = dh * 0.07, gr = og.createLinearGradient(0, ch, 0, ch - fb); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); og.fillStyle = gr; og.fillRect(0, ch - fb, cw, fb);
+          SEL.oc2Key = k2; }
+        if (v2 && !v2.bad && SEL.oc2 && SEL.oc2Key === k2) { G.save(); G.globalCompositeOperation = 'screen'; G.drawImage(SEL.oc2, 0, 0); G.restore(); } }   // 影片這格還沒準備好：畫上一格
       if (PL) { G = PL.n.getContext('2d'); G.clearRect(0, 0, W2, H2); }
       { const nm = selNameImg(SEL.chars[SEL.sel], W2, H2, R, X, Y); if (nm) G.drawImage(nm.c, X(56) - nm.pad, nm.y - nm.pad); }   // 左上：角色名字（毛筆字、刀光顏色）
-      { const key = SEL.chars[SEL.sel], im = selStatsImg(key, W2, H2, R, X, Y);   // 右邊窄框：能力值（毛筆字＋乾筆筆跡，立體）；換角色時筆跡從左邊刷出來（0.35 秒）
-        if (im) { const now = performance.now(); if (SEL.statKey !== key) { SEL.statKey = key; SEL.statT = now; }
-          const e = 1 - Math.pow(1 - Math.min(1, (now - SEL.statT) / 350), 3), L = STAT_L;
-          for (let i = 0; i < 3; i++) { const yt = L.y0 + i * L.dy, by = Y(yt + L.lh + L.gap + L.bt / 2), lb = im.lbl[i], tr = im.track[i], b = im.bars[i];
-            G.drawImage(lb.c, X(L.x) - lb.pad, Y(yt) - lb.pad);                                                                   // 標籤
-            G.save(); G.globalAlpha = 0.14; G.drawImage(tr.c, X(L.x) - tr.pad, by - tr.cy); G.restore();   // 淡淡的滿格刻度
-            const sw = e < 1 ? b.pad + b.len * e : b.c.width; if (sw > 1) G.drawImage(b.c, 0, 0, sw, b.c.height, X(L.x) - b.pad, by - b.cy, sw, b.c.height); } } }   // 數值筆跡
+      if (k2) { const nm = selNameImg(k2, W2, H2, R, X, Y); if (nm) G.drawImage(nm.c, X(888) - nm.c.width + nm.pad, nm.y - nm.pad); }   // 右上：電腦的角色名字（靠右對齊，跟左邊對稱）
+      // 能力值：右邊窄框（毛筆字＋乾筆筆跡，立體）；換角色時筆跡從左邊刷出來（0.35 秒）。電腦那邊放在對稱的位置（草稿 x 556 起）
+      const drawStats = (key, lx, sk) => { const im = selStatsImg(key, W2, H2, R, X, Y); if (!im) return;
+        const now = performance.now(); if (SEL[sk] !== key) { SEL[sk] = key; SEL[sk + 'T'] = now; }
+        const e = 1 - Math.pow(1 - Math.min(1, (now - SEL[sk + 'T']) / 350), 3), L = STAT_L;
+        for (let i = 0; i < 3; i++) { const yt = L.y0 + i * L.dy, by = Y(yt + L.lh + L.gap + L.bt / 2), lb = im.lbl[i], tr = im.track[i], b = im.bars[i];
+          G.drawImage(lb.c, X(lx) - lb.pad, Y(yt) - lb.pad);                                                                   // 標籤
+          G.save(); G.globalAlpha = 0.14; G.drawImage(tr.c, X(lx) - tr.pad, by - tr.cy); G.restore();   // 淡淡的滿格刻度
+          const sw = e < 1 ? b.pad + b.len * e : b.c.width; if (sw > 1) G.drawImage(b.c, 0, 0, sw, b.c.height, X(lx) - b.pad, by - b.cy, sw, b.c.height); } };   // 數值筆跡
+      drawStats(SEL.chars[SEL.sel], STAT_L.x, 'statKey'); if (k2) drawStats(k2, 944 - STAT_L.x - STAT_L.bw, 'statKey2');
       // 2026-12-13 使用者：「六個角色方塊也很像貼在螢幕的，幫我做成更像在畫面裡面立體」→ 跟名字同一套光（從左上來）：
       //   正面斜面（左上亮邊、右下暗邊）＋頭像四角壓暗＋左上一點反光；選到的金框做成立體（亮金、暗金斜面＋一點光暈）；確定後金框閃爍
       //   試過加厚度（往右下的側面）＋影子＋選到的格子浮起來 → 使用者：「不要加厚度跟影子」，拿掉（浮起來靠厚度和影子才看得出來，一起拿掉）
@@ -575,10 +602,10 @@ const cb = (w, h, d, x, y, z, m, rx = 0) => { const o = new THREE.Mesh(new THREE
         const pos = i => { const c = i % SEL.cols, r = Math.floor(i / SEL.cols); return { x: X(SEL_X0 + c * 126), y: Y(340 + r * 105) }; };
         // 2026-12-13 使用者：「除了金框選的角色，其他格可以飽和度比較低，選到才會變成現在的顏色」→ 沒選到的格子（紅底＋頭像）飽和度降到 30%，選到的回原色；換格時 0.15 秒左右漸變（?tilesat=off 對照）
         const tn = performance.now(), dt = Math.min(0.1, (tn - (SEL.tileT || tn)) / 1000), satOff = QS0.get('tilesat') === 'off'; SEL.tileT = tn;
-        SEL.sat = SEL.sat || SEL.pics.map((_, i) => i === SEL.sel ? 1 : 0.3);
+        SEL.sat = SEL.sat || SEL.pics.map((_, i) => i === SEL.sel || (CPUSEL && i === SEL.cpu) ? 1 : 0.3);
         for (let i = 0; i < SEL.pics.length; i++) {
           const { x, y } = pos(i), im = SEL.imgs[i];
-          SEL.sat[i] += ((i === SEL.sel || satOff ? 1 : 0.3) - SEL.sat[i]) * Math.min(1, dt * 16);
+          SEL.sat[i] += ((i === SEL.sel || (CPUSEL && i === SEL.cpu) || satOff ? 1 : 0.3) - SEL.sat[i]) * Math.min(1, dt * 16);
           G.save(); if (SEL.sat[i] < 0.995) G.filter = `saturate(${SEL.sat[i].toFixed(3)})`;
           G.fillStyle = 'rgb(122,22,18)'; G.fillRect(x, y, TW, TH);
           if (im && im.complete && im.naturalWidth) {   // 頭像蓋滿格子（多的裁掉），維持原比例
@@ -596,6 +623,15 @@ const cb = (w, h, d, x, y, z, m, rx = 0) => { const o = new THREE.Mesh(new THREE
           if (flatT) { const lw = SH(2.2); G.lineWidth = lw; G.strokeStyle = 'rgb(240,178,56)'; G.strokeRect(x + lw / 2, y + lw / 2, TW - lw, TH - lw); }
           else { G.save(); G.globalCompositeOperation = 'lighter'; G.globalAlpha = 0.55; G.drawImage(FX.glow, x - FX.gp, y - FX.gp); G.restore(); G.drawImage(FX.gold, x, y); }   // 立體金框＋光暈
         }
+        if (CPUSEL) {   // 2026-12-14 電腦的游標：白框（跟你同一格時縮進去一圈，兩個框都看得到）；鎖定後跟你的金框錯開閃
+          if (!SEL.cpuPicked || Math.floor(seed * 10) % 2 === 1) { const { x, y } = pos(SEL.cpu), lw = SH(2.2), o = SEL.cpu === SEL.sel ? lw * 1.6 : 0;
+            G.lineWidth = lw; G.strokeStyle = 'rgb(240,236,230)'; G.strokeRect(x + o + lw / 2, y + o + lw / 2, TW - 2 * o - lw, TH - 2 * o - lw); }
+          // 標籤：格子上緣的小方塊黑字——「1P」金底在左上角、「CPU」白底在右上角（畫布像素在螢幕上是橫向拉長的 → 字橫向壓回 ax 倍）
+          const ax = W2 / (H2 * R), tag = (i, s, col, right) => { const { x, y } = pos(i), fs = SH(14), h = SH(18), pd = SH(5);
+            G.save(); G.font = `700 ${fs.toFixed(1)}px "Helvetica Neue", Arial, sans-serif`; const w = G.measureText(s).width + pd * 2;
+            G.translate(right ? x + TW : x, y); G.scale(ax, 1); const x0 = right ? -w : 0;
+            G.fillStyle = col; G.fillRect(x0, 0, w, h); G.fillStyle = '#0b0606'; G.textBaseline = 'middle'; G.textAlign = 'left'; G.fillText(s, x0 + pd, h * 0.54); G.restore(); };
+          tag(SEL.sel, '1P', 'rgb(240,178,56)', false); tag(SEL.cpu, 'CPU', 'rgb(240,236,230)', true); }
       }
       G = G0; SEL.popScan = 6 * Q / H2;   // 橫線間距（給浮出來的平面算還在玻璃上時的橫線）
       if (!SEL.noScan) for (let y = 0; y < H2; y += 6 * Q) { G.fillStyle = 'rgba(0,0,0,0.22)'; G.fillRect(0, y, W2, 2.4 * Q); G.fillStyle = 'rgba(255,255,255,0.03)'; G.fillRect(0, y + 3.5 * Q, W2, 1.2 * Q); }
@@ -1316,7 +1352,7 @@ const _zc = new THREE.Vector3(), _zn = new THREE.Vector3(), _zp = new THREE.Vect
 // 選角（?select）：標題畫面按任何鍵 → 選角；左右（或 A／D）換格；Enter／空白／J 確定 → 鏡頭放大 → 進比賽（對手隨機挑另一隻）
 // 只播選到的那隻：換到一隻角色＝亮相從頭播（沒有亮相就直接站姿循環）；其他的停掉
 const selVid = () => { for (const [k, e] of Object.entries(SEL.vids)) {
-  if (k === SEL.chars[SEL.sel]) { if (e.cur) continue;
+  if (k === SEL.chars[SEL.sel] || (CPUSEL && k === SEL.chars[SEL.cpu])) { if (e.cur) continue;
     e.cur = e.intro && !e.intro.bad ? e.intro : e.loop; for (const lv of e.loops) { lv.pause(); if (lv.currentTime !== 0) lv.currentTime = 0; }
     if (e.cur.currentTime !== 0) e.cur.currentTime = 0; e.cur.play().catch(() => {}); }
   else { if (e.intro) e.intro.pause(); for (const lv of e.loops) lv.pause(); e.cur = null; } } };
@@ -1325,11 +1361,33 @@ const selEnter = () => { if (free || CAB.mode !== 'title' || ZOOM.t0 !== null ||
 const selMove = (dx, dy = 0) => { if (CAB.mode !== 'select' || SEL.picked || (!SELVIEW && now() < SEL.t0 + SEL.sw)) return;
   const n = SEL.chars.length, rows = Math.ceil(n / SEL.cols); let c = SEL.sel % SEL.cols, r = Math.floor(SEL.sel / SEL.cols);
   c = (c + dx + SEL.cols) % SEL.cols; r = (r + dy + rows) % rows; SEL.sel = Math.min(n - 1, r * SEL.cols + c); selVid(); };
+// 2026-12-14 ?cpusel：電腦的游標（規則跟你一樣：左右同一排、上下換排、到頭繞回來）
+const cpuMove = (dx, dy = 0) => { if (!CPUSEL || CAB.mode !== 'select' || SEL.cpuPicked) return;
+  const n = SEL.chars.length, rows = Math.ceil(n / SEL.cols); let c = SEL.cpu % SEL.cols, r = Math.floor(SEL.cpu / SEL.cols);
+  c = (c + dx + SEL.cols) % SEL.cols; r = (r + dy + rows) % rows; SEL.cpu = Math.min(n - 1, r * SEL.cols + c); selVid(); };
+const cpuLock = () => { if (!CPUSEL || SEL.cpuPicked) return;
+  if (!SEL.chars[SEL.cpu]) { const ok = SEL.chars.map((k, i) => k ? i : -1).filter(i => i >= 0); SEL.cpu = ok[Math.floor(Math.random() * ok.length)]; selVid(); }   // 停在還沒有模型的格子：換一隻
+  SEL.cpuPicked = true; };
+const cpuAuto = () => { if (!CPUSEL || DEMO || CAB.mode !== 'select' || SEL.cpuPicked || SEL.t0 === null || now() < SEL.t0 + SEL.sw) return;   // 平常：每 0.9～1.6 秒隨機換一格
+  if (!SEL.cpuNext) { SEL.cpuNext = now() + 1.0; SEL.cpuLockAt = SEL.t0 + SEL.dur + 1.3 + Math.random() * 2.5; }   // 選角畫面完整出來後再逛 1.3～3.8 秒就鎖定
+  if (now() >= SEL.cpuLockAt && SEL.chars[SEL.cpu] && SEL.cpu !== SEL.sel) { cpuLock(); return; }   // 不鎖你正停著的那隻
+  if (now() >= SEL.cpuNext) { const d = [[-1, 0], [1, 0], [0, -1], [0, 1]][Math.floor(Math.random() * 4)]; cpuMove(d[0], d[1]); SEL.cpuNext = now() + 0.9 + Math.random() * 0.7; } };
+// ?demo：標題畫面停一秒後自動按鍵；選角畫面出現 2.4 秒後照 DEMO_PLAN 移動、確定
+const demoStep = () => { if (!DEMO || free) return; const t = now();
+  if (CAB.mode === 'title' && ZOOM.t0 === null && CAB.selTex && t > TL.done + 1.0) { selEnter(); return; }
+  if (CAB.mode !== 'select' || SEL.t0 === null) return;
+  const r = t - SEL.t0 - 2.4, D = SEL.demo || (SEL.demo = { i: 0 });
+  while (D.i < DEMO_PLAN.length && r >= DEMO_PLAN[D.i][0]) { const [, who, a, b] = DEMO_PLAN[D.i++];
+    if (who === 'p') { if (a === 'ok') selConfirm(); else selMove(a, b); } else { if (a === 'ok') cpuLock(); else cpuMove(a, b); } } };
 const selConfirm = () => { if ((SELVIEW && !POPTEST) || free || CAB.mode !== 'select' || SEL.picked || now() < SEL.t0 + SEL.dur) return;   // 2026-12-13 鏡頭停下、選角畫面完全出來之後才能確定
   if (!SEL.chars[SEL.sel]) return;   // 還沒有模型的新角色：按確定沒反應
-  SEL.picked = true; ZOOM.t0 = now(); };
+  SEL.picked = true; ZOOM.t0 = now();
+  if (CPUSEL) { if (SEL.chars[SEL.cpu] === SEL.chars[SEL.sel]) { const ok = SEL.chars.map((k, i) => k && k !== SEL.chars[SEL.sel] ? i : -1).filter(i => i >= 0);   // 你確定的跟電腦同一隻：電腦當場換一隻（畫面上看到的＝真的對手）
+      SEL.cpu = ok[Math.floor(Math.random() * ok.length)]; SEL.cpuPicked = false; selVid(); }
+    cpuLock(); } };
 const selGo = () => { const me = SEL.chars[SEL.sel], pool = ['fighter1', 'fighter2', 'fighter3', 'fighter4', 'fighter5'].filter(k => k !== me),   // 2026-12-13 對手也可能抽到 AZRA
-   url = 'sumo.html?char=' + me + '&foe=' + pool[Math.floor(Math.random() * pool.length)];
+   cf = CPUSEL ? SEL.chars[SEL.cpu] : null,   // ?cpusel：對手＝電腦選的（跟你同一隻就照舊隨機抽別隻）
+   url = 'sumo.html?char=' + me + '&foe=' + (cf && cf !== me ? cf : pool[Math.floor(Math.random() * pool.length)]);
   SEL.url = url; if (POPTEST) { SEL.popReset = now() + 1.0; return; }   // ?poptest：播完約 1 秒回選角
   if (QS0.has('nogo')) return;   // ?nogo：測試用，放大完不跳走
   if (window.parent !== window) window.parent.postMessage({ sumo: 'start-match', url }, '*'); else location.href = '../' + url; };
@@ -1375,7 +1433,7 @@ function setFree(v) {
 bPause.onclick = () => setPause(!paused); bFree.onclick = () => setFree(!free);
 addEventListener('keydown', e => {
   if (SEL.on && (QS.has('embed') || !/^[rRfF]$/.test(e.key))) { selKey(e.key); e.preventDefault(); return; }   // 選角流程：單獨開這頁時 R（重來）、F（自由視角）照舊
-  if (SEL.on && (e.key === 'r' || e.key === 'R')) { SEL.sel = 0; SEL.picked = false; SEL.t0 = null; Object.values(SEL.vids).forEach(e => { if (e.intro) e.intro.pause(); for (const lv of e.loops) lv.pause(); e.cur = null; }); CAB.screen.map = CAB.screenTex; }
+  if (SEL.on && (e.key === 'r' || e.key === 'R')) { SEL.sel = 0; SEL.picked = false; SEL.t0 = null; SEL.cpu = 4; SEL.cpuPicked = false; SEL.cpuNext = 0; SEL.demo = null; Object.values(SEL.vids).forEach(e => { if (e.intro) e.intro.pause(); for (const lv of e.loops) lv.pause(); e.cur = null; }); CAB.screen.map = CAB.screenTex; }
   if (ZOOM.done) {   // 選單：上／下（或 W／S）轉滾輪；其他鍵之後接選角
     if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') { MENU.sel--; e.preventDefault(); }
     else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') { MENU.sel++; e.preventDefault(); }
@@ -1532,7 +1590,7 @@ const _p = new THREE.Vector3(), _q = new THREE.Quaternion();
   envPower(sm(TL.power, TL.power + FIX.length * TL.step + 0.4, t));
   if (free) { _p.copy(camera.position); _q.copy(camera.quaternion); apply(t); camera.position.copy(_p); camera.quaternion.copy(_q); }
   else apply(t);
-  freeMove(); selPad();
+  freeMove(); selPad(); cpuAuto(); demoStep();
   if (SELVIEW && CAB.mode === 'title' && CAB.selTex) selEnter();   // ?selview：直接進選角（鏡頭停在機台前、跟正常流程看到的一樣大；不推近）
   film.uniforms.time.value = performance.now() / 1000;
   if (!waiting || warm++ < 4) composer.render();
