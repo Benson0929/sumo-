@@ -20,6 +20,7 @@ import { setupRyzenTail } from '../fighter2/ryzenTail.js';
 import { setupStripeRing } from '../fighter5/ring.js';
 import { makeFist } from '../fighter5/fist.js';
 import { setupRyzenCloth, fixRyzenCrotch } from '../fighter2/ryzenCloth.js';
+import { smoothFaceNormals } from '../fighter2/ryzenFace.js';
 import { hideMonocleSpokes } from '../fighter4/monocle.js';
 import { loadDone } from '../../match/bearers.js';
 import { ledgeClipTime, recTime } from '../../game/combat.js';
@@ -59,6 +60,11 @@ async function swapGeo(base, url) {
     g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4, true));
     g.setAttribute('aTag', new THREE.BufferAttribute(tg, 1));
     g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeBoundingBox(); g.computeBoundingSphere();
+    if (H.groups) {   // 選角專用高面數模型（?selhi，dev/_selhi_build.py）：一組一個材質；mats＝各組貼圖路徑（null＝遊戲原本的）→ 材質名稱加「@路徑」，matInfo 照著讀
+      for (const [st, n, mi] of H.groups) g.addGroup(st, n, mi);
+      const m0 = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+      mesh.material = H.mats.map(tp => { const m = m0.clone(); if (tp) m.name = `${m0.name}@${tp}`; return m; });
+    }
     mesh.geometry.dispose(); mesh.geometry = g;
   } catch (e) { console.warn('換網格失敗，用 FBX 原本的：', url, e); }
 }
@@ -126,7 +132,8 @@ export const CHAR_SPEC = { fighter1: { file: 'fighter1v2', size: 2.05 / 1.85, he
   // 鬥士二 RYZEN（2026-12-12 使用者）：綁髮髻＋長馬尾的年輕武者、無袖灰紫和服、超寬燈籠褲（Tripo → Mixamo，模型檔 fighter7，材質名 F9_0）；總高 178 公分、頭 0.95 倍
   //   招式：先沿用踢腿組（KICKER_KIT，跟 KAI 一樣），他自己的跑步、L、跳 L、第 12 下接好後逐項換掉；J 還沒給
   //   取代下面的舊鬥士二（髒辮），舊的改名 fighter2old 留著
-  fighter2: { file: 'fighter7', size: 1.78 / 1.85, headScale: 0.95, slash: 'f2', pick: 'f2ndismiss', pickSeq: [{ clip: 'f2ndismiss' }, { clip: 'f2ncatwalk' }],   /* 選角（2026-12-13 使用者「接在一起作為 ryzen 的開場動畫」）：揮手不屑 → 伸展台扭身，整套循環 */ ...KICKER_KIT,   // 2026-12-12 使用者：身高 185 → 178、頭 90% → 95%
+  //   selFile／selGeo（2026-12-14，只在 ?selhi 錄選角影片時用；遊戲裡還是舊模型）：使用者重生的新 RYZEN（character_src/ryzen_v2，Mixamo 只綁出 33 根、大拇指 8 根是 Blender 補的）；肩膀以上 Tripo 原始高模、身體減面重烘焙
+  fighter2: { file: 'fighter7', size: 1.78 / 1.85, headScale: 0.95, selFile: 'character_src/ryzen_v2/rigged41.fbx', selGeo: 'character_src/ryzen_v2/select/ryzen_sel.bin', selFace: { mask: 'character_src/ryzen_v2/select/head_nlmask.png', iters: 400 }, slash: 'f2', pick: 'f2nleftturn', pickSeq: [{ clip: 'f2nleftturn', speed: 0.5 }],   /* 2026-12-14 使用者看到揮手那段聳肩：「把它全部動作改成第二個動作放慢一直循環就好」→ 只留 Left Turn、0.5 倍、一直循環（揮手不屑、Standing Idle 不用了） */ pickPosture: { chest: 8, head: 8, up: 6, back: 8 },   /* 2026-12-14 使用者：「肩膀不要一直垂著，站得挺一點」「肩膀幅度只需要一點點挺就好」→ 用輕的那組 */   /* 選角（2026-12-14 使用者「第一個動作完把第二個動作刪除換我現在第一個動作，然後就接我現在第二個動作一直站著」）：揮手不屑 → Left Turn 各播一次 → Standing Idle 一直循環（原本第二段伸展台扭身拿掉） */ ...KICKER_KIT,   // 2026-12-12 使用者：身高 185 → 178、頭 90% → 95%
     // 第 12 下：Armada（2.67 秒）—— 往前一步（0.35）→ 轉身背對、左腳開始抬（cock 0.92）→ 左腳在高處橫掃一大圈（1.10 經過正前方時在對手頭上 1 公尺）
     //   → 往下掃到頭肩高度（hit 1.18）；finAim：整個人轉 -0.7（約 -40°），讓往下掃的那一格正好在正前方、腳尖打在對手頭的位置（2026-12-12 量測）
     //   打中後收招播 1.15 秒（蹲低再轉一圈、站穩在 2.25 秒）；跳＋L：Martelo do Chão（時間點見 F2N_SLAM_SRC）
@@ -146,6 +153,10 @@ export const CHAR_SPEC = { fighter1: { file: 'fighter1v2', size: 2.05 / 1.85, he
     crotch: { a: 0.3, shin: 1, x: [0.02, 0.07], y: [0.15, 0.25, 0.5, 0.58] },   // 褲襠權重修正（fighters/fighter2/ryzenCloth.js fixRyzenCrotch）：小腿的權重移到大腿、腿的權重 30% 給髖骨
     cloth: { strip: { x: [-0.096, 0.054], y: [0.12, 0.6], z: 0.035, top: 0.44 } },   // 腰帶垂片、褲管飄動（fighters/fighter2/ryzenCloth.js）：垂片在哪（髖部中心為原點、× 身高：x 往左、z 往前、y 腳底＝0）、top＝從哪個高度以下開始飄
     tail: { file: 'assets/fighter7/ponytail.glb', rot: 0, len: 1.75, thick: 0.75, rise: 5, turn: [0.1, 0.4] },   // 長馬尾（fighters/fighter2/ryzenTail.js）：2026-12-12 照原畫綁頭頂、先往上翹再往後彎下來；rot 0＝木簪左右橫插；len＝長度 × 髮髻到髖骨（原畫：往上約一個頭、彎過去、髮尾垂到肩膀）；thick＝粗細倍數（加長不要跟著變粗）；rise＝根部往後傾幾度；turn＝沿著頭髮從哪裡開始彎、到哪裡朝下
+    // selTail（2026-12-14 新 RYZEN 選角模型，使用者畫紅線＋「接太高」「做細一點，看起來要很靈巧」）：根部在後腦橫著的髮髻、只往上往後翹一點，
+    //   約四分之一長度內彎到朝下，中段稍微往背靠，髮尾在腰帶高度往後甩；粗細約原本的六成
+    selTail: { file: 'assets/fighter7/ponytail.glb', rot: 0, anchor: 'back', inset: 0.15, lift: 0.05, len: 1.32, thick: 0.42,
+      shape: [[0, 30], [0.05, 55], [0.1, 130], [0.15, 170], [0.22, 185], [0.35, 192], [0.5, 195], [0.62, 188], [0.72, 178], [0.82, 163], [0.91, 148], [1, 135]] },
     jabLeg: { jab1: { amp: 0 }, jab2: { amp: 0 } },   // 照原檔大小、不套攻擊誇大（1.35 倍會讓膝擊時雙手舉過頭、身體往後仰）
     win: { strong: { start: 0.6, charge: 1.0, lead: 0.02 } } },   // L 蓄力：從蹲最低（0.6）慢慢轉身、停在背對對手（1.0）；放開＝打中（遊戲規則），動作直接接到腳掃到正前方（1.18），停格時腳在對手身上
   fighter2old: { file: 'fighter4', size: 1.80 / 1.85, slash: 'f2', ...KICKER_KIT,   // 新動作（2026-12-08 使用者）逐項換掉踢腿組；還沒換的先沿用
@@ -157,7 +168,7 @@ export const CHAR_SPEC = { fighter1: { file: 'fighter1v2', size: 2.05 / 1.85, he
     jabs: { jab1: 'f2zatk', jab2: ['f2zatk', 'mirror'], jab3: 'f2zkick', strong: 'f2zpunch' },
     win: { strong: { start: 0.8, charge: 1.25, lead: 0.02 } } },   // L：從 0.8 秒開始往後拉，蓄力停在右手拉到最後、身體蹲最低（1.25 秒）；放開直接接到出拳打到（1.55 秒）   // J：Zombie Attack 左右各一下，第三段 Zombie Kicking；L：Zombie Punching
   // 鬥士三（2026-12-12 使用者）：橘色刺蝟頭、金墨鏡、SUMO77 短褲疊超寬牛仔褲（Tripo → Mixamo，模型檔 fighter5，材質名 F6_0）；總高 180 公分（含頭髮）；踢腿組＋金色刀光（slash 'f3' = 鬥士二改紫色前的亮黃金）
-  fighter3: { file: 'fighter5', size: 1.68 / 1.85, slash: 'f3', pick: 'f3dance', pickSeq: [{ clip: 'f3dance' }],   // 2026-12-13 使用者：「kai 選角動畫改成這個跳舞，跳完就重新循環，她的選角就是一直跳舞」（原本 f3pick 只跳 4 秒接站姿）
+  fighter3: { file: 'fighter5', size: 1.68 / 1.85, selGeo: 'character_src/fighter5/select/kai_sel.bin', slash: 'f3', pick: 'f3dance', pickSeq: [{ clip: 'f3dance' }],   // 2026-12-13 使用者：「kai 選角動畫改成這個跳舞，跳完就重新循環，她的選角就是一直跳舞」（原本 f3pick 只跳 4 秒接站姿）
   ...KICKER_KIT,   // KAI：總高 168 公分（2026-12-12 使用者「他只有 168」；原本 180）
     run: { ...KICKER_KIT.run, cadence: 0.65 }, jabLeg: { jab1: { amp: 0, cap: 1.15, clear: 0.24 }, jab2: { amp: 0, cap: 1.15, clear: 0.24 } },   // 2026-12-12 使用者試玩：「跑步腿可以動慢一點點」（步頻 0.75 → 0.65）；「J 前兩段腿踢太高，動作可以小一點」→ 不放大＋限高，使用者從頭／肩膀／胸口三種選了胸口（cap 1.15，腳踝約在對手胸口）
     kick: { ...KICKER_KIT.kick, finAim: { yaw: -0.585, x: 1.31, z: -0.15 }, freeze: true,   // z：-0.26 → -0.15（2026-12-12 KAI 縮成 168 公分、腳變短，往前補 0.14 公尺，腳尖回到約 1.86）
@@ -251,7 +262,9 @@ const RIG_CLIPS = {
   f5crouch: { file: 'f5_crouch', stand: 0.651 },               // AZRA 選角開場（2026-12-13 使用者）：Crouched To Standing 播一次 → 接 f5bounce
   f5bounce: { file: 'f5_bounce', stand: 0.651 },               // AZRA 選角：Bouncing Fight Idle 一直循環
   f2ndismiss: { file: 'f2n_dismiss', stand: 0.651 },           // RYZEN 選角（2026-12-13 使用者）：Dismissing Gesture → 接 f2ncatwalk，整套循環
-  f2ncatwalk: { file: 'f2n_catwalk', stand: 0.651 },           // RYZEN 選角：Catwalk Idle To Twist R
+  f2ncatwalk: { file: 'f2n_catwalk', stand: 0.651 },           // RYZEN 選角：Catwalk Idle To Twist R（2026-12-14 不用了，換成 f2nleftturn）
+  f2nleftturn: { file: 'f2n_leftturn', stand: 63.74 },         // stand 是 0.6374 公尺 ×100：這兩個檔的單位是其他動作檔的 100 倍（匯出設定不同）； RYZEN 選角（2026-12-14 使用者）：Left Turn（2.2 秒，頭和上身往左轉再轉回來，腳不動）→ 接 f2nstandidle
+  f2nstandidle: { file: 'f2n_standidle', stand: 63.74 },       // 單位同上 ×100； RYZEN 選角：Standing Idle 一直循環（3.5 秒）
   f4run:    { file: 'f4_run', stand: 0.59 },                   // 鬥士四跑步：Standing Run Forward
   f2nrun2:  { file: 'f2n_run2', stand: 0.651 },                // RYZEN 跑步（2026-12-13 換）：Run Forward Arc Right（0.9 秒一圈）
   f2nrun:   { file: 'f2n_run', stand: 0.63 },                  // RYZEN 跑步：Sprint（動作檔骨架的髖部高度 0.63 公尺）
@@ -390,7 +403,8 @@ function matInfo(name) {
        ver === '7' ? `fighter6/f7_${idx}` :   // F9＝新鬥士二 RYZEN（2026-12-12，模型檔 fighter7；F8 留給銅像）
        ver === '6' ? `fighter5/f6_${idx}` :   // F7＝鬥士四（2026-12-12，模型檔 fighter6）
        ver === '5' ? `fighter4/f5_${idx}` : ver === '4' ? `fighter3/f4_${idx}` : ver === '3' ? `fighter2/f3_${idx}` : ver === '2' ? `fighter1v2/f2_${idx}` : `fighter1/f1_${idx}`;
-  return { mk, ver, idx, k, tp };
+  const at = (m.name || '').indexOf('@');   // 「F6_0@路徑」：選角專用模型的另一組貼圖（swapGeo）
+  return { mk, ver, idx, k, tp: at >= 0 ? m.name.slice(at + 1) : tp };
 }
 function attachModel(f) {
   dropStripe(f);   // 換角色：上一隻的藍紋發光收掉（不然泛光的計數會留著）
@@ -866,7 +880,7 @@ async function loadRig() {
         if (spec.pick) A.pick = spec.pick;
         if (spec.pickLen) A.pickLen = spec.pickLen;
         if (spec.pickSeq) A.pickSeq = spec.pickSeq;
-        if (spec.pickYaw) A.pickYaw = spec.pickYaw; if (spec.pickWrist) A.pickWrist = spec.pickWrist; if (spec.pickGlow) A.pickGlow = spec.pickGlow;   // 選角亮相：身體轉角、手腕、藍紋常亮（AZRA，見 pickTweak）
+        if (spec.pickYaw) A.pickYaw = spec.pickYaw; if (spec.pickPosture) A.pickPosture = spec.pickPosture; if (spec.pickWrist) A.pickWrist = spec.pickWrist; if (spec.pickGlow) A.pickGlow = spec.pickGlow;   // 選角亮相：身體轉角、手腕、藍紋常亮（AZRA，見 pickTweak）
         if (spec.pickIntro) A.pickIntro = spec.pickIntro;
         if (spec.drive) A.drive = spec.drive;
         if (spec.run) A.run = spec.run;
@@ -878,11 +892,12 @@ async function loadRig() {
         if (spec.win) A.win = spec.win;
         if (spec.fist) A.fist = spec.fist;
         if (spec.handsStill) A.handsStill = true;
-        if (spec.tail) A.tail = spec.tail;
+        if (spec.tail) A.tail = SELHI && spec.selFile && spec.selTail ? spec.selTail : spec.tail;   // 新 RYZEN 選角模型用自己的馬尾形狀
         if (spec.ring) A.ring = spec.ring;
         if (spec.fistMesh) A.fistMesh = true;
-        if (spec.crotch) A.crotch = spec.crotch;   // RYZEN 褲襠權重修正
-        if (spec.cloth) A.cloth = spec.cloth;   // RYZEN 腰帶垂片、褲管飄動
+        const newMesh = SELHI && spec.selFile;   // 新 RYZEN 選角模型：褲襠修正、布條位置是照舊網格量的，先不套
+        if (spec.crotch && !newMesh) A.crotch = spec.crotch;   // RYZEN 褲襠權重修正
+        if (spec.cloth && !newMesh) A.cloth = spec.cloth;   // RYZEN 腰帶垂片、褲管飄動
         who.alt = A; who.jabT = spec.jabT || null; who.kickCombo = !!spec.kick; who.size = (spec.size || 1) * CHAR_SCALE; who.heavy = !!spec.heavy; who.slashBuild = spec.slash || (spec.heavy ? 'heavy' : null);   // 刀光體型（fx/slashvfx.js 的 SLASH_BUILD）
       }
       catch (err) { console.warn(`角色 ${spec.file}.fbx 載入失敗，改用道服角色`, err); }
@@ -1115,13 +1130,15 @@ function pickClip(f) {
     if (f.pickId !== id) { f.pickId = id; f.pickT = 0; }
     f.pickT += M.dt || 0;
     // pickSeq：選角時一直循環的一套動作（一段接一段、最後一段接回第一段；每段結束前 0.3 秒就淡入下一段，接點不會跳）
-    //   pickIntro：循環之前先播一次的開場（例：AZRA 蹲著站起來）
-    const seg = s => s && AC[s.clip] ? { ...s, len: Math.max(0.5, AC[s.clip].duration - (s.from || 0) - 0.3) } : null;
-    const seq = f.alt.pickSeq && f.alt.pickSeq.map(seg).filter(Boolean), intro = seg(f.alt.pickIntro);
-    if (seq && seq.length && intro && f.pickT < intro.len) { Object.assign(r, { want: intro.clip, key: id + 'in', loop: false, startAt: intro.from || 0, fade: 0.2 }); return r; }
-    if (seq && seq.length) { const tq = f.pickT - (intro ? intro.len : 0), P = seq.reduce((a, s) => a + s.len, 0), cyc = Math.floor(tq / P); let t = tq - cyc * P, i = 0;
+    //   pickIntro：循環之前先播一次的開場（例：AZRA 蹲著站起來）；可以是陣列＝好幾段依序各播一次（例：RYZEN 揮手不屑 → Left Turn）
+    //   每段可以給 speed（播放速度，0.5＝慢一半；段長照實際秒數算）
+    const seg = s => s && AC[s.clip] ? { ...s, len: Math.max(0.5, (AC[s.clip].duration - (s.from || 0)) / (s.speed || 1) - 0.3) } : null;
+    const seq = f.alt.pickSeq && f.alt.pickSeq.map(seg).filter(Boolean), intros = [].concat(f.alt.pickIntro || []).map(seg).filter(Boolean), introLen = intros.reduce((a, s) => a + s.len, 0);
+    if (seq && seq.length && f.pickT < introLen) { let t = f.pickT, i = 0; while (i < intros.length - 1 && t >= intros[i].len) { t -= intros[i].len; i++; }
+      Object.assign(r, { want: intros[i].clip, key: id + 'in' + i, loop: false, ts: intros[i].speed || 1, startAt: intros[i].from || 0, fade: i ? 0.3 : 0.2 }); return r; }
+    if (seq && seq.length) { const tq = f.pickT - introLen, P = seq.reduce((a, s) => a + s.len, 0), cyc = Math.floor(tq / P); let t = tq - cyc * P, i = 0;
       while (i < seq.length - 1 && t >= seq[i].len) { t -= seq[i].len; i++; }
-      Object.assign(r, { want: seq[i].clip, key: id + 's' + cyc + '_' + i, loop: false, startAt: seq[i].from || 0, fade: 0.3 }); return r; }
+      Object.assign(r, { want: seq[i].clip, key: id + 's' + cyc + '_' + i, loop: false, ts: seq[i].speed || 1, startAt: seq[i].from || 0, fade: 0.3 }); return r; }
     const ownEnd = f.alt.pickLen ? Math.min(f.alt.pickLen, own ? own.duration - 0.3 : 0) : (own ? own.duration - 0.3 : 0);   // 有設 pickLen：只播這麼久
     if (own && f.pickT < ownEnd) { Object.assign(r, { want: f.alt.pick, key: id, loop: false, fade: 0.2 }); return r; }
     if (AC[PICK_IDLE]) { Object.assign(r, { want: PICK_IDLE, key: id + 'idle', loop: true, fade: 0.3 }); return r; }
@@ -1280,6 +1297,7 @@ function spreadArms(M, deg, sh = 0) {   // deg：上臂繞身體前方軸往外�
 const _ptQ = new THREE.Quaternion(), _ptP = new THREE.Quaternion(), _ptI = new THREE.Quaternion(), _ptA = new THREE.Vector3(), _ptF = new THREE.Vector3(), _ptS = new THREE.Vector3();
 function pickTweak(M, A) {
   if (A.pickYaw) M.pivot.rotation.y += A.pickYaw * Math.PI / 180;
+  if (A.pickPosture) pickPosture(M, A.pickPosture);
   const W = A.pickWrist; if (!W) return;
   M.pivot.updateMatrixWorld(true);
   M.model.getWorldQuaternion(_ptQ); _ptF.set(0, 0, 1).applyQuaternion(_ptQ).normalize(); _ptS.set(1, 0, 0).applyQuaternion(_ptQ).normalize();   // 身體前方、身體左邊（模型面向 +z）
@@ -1295,6 +1313,25 @@ function pickTweak(M, A) {
       b.updateMatrixWorld(true);
     }
   }
+}
+// 選角站姿修正（2026-12-14 使用者看 RYZEN 選角影片：「肩膀不要一直垂著，站得挺一點」）—— 動作原檔不動，選角時每格疊上去：
+//   chest：胸椎往後挺幾度（平均分給 Spine、Spine1、Spine2）；head：脖子、頭往前補回幾度（不然整個人往後仰、下巴抬高，平視要跟 chest 差不多）
+//   up：鎖骨往上抬幾度（肩膀不垂）；back：鎖骨往後收幾度（肩膀不往前圓）。網址 ?posture=胸,頭,抬,收 可以試別的值
+const _ppU = new THREE.Vector3(), _ppS = new THREE.Vector3(), _ppQ = new THREE.Quaternion(), _ppP = new THREE.Quaternion(), _ppR = new THREE.Quaternion();
+const POSTURE_QS = (() => { const v = new URLSearchParams(location.search).get('posture'); if (!v) return null; const [chest, head, up, back] = v.split(',').map(Number); return { chest, head, up, back }; })();
+function pickPosture(M, P0) {
+  const P = POSTURE_QS || P0; M.pivot.updateMatrixWorld(true);
+  M.model.getWorldQuaternion(_ppQ); _ppS.set(1, 0, 0).applyQuaternion(_ppQ).normalize(); _ppU.set(0, 1, 0).applyQuaternion(_ppQ).normalize();   // 身體左邊、身體上方（模型面向 +z）
+  const turn = (name, axis, deg) => { if (!deg) return; const b = (M.armB ??= {})[name] ??= M.model.getObjectByName('mixamorig' + name); if (!b) return;
+    touch(M, b); b.parent.getWorldQuaternion(_ppP); const inv = _ppP.clone().invert();
+    b.quaternion.premultiply(inv.multiply(_ppR.setFromAxisAngle(axis, deg * Math.PI / 180)).multiply(_ppP)); b.updateMatrixWorld(true); };   // 世界座標的轉動換成骨頭自己的：P⁻¹ R P
+  for (const n of ['Spine', 'Spine1', 'Spine2']) turn(n, _ppS, -(P.chest || 0) / 3);   // 繞身體左右軸：負＝往後挺
+  turn('Neck', _ppS, (P.head || 0) * 0.5); turn('Head', _ppS, (P.head || 0) * 0.5);
+  turn('LeftShoulder', _ppU, P.back || 0); turn('RightShoulder', _ppU, -(P.back || 0));   // 繞上下軸：左鎖骨正＝往後、右鎖骨相反
+  M.model.getWorldQuaternion(_ppQ); const F = new THREE.Vector3(0, 0, 1).applyQuaternion(_ppQ).normalize();
+  turn('LeftShoulder', F, P.up || 0); turn('RightShoulder', F, -(P.up || 0));   // 繞前後軸：正＝往上抬（同 spreadArms 的 sh）
+  // 上臂轉回原本的方向：肩膀（關節位置）往上、往後移，手臂還是照動作自然垂著（不然整隻手跟著往外張開）
+  turn('LeftArm', F, -(P.up || 0)); turn('RightArm', F, P.up || 0); turn('LeftArm', _ppU, -(P.back || 0)); turn('RightArm', _ppU, P.back || 0);
 }
 function untouch(M) {
   const sv = M.sv; if (!sv) return;
@@ -1788,12 +1825,15 @@ export function updateModel(f, dt, spinX, spinY) {
 // ?prewarm：開場頁在電梯時就在背景開比賽頁；角色等外層傳來（sumo.html 收到 set-fighters 時呼叫 setFighters）
 export const PREWARM = new URLSearchParams(location.search).has('prewarm');
 let gateOpen = null; const FIGHTER_GATE = PREWARM ? new Promise(r => { gateOpen = r; }) : null;
+const SELHI = /[?&]selhi\b/.test(location.search);
 const PICKABLE = ['fighter1', 'fighter2', 'fighter3', 'fighter4', 'fighter5'], PRE_ALTS = {};
 export const PRELOAD = { fighters: !PREWARM };   // ?prewarm：四隻角色都先讀好了沒
 // 讀一隻角色的模型、零件、馬尾（還沒套到人身上；動作、材質在後面處理）
 async function loadAlt(loader, spec) {
-  const A = { file: spec.file, size: spec.size, base: await loader.loadAsync(`assets/${spec.file}.fbx`) };
-  if (spec.geo && !/apgeo=off/.test(location.search)) await swapGeo(A.base, spec.geo);
+  const A = { file: spec.file, size: spec.size, base: await loader.loadAsync(SELHI && spec.selFile ? spec.selFile : `assets/${spec.file}.fbx`) };   // selFile：選角專用模型自己的骨架（新 RYZEN）
+  if (SELHI && spec.selGeo) await swapGeo(A.base, spec.selGeo);   // ?selhi：錄選角影片用的高面數模型（肩膀以上不減面；檔案在 character_src，不上線）
+  if (SELHI && spec.selGeo && spec.selFace && !/face=off/.test(location.search)) A.faceFix = await smoothFaceNormals(A.base, spec.selFace).catch(e => { console.warn('法令紋修正失敗：', e); return null; });   // 選角模型的法令紋（fighters/fighter2/ryzenFace.js；?face=off 對照）
+  else if (spec.geo && !/apgeo=off/.test(location.search)) await swapGeo(A.base, spec.geo);
   if (spec.file === 'fighter2' || spec.file === 'fighter3') A.parts = await new GLTFLoader().loadAsync(`assets/${spec.file}_parts.glb`);   // 硬零件：盔甲、刀、馬尾（名稱裡寫著要掛的骨頭）
   if (spec.ring) A.ringGltf = await new GLTFLoader().loadAsync(spec.ring.file);   // 角色五背後的青銅圓環（fighters/fighter5/ring.js）
   if (spec.tail) A.tailGltf = await new GLTFLoader().loadAsync(spec.tail.file);   // RYZEN 的長馬尾（fighters/fighter2/ryzenTail.js）

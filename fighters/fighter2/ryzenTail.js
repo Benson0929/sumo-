@@ -29,6 +29,8 @@ const ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
 // f：鬥士；model：剛載入、還在綁定姿勢的模型（還沒放進場景）；gltf：馬尾檔
 // opt：rot（木簪方向：繞頭髮轉幾度；0＝左右橫插）、len（頭髮長度 × 髮髻到髖骨的高度）、rise（根部往後傾幾度，0＝直直往上）、
 //      turn（沿著頭髮從哪裡開始往後彎、到哪裡彎到朝下）、thick（粗細倍數：加長時不要跟著變粗）、inset／sink（木簪中心從髮髻後緣往前收、從髮髻頂往下沉多少，× 頭半徑）、tint
+//      anchor: 'back'（2026-12-14 新 RYZEN：髮髻橫在後腦、往後突出）＝木簪中心放在髮髻後緣往前收 inset、往上 lift（× 頭半徑），不找髮髻頂（會找到頭頂）
+//      shape（2026-12-14 照使用者紅線）：沿著頭髮的方向控制點 [[沿著頭髮的比例 0～1, 角度(度)], ...]（0＝往上、90＝往後、180＝往下、超過 180＝往背靠），中間線性內插；有寫就取代 rise／turn
 export function setupRyzenTail(f, model, gltf, opt = {}) {
   model.updateMatrixWorld(true);
   let body = null; model.traverse(o => { if (o.isSkinnedMesh && (!body || o.geometry.attributes.position.count > body.geometry.attributes.position.count)) body = o; });
@@ -51,7 +53,8 @@ export function setupRyzenTail(f, model, gltf, opt = {}) {
   const headR = top - H0.y;                                      // 大約一個頭的半徑（頭骨到頭頂）
   const bunC = bunBack.clone().addScaledVector(fwd, headR * (opt.inset ?? 0.3));
   let bunTop = -Infinity; for (const p of hv) if (Math.hypot(p.x - bunC.x, p.z - bunC.z) < headR * 0.25) bunTop = Math.max(bunTop, p.y);   // 髮髻正上方最高的地方
-  const anchor = bunC.clone().setY(bunTop - headR * (opt.sink ?? 0.1));
+  const anchor = opt.anchor === 'back' ? bunBack.clone().addScaledVector(fwd, headR * (opt.inset ?? 0.2)).addScaledVector(up, headR * (opt.lift ?? 0))
+    : bunC.clone().setY(bunTop - headR * (opt.sink ?? 0.1));
   // 馬尾模型：合成一份形狀（Y 朝上，木簪在最上面、髮尾在 y 最小）
   const src = []; gltf.scene.updateMatrixWorld(true); gltf.scene.traverse(o => { if (o.isMesh) src.push(o); });
   const geo = src[0].geometry.clone().applyMatrix4(src[0].matrixWorld);
@@ -68,11 +71,15 @@ export function setupRyzenTail(f, model, gltf, opt = {}) {
   // ② 彎曲的中心線（綁定姿勢、世界座標）：s＝沿著頭髮離木簪中心的距離；方向 θ：0＝往上、90°＝往後、180°＝往下
   const Lw = (opt.len ?? 1.0) * (anchor.y - wp(hips).y), sc = Lw / (pinY - ymin), scT = sc * (opt.thick ?? 1);   // 頭髮長度、長度的放大倍數、粗細的放大倍數
   const rise = (opt.rise ?? 8) * Math.PI / 180, turn = opt.turn ?? [0.15, 0.55];
-  const thAt = s => rise + (Math.PI - rise) * ss(turn[0], turn[1], s / Lw);
+  const shape = opt.shape ? opt.shape.map(([u, d]) => [u, d * Math.PI / 180]) : null;
+  const thAt = shape ? s => { const u = s / Lw; if (u <= shape[0][0]) return shape[0][1];
+      for (let i = 1; i < shape.length; i++) if (u <= shape[i][0]) { const [u0, a0] = shape[i - 1], [u1, a1] = shape[i]; return a0 + (a1 - a0) * (u - u0) / (u1 - u0); }
+      return shape[shape.length - 1][1]; }
+    : s => rise + (Math.PI - rise) * ss(turn[0], turn[1], s / Lw);
   const dir = (th, out) => out.copy(up).multiplyScalar(Math.cos(th)).addScaledVector(fwd, -Math.sin(th));    // 沿著頭髮往前的方向
   const nrm = (th, out) => out.copy(fwd).multiplyScalar(Math.cos(th)).addScaledVector(up, Math.sin(th));     // 跟著轉的「前」
   const NS = 400, Cs = [anchor.clone()]; { const p = anchor.clone(), d = new THREE.Vector3(); for (let j = 1; j <= NS; j++) { p.addScaledVector(dir(thAt((j - 0.5) / NS * Lw), d), Lw / NS); Cs.push(p.clone()); } }
-  const C = (s, out) => { if (s <= 0) return out.copy(anchor).addScaledVector(dir(rise, _w), s); const t = Math.min(NS - 0.001, s / Lw * NS), j = Math.floor(t); return out.copy(Cs[j]).lerp(Cs[j + 1], t - j); };
+  const C = (s, out) => { if (s <= 0) return out.copy(anchor).addScaledVector(dir(thAt(0), _w), s); const t = Math.min(NS - 0.001, s / Lw * NS), j = Math.floor(t); return out.copy(Cs[j]).lerp(Cs[j + 1], t - j); };
   // 頂點：原檔（繞頭髮轉 rot）→ 沿著中心線擺：x → 左右、往髮尾 → 沿著頭髮、z → 跟著轉的前後（翻過來保持右手座標，法線一起轉）
   const rot = opt.rot ?? 0, cr = Math.cos(rot), sr = Math.sin(rot);
   const pos = new Float32Array(ap.count * 3), nor = new Float32Array(ap.count * 3), sA = new Float32Array(ap.count);
@@ -135,7 +142,8 @@ export function setupRyzenTail(f, model, gltf, opt = {}) {
   });
   const gap = TAIL_P.margin * Lw;
   // 「原本的形狀」：彎的那段（往上翹、往後彎）照中心線、跟著頭；垂下來的那段碰到背就貼著背（綁定姿勢先算好）
-  const uK = sk.map(s => s / Lw), arcEnd = turn[1] + 0.05;
+  const uK = sk.map(s => s / Lw);
+  let arcEnd = turn[1] + 0.05; if (shape) { let u = 0; while (u < 1 && thAt(u * Lw) < Math.PI * 0.94) u += 0.005; arcEnd = u + 0.05; }   // shape：彎到快朝下的地方
   const tg = restW.map(p => p.clone()), segL = []; for (let i = 0; i < N; i++) segL.push(restW[i + 1].distanceTo(restW[i]));
   for (let it = 0; it < 30; it++) for (let i = 2; i <= N; i++) {
     if (uK[i] <= arcEnd) continue;

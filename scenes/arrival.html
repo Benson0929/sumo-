@@ -419,7 +419,9 @@ const SEL = { on: QS0.has('select') || SELVIEW, sel: 0, t0: null, dur: 3.2, sw: 
 // 2026-12-13 上線：影片從 dev/ 搬到 assets/ui/select/；RYZEN、BULK 還沒錄（之後錄好再加回：fighter2 ryzen_pick_intro/loop、fighter1 bulk_pick_intro/loop），先不讀，線上才不會一直 404
 // 2026-12-13 使用者換選角動作：KAI 一直跳舞（新的 Hip Hop Dancing）、CORVUS＝Idle 接站姿端詳一整套、RYZEN＝揮手不屑接伸展台扭身一整套 → 都只有 loop（錄第二輪，頭尾接得上）；
 //   AZRA＝蹲著站起來（intro，連第一輪彈跳）→ 彈跳備戰（loop）
-const SEL_VIDS = { fighter4: { loop: 'corvus_set_loop' }, fighter3: { loop: 'kai_dance_loop' }, fighter2: { loop: 'ryzen_set_loop' }, fighter5: { intro: 'azra_pick_intro', loop: 'azra_pick_loop' } };
+// 2026-12-14 使用者換 RYZEN 選角動作：揮手不屑 → Left Turn → Standing Idle 一直站著 → 跟 AZRA 一樣分兩段：intro＝揮手＋轉頭＋第一輪站姿（9.3 秒）、loop＝第二輪站姿（3.23 秒）；臉是修過法令紋的選角模型
+// 2026-12-14 使用者看到揮手那段聳肩：「把它全部動作改成第二個動作放慢一直循環就好」→ RYZEN 只剩 Left Turn 0.5 倍的循環（一圈 4.17 秒），不再有 intro
+const SEL_VIDS = { fighter4: { loop: 'corvus_set_loop' }, fighter3: { loop: 'kai_dance_loop' }, fighter2: { loop: 'ryzen_pick_loop' }, fighter5: { intro: 'azra_pick_intro', loop: 'azra_pick_loop' } };
 if (SEL.on) {
   SEL.imgs = SEL.pics.map(n => { const im = new Image(); im.src = `../assets/ui/select/${n}.jpg`; return im; });
   const mk = (name, loop) => { const v = document.createElement('video'); v.muted = true; v.loop = loop; v.playsInline = true; v.preload = 'auto'; v.src = `../assets/ui/select/${name}.mp4`;
@@ -541,7 +543,8 @@ const cb = (w, h, d, x, y, z, m, rx = 0) => { const o = new THREE.Mesh(new THREE
         const og = oc.getContext('2d'); og.globalCompositeOperation = 'source-over'; og.fillStyle = '#000'; og.fillRect(0, 0, cw, ch); og.imageSmoothingQuality = 'high';
         // 2026-12-13 使用者：「選角畫面的角色再下去一點點」→ 整隻往下移 20（草稿單位，約框高 4%）；?chardy= 可以試別的值
         //   2026-12-13 使用者：「Kai 再下去一點點」→ 每隻角色可以再各自加（KAI 多 18）
-        const cdy = SH((QS0.has('chardy') ? +QS0.get('chardy') : 20) + ({ fighter3: 18 }[SEL.chars[SEL.sel]] || 0));
+        //   2026-12-14 使用者看 RYZEN 新選角影片：「把角色往下移一點」→ RYZEN 多 24（他在影片裡本來就比別人高約 50 像素：腳在第 937 列，其他人約 986）
+        const cdy = SH((QS0.has('chardy') ? +QS0.get('chardy') : 20) + ({ fighter3: 18, fighter2: 24 }[SEL.chars[SEL.sel]] || 0));
         og.drawImage(v, 0, 0, vw, sy + sh, cx0 - (vw / 2 + 32) * kx, dy - sy * ky + cdy, vw * kx, (sy + sh) * ky);   // 角色在影片中線右邊約 32 像素
         const fb = dh * 0.07, gr = og.createLinearGradient(0, ch, 0, ch - fb); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); og.fillStyle = gr; og.fillRect(0, ch - fb, cw, fb);
         if (!popOn) { G.save(); G.globalCompositeOperation = 'screen'; G.drawImage(oc, 0, 0); G.restore(); } SEL.ocNew = true; }
