@@ -274,7 +274,8 @@ const SELVIEW = QS0.has('selview');
 //     → 鏡頭後段加速被吸進去（視角變廣、畫面往中間拉的動態模糊、整個畫面像映像管玻璃一樣彎），浮出的三層依序從鏡頭旁邊飛過去
 //   ?pop=a3（2026-12-13 使用者畫草圖：「鏡頭放大，螢幕往前跑的時候螢幕是先從外圍往前、中心比較凹的包覆著鏡頭的感覺」）＝A2 再加：
 //     螢幕那片面變成往內凹的碗——四角先往前衝、四邊中間慢一點、中心留在後面；邊緣一路往外擴、繞到鏡頭旁邊把鏡頭包起來（從鏡頭看四邊往內彎）
-const POP = (QS0.get('pop') || '').toLowerCase(), POPTEST = QS0.has('poptest'), POPA = POP === 'a' || POP === 'a2' || POP === 'a3', SUCK = POP === 'a2' || POP === 'a3', WRAP = POP === 'a3';
+//   2026-12-14 使用者：「選完角色被遊戲吸進去的分層效果你也沒上 Github」→ A3 改成預設（網址沒給 pop 就是 a3）；?pop=off 回到沒有特效
+const POP = (QS0.get('pop') ?? 'a3').toLowerCase(), POPTEST = QS0.has('poptest'), POPA = POP === 'a' || POP === 'a2' || POP === 'a3', SUCK = POP === 'a2' || POP === 'a3', WRAP = POP === 'a3';
 // 2026-12-13 使用者：「六個角色置中」→ 六格（3 欄、每格寬 118、間距 126，總寬 370）放在草稿（寬 944）正中間：起點 287（原本 319 偏右 32）；上面的角色影片跟著對齊格子中線
 const SEL_X0 = QS0.get('selq') === 'old' ? 319 : 472 - 185;
 const SEL_CM = { fighter1: 185, fighter2: 178, fighter3: 168, fighter4: 190, fighter5: 185 };   // 選角大圖裁切用的身高（公分）
