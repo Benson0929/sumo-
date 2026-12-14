@@ -28,7 +28,7 @@ export const CLOTH_P = {
   swayTop: [0.5, 0.58],   // 腰附近不飄：從這個高度開始減少、到這裡完全不飄（× 身高，腳底＝0）
 };
 
-const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _a = new THREE.Vector3(), _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4();
+const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _a = new THREE.Vector3(), _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _q = new THREE.Quaternion();
 const ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const segDist = (p, a, b) => { _a.subVectors(b, a); const t = Math.max(0, Math.min(1, _w.subVectors(p, a).dot(_a) / (_a.lengthSq() || 1e-9))); return _w.copy(a).addScaledVector(_a, t).distanceTo(p); };
 // 褲襠的影子（2026-12-13）：大跨步時兩腿中間被撐開的那片布會反光成一整片灰（貼圖本身是黑緞面，不是顏色問題）
@@ -40,7 +40,9 @@ const LEGS = [['LeftUpLeg', 'LeftLeg'], ['LeftLeg', 'LeftFoot'], ['RightUpLeg', 
 
 // f：鬥士；model：剛載入、還在綁定姿勢的模型；opt.strip：垂片在哪（髖部中心為原點、身高為單位：x 往左、z 往前、y 腳底＝0）
 //   { x: [左右範圍], y: [高度範圍], z: 前面至少多少, top: 從哪個高度以下開始飄 }；strip: false＝不做垂片、只做褲管飄動
-//   （2026-12-14 新 RYZEN 遊戲模型：整隻是一塊、UV 島被重展切得很碎，「整個 UV 島都在範圍裡」挑不出垂片 → 先關垂片，等在 Blender 標好垂片再接）
+//   （2026-12-14 新 RYZEN 遊戲模型：整隻是一塊、UV 島被重展切得很碎，「整個 UV 島都在範圍裡」挑不出垂片）
+//   strip.tag：照網格的 aTag 標記（模型檔裡先標好：255＝垂片本體、1～254＝四周淡出，跟著動的比例＝標記 / 255；dev/_stripmap.js 算、dev/_ryzen_striptag.py 寫進去）
+//     新模型的垂片上半段跟褲子前片黏在一起（同一片網格），下半段懸空在褲子前面 5～8 公分 → 本體整片跟著鏈走，黏住的邊緣往外三圈淡出，不會撕開
 export function setupRyzenCloth(f, model, opt = {}) {
   model.updateMatrixWorld(true);
   let body = null; model.traverse(o => { if (o.isSkinnedMesh && o.name !== 'ryzenTail' && (!body || o.geometry.attributes.position.count > body.geometry.attributes.position.count)) body = o; });
@@ -50,7 +52,7 @@ export function setupRyzenCloth(f, model, opt = {}) {
   const P = CLOTH_P, K = P.seg, g = body.geometry, MW = body.matrixWorld, MWi = MW.clone().invert();
   const wp = o => o.getWorldPosition(new THREE.Vector3());
   const msW = model.getWorldScale(new THREE.Vector3()).x;
-  const NOSTRIP = opt.strip === false;
+  const NOSTRIP = opt.strip === false, TAG = !NOSTRIP && !!(opt.strip && opt.strip.tag) && !!g.attributes.aTag;
   let D = g.userData.rcloth;
   if (!D) {   // 頂點資料（共用網格只算一次）
     const pa = g.attributes.position, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, NV = pa.count, bones = body.skeleton.bones;
@@ -71,8 +73,9 @@ export function setupRyzenCloth(f, model, opt = {}) {
     const bad = new Uint8Array(NV);
     for (let t = 0; t < NT; t++) { const [a, b, c] = tv(t), ia = inB(a), ib = inB(b), ic = inB(c); if (ia && ib && ic) { par[find(b)] = find(a); par[find(c)] = find(a); } }
     for (let t = 0; t < NT; t++) { const [a, b, c] = tv(t), ia = inB(a), ib = inB(b), ic = inB(c); if ((ia || ib || ic) && !(ia && ib && ic)) for (const q of [a, b, c]) if (inB(q)) bad[find(q)] = 1; }
-    const strip = new Uint8Array(NV); let sn = 0, ybot = Infinity;
-    if (!NOSTRIP) for (let i = 0; i < NV; i++) if (inB(i) && !bad[find(i)]) { strip[i] = 1; sn++; ybot = Math.min(ybot, ny[i]); }
+    const strip = new Uint8Array(NV), follow = new Float32Array(NV); let sn = 0, ybot = Infinity;
+    if (TAG) { const ta = g.attributes.aTag; for (let i = 0; i < NV; i++) { const t = ta.getX(i); if (!t) continue; follow[i] = t / 255; if (t === 255) { strip[i] = 1; sn++; ybot = Math.min(ybot, ny[i]); } } }
+    else if (!NOSTRIP) for (let i = 0; i < NV; i++) if (inB(i) && !bad[find(i)]) { strip[i] = 1; follow[i] = 1; sn++; ybot = Math.min(ybot, ny[i]); }
     // 鏈的節點：從 top 到垂片最下面平均分，每個節點＝那個高度垂片頂點的中心（綁定姿勢、網格自己的座標）
     const yb = ybot + 0.01, nodesML = [];
     for (let k = 0; k <= K && !NOSTRIP; k++) {
@@ -82,9 +85,9 @@ export function setupRyzenCloth(f, model, opt = {}) {
     }
     // 頂點：aStrip＝（沿著鏈的位置 0～K、跟著鏈的比例 0～1）
     const aStrip = new Float32Array(NV * 2);
-    for (let i = 0; i < NV; i++) if (strip[i] && ny[i] < top) { aStrip[i * 2] = Math.max(0, Math.min(K, (top - ny[i]) / (top - yb) * K)); aStrip[i * 2 + 1] = 1; }   // 節點 0 的位移固定是 0 → 上端自然接上，不用漸變
+    for (let i = 0; i < NV; i++) if (follow[i] > 0 && ny[i] < top) { aStrip[i * 2] = Math.max(0, Math.min(K, (top - ny[i]) / (top - yb) * K)); aStrip[i * 2 + 1] = follow[i]; }   // 節點 0 的位移固定是 0 → 上端自然接上，不用漸變
     // 每個節點的錨點：離節點最近的垂片頂點（每格用它的蒙皮位置當目標）
-    const anchor = nodesML.map(c => { const cw = c.clone().applyMatrix4(MW); let bi = -1, bd = Infinity; for (let i = 0; i < NV; i++) if (strip[i] || ny[i] >= top - 0.005) { if (!strip[i] && !inB(i)) continue; const d = (pw[i * 3] - cw.x) ** 2 + (pw[i * 3 + 1] - cw.y) ** 2 + (pw[i * 3 + 2] - cw.z) ** 2; if (d < bd) { bd = d; bi = i; } } return bi; });
+    const anchor = nodesML.map(c => { const cw = c.clone().applyMatrix4(MW); let bi = -1, bd = Infinity; for (let i = 0; i < NV; i++) if (strip[i] || ny[i] >= top - 0.005) { if (!strip[i] && (TAG || !inB(i))) continue; const d = (pw[i * 3] - cw.x) ** 2 + (pw[i * 3 + 1] - cw.y) ** 2 + (pw[i * 3 + 2] - cw.z) ** 2; if (d < bd) { bd = d; bi = i; } } return bi; });
     // ② 褲管：aSway＝離腿骨的距離（越外圈越大）× 四段腿各自的蒙皮權重；腰附近、垂片不算
     const segW = LEGS.map(([a, b]) => [wp(bone(a)), wp(bone(b))]), legI = LEGS.map(([a]) => bones.indexOf(bone(a)));
     const aSway = new Float32Array(NV * 4), r0 = P.swayR[0] * H, r1 = P.swayR[1] * H;
@@ -120,7 +123,9 @@ export function setupRyzenCloth(f, model, opt = {}) {
     mat.customProgramCacheKey = () => prevKey() + '|rcloth2';
     mat.needsUpdate = true;
   }
-  f.rcloth = { noStrip: !D.nodesML.length, body, model, legB, U, K, anchor: D.anchor, segL, H: D.H, total: segL.reduce((a, b) => a + b, 0), tg: nodesW.map(p => p.clone()), nrm: nodesW.map(() => new THREE.Vector3()),
+  let fwdH = null;   // 新模型（標記）：往外＝身體正前方（髖骨座標），見 stepRyzenCloth
+  if (TAG) { const sd = wp(bone('LeftUpLeg')).sub(wp(bone('RightUpLeg'))); sd.y = 0; sd.normalize(); fwdH = new THREE.Vector3().crossVectors(sd, new THREE.Vector3(0, 1, 0)).normalize().applyQuaternion(hips.getWorldQuaternion(new THREE.Quaternion()).invert()); }
+  f.rcloth = { noStrip: !D.nodesML.length, liveLen: TAG, fwdH, hips, body, model, legB, U, K, anchor: D.anchor, segL, H: D.H, total: segL.reduce((a, b) => a + b, 0), tg: nodesW.map(p => p.clone()), nrm: nodesW.map(() => new THREE.Vector3()),
     x: nodesW.map(p => p.clone()), px: nodesW.map(p => p.clone()), sp: [0, 1, 2, 3].map(() => ({ p: new THREE.Vector3(), v: new THREE.Vector3() })), init: false };
 }
 
@@ -178,8 +183,12 @@ export function stepRyzenCloth(f, dt) {
   { const dl = _v.subVectors(_cap[0][1], _cap[0][0]).normalize(), dr = _w.subVectors(_cap[2][1], _cap[2][0]).normalize();   // 褲襠的影子：兩條大腿的夾角
     const ang = Math.acos(Math.max(-1, Math.min(1, dl.dot(dr)))) * 57.2958; T.U.uWebK.value = /web=off/.test(location.search) ? 0 : WEB.dark * ss(WEB.ang[0], WEB.ang[1], ang); }
   // 垂片每個節點的目標：錨點頂點原本蒙皮的位置；往外的方向：離最近那段腿骨的方向（位移不能往裡面跑）
+  //   新模型（標記）：垂片上段綁髖骨、下段綁大腿，忍者跑抬腿時「離腿骨的方向」會變成朝下朝後 → 跑步的落後量沒被擋掉，整片被拉進褲子裡（2026-12-14）
+  //   → 往外改用身體正前方（髖骨轉到哪、前方就跟到哪）：垂片只能往前、往旁邊飄，往後貼著褲子
+  if (T.fwdH) { T.hips.getWorldQuaternion(_q); _a.copy(T.fwdH).applyQuaternion(_q).transformDirection(toL); for (let k = 0; k <= K; k++) T.nrm[k].copy(_a); }
   for (let k = 0; k <= K && !T.noStrip; k++) {
     T.body.getVertexPosition(T.anchor[k], tg[k]); T.body.localToWorld(tg[k]).applyMatrix4(toL);
+    if (T.fwdH) continue;
     let bd = Infinity; for (let j = 0; j < 4; j++) { const [a, b] = _cap[j]; _a.subVectors(b, a); const t = Math.max(0, Math.min(1, _w.subVectors(tg[k], a).dot(_a) / (_a.lengthSq() || 1e-9))); _w.copy(a).addScaledVector(_a, t); const d = _w.distanceTo(tg[k]); if (d < bd) { bd = d; T.nrm[k].subVectors(tg[k], _w).normalize(); } }
   }
   const h = Math.min(dt, 1 / 30);
@@ -192,7 +201,10 @@ export function stepRyzenCloth(f, dt) {
   if (!T.noStrip) { x[0].copy(tg[0]); px[0].copy(tg[0]); }
   for (let i = 1; i <= K && !T.noStrip; i++) { const p = x[i]; _v.subVectors(p, px[i]).multiplyScalar(keep); px[i].copy(p); p.add(_v).addScaledVector(_a, g); p.addScaledVector(_w.subVectors(tg[i], p), pull); }
   for (let it = 0; it < P.iters && !T.noStrip; it++) for (let i = 1; i <= K; i++) {
-    _v.subVectors(x[i], x[i - 1]); x[i].copy(x[i - 1]).addScaledVector(_v, T.segL[i - 1] * ms / (_v.length() || 1e-6));
+    // 每節長度：舊模型垂片整條綁在大腿上（長度不變）→ 綁定姿勢量的固定長度；新模型（標記）垂片上段綁髖骨、下段綁大腿，跑步時本身會被拉長壓短 0.55～1.36 倍
+    //   → 用當下錨點之間的長度，不然固定長度一直跟目標互相拉扯、站著不動也被推開 10 公分以上（2026-12-14）
+    const L = T.liveLen ? tg[i].distanceTo(tg[i - 1]) : T.segL[i - 1] * ms;
+    _v.subVectors(x[i], x[i - 1]); x[i].copy(x[i - 1]).addScaledVector(_v, L / (_v.length() || 1e-6));
     _v.subVectors(x[i], tg[i]); const dn = _v.dot(T.nrm[i]); if (dn < 0) _v.addScaledVector(T.nrm[i], -dn);   // 不往腿裡面跑
     if (_v.length() > maxD) _v.setLength(maxD); x[i].copy(tg[i]).add(_v);
   }

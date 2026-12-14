@@ -118,7 +118,7 @@ const KICKER_KIT = { kick: { combo: 'f2kick', fin: 'f2fin', slam: 'f2flip',
 // 選角：?char= 是玩家的角色、?foe= 是對手的角色（沒寫 = 道服角色）。fighter1：第一個鬥士（第二版身體），fighter1old：舊版
 // pick：選角時的亮相動作（2026-12-13 使用者給的動作檔；RIG_CLIPS 裡的名字）—— BULK＝戰吼、RYZEN＝鞠躬、KAI＝街舞、CORVUS＝站著端詳
 // 2026-12-14 新 RYZEN 遊戲模型（使用者重生的 ryzen_v2：dev/_game_build.py 整隻減面＋兩區重展 UV＋從高模烘焙；骨架檔 assets/fighter7v2.fbx 只有骨架和極小網格）
-//   ?ryzen=old：回舊 RYZEN（fighter7）對照。褲管飄動、褲襠權重修正照用；腰帶垂片（新網格整隻一塊、UV 島太碎，用範圍挑不出來）先不套
+//   ?ryzen=old：回舊 RYZEN（fighter7）對照。褲管飄動、褲襠權重修正照用；腰帶垂片 2026-12-14 改用模型檔裡的標記（新網格整隻一塊、UV 島太碎，用範圍挑不出來）
 //   遊戲裡近拍臉上一塊一塊的亮暗＝擂台頂光的陰影精度（舊模型一樣有，遊戲鏡頭距離看不到），不是新模型的問題
 const RYZEN_OLD = /[?&]ryzen=old\b/.test(location.search);
 const RYZEN_TAIL = { file: 'assets/fighter7/ponytail.glb', rot: 0, anchor: 'back', inset: 0.15, lift: 0.05, len: 1.32, thick: 0.42,   // 新 RYZEN 的馬尾（同選角影片）
@@ -159,7 +159,7 @@ export const CHAR_SPEC = { fighter1: { file: 'fighter1v2', size: 2.05 / 1.85, he
     fist: 'blade',   // 手：繃直的手刀（2026-12-12 照原畫的氣質：一樣有力，但不像握拳那麼街頭；見 A.fist）
     crotch: { a: 0.3, shin: 1, x: [0.02, 0.07], y: [0.15, 0.25, 0.5, 0.58] },   // 褲襠權重修正（ryzenCloth.js fixRyzenCrotch：小腿的權重移到大腿、腿的權重 30% 給髖骨）；2026-12-14 新模型換回忍者跑（大跨步）也會把褲襠拉成一片 → 新舊模型都套
     ...(RYZEN_OLD ? {
-    cloth: { strip: { x: [-0.096, 0.054], y: [0.12, 0.6], z: 0.035, top: 0.44 } } } : { cloth: { strip: false } }),   // 新模型：先只開褲管飄動（垂片要在 Blender 標出來才找得到，見 ryzenCloth.js）   // 腰帶垂片、褲管飄動（fighters/fighter2/ryzenCloth.js）：垂片在哪（髖部中心為原點、× 身高：x 往左、z 往前、y 腳底＝0）、top＝從哪個高度以下開始飄
+    cloth: { strip: { x: [-0.096, 0.054], y: [0.12, 0.6], z: 0.035, top: 0.44 } } } : { cloth: { strip: !/[?&]strip=on\b/.test(location.search) ? false : { tag: true, top: +(location.search.match(/striptop=([\d.]+)/) || [])[1] || 0.5 } } }),   // 新模型：垂片照模型檔裡的標記（2026-12-14，見 ryzenCloth.js）；還沒調好（跑步時一直被推到上限 23 公分）→ 預設關，?strip=on 開來測；top＝從哪個高度以下開始飄（× 身高），?striptop= 試   // 腰帶垂片、褲管飄動（fighters/fighter2/ryzenCloth.js）：垂片在哪（髖部中心為原點、× 身高：x 往左、z 往前、y 腳底＝0）、top＝從哪個高度以下開始飄
     tail: RYZEN_OLD ? { file: 'assets/fighter7/ponytail.glb', rot: 0, len: 1.75, thick: 0.75, rise: 5, turn: [0.1, 0.4] } : RYZEN_TAIL,   // 長馬尾（fighters/fighter2/ryzenTail.js）：2026-12-12 照原畫綁頭頂、先往上翹再往後彎下來；rot 0＝木簪左右橫插；len＝長度 × 髮髻到髖骨（原畫：往上約一個頭、彎過去、髮尾垂到肩膀）；thick＝粗細倍數（加長不要跟著變粗）；rise＝根部往後傾幾度；turn＝沿著頭髮從哪裡開始彎、到哪裡朝下
     // selTail（2026-12-14 新 RYZEN 選角模型，使用者畫紅線＋「接太高」「做細一點，看起來要很靈巧」）：根部在後腦橫著的髮髻、只往上往後翹一點，
     //   約四分之一長度內彎到朝下，中段稍微往背靠，髮尾在腰帶高度往後甩；粗細約原本的六成
