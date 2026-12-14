@@ -31,11 +31,12 @@
      舊連結 index.html?char=…（以前首頁就是比賽）→ 直接轉到比賽頁 -->
 <script>if (new URLSearchParams(location.search).has('char')) location.replace('sumo.html' + location.search);
   window.SUMO_SELECT = !new URLSearchParams(location.search).has('menu');
-  document.getElementById('arr').src = 'scenes/arrival.html?wait&embed' + (window.SUMO_SELECT ? '&select' : '') + (new URLSearchParams(location.search).has('pop') ? '&pop=' + encodeURIComponent(new URLSearchParams(location.search).get('pop')) : '') + (new URLSearchParams(location.search).has('selpr') ? '&selpr=' + encodeURIComponent(new URLSearchParams(location.search).get('selpr')) : '') + (new URLSearchParams(location.search).has('cpusel') ? '&cpusel=' + encodeURIComponent(new URLSearchParams(location.search).get('cpusel')) : '') + (new URLSearchParams(location.search).has('demo') ? '&demo' : '');   // 2026-12-14 電腦自動選角預設開，?cpusel=off 關（值要一起傳）；?demo：錄影用（自動按鍵、固定路線）   // ?pop=a／b／c：確定選角後的浮出特效（測試用，還沒定案）
+  document.getElementById('arr').src = 'scenes/arrival.html?wait&embed' + (window.SUMO_SELECT ? '&select' : '') + (new URLSearchParams(location.search).has('pop') ? '&pop=' + encodeURIComponent(new URLSearchParams(location.search).get('pop')) : '') + (new URLSearchParams(location.search).has('selpr') ? '&selpr=' + encodeURIComponent(new URLSearchParams(location.search).get('selpr')) : '') + (new URLSearchParams(location.search).has('cpusel') ? '&cpusel=' + encodeURIComponent(new URLSearchParams(location.search).get('cpusel')) : '') + (new URLSearchParams(location.search).has('demo') ? '&demo' : '') + (new URLSearchParams(location.search).get('p2') === '1' ? '&p2=1' : '');   // 2026-12-14 ?p2=1：選角右邊換成 2P（兩個人都選）   // 2026-12-14 電腦自動選角預設開，?cpusel=off 關（值要一起傳）；?demo：錄影用（自動按鍵、固定路線）   // ?pop=a／b／c：確定選角後的浮出特效（測試用，還沒定案）
   // 2026-12-13 使用者：選角時就先載入比賽（兩隻角色以外的東西先載）→ 一打開就在背景開比賽頁（看不見），電梯那十幾秒先載好
   //   ?prewarm=off：不預先載入（對照用：放大完才換頁，會看到原本的載入畫面）
   { const q = new URLSearchParams(location.search); if (window.SUMO_SELECT && q.get('prewarm') !== 'off') {
-    const m = document.createElement('iframe'); m.id = 'match'; m.allow = 'autoplay; gamepad; fullscreen'; m.src = 'sumo.html?prewarm'; document.body.appendChild(m); } }</script>
+    const m = document.createElement('iframe'); m.id = 'match'; m.allow = 'autoplay; gamepad; fullscreen'; m.src = 'sumo.html?prewarm' + (q.get('p2') === '1' ? '&p2=1' : ''); document.body.appendChild(m); } }   // ?p2=1：比賽頁一開始就是雙人模式
+</script>
 <!-- 2026-12-08 使用者：遊戲機按 START → 鏡頭推進螢幕同時變黑 → 接撞破螢幕的影片（Runway Aleph 版，壓暗＋交叉淡化） -->
 <!-- 2026-12-08 使用者：去除撞破玻璃影片（原 <video id="imp" src="video/impact_aleph_dark.mp4">） -->
 <script type="importmap">
@@ -59,7 +60,7 @@
     history.replaceState(null, '', M.url); };   // 之後重新整理＝直接開這場比賽
   addEventListener('message', e => {
     if (e.origin !== location.origin || !e.data) return; const d = e.data;
-    if (d.sumo === 'start-match' && typeof d.url === 'string') { const mm = d.url.match(/^sumo\.html\?char=(fighter\d)&foe=(fighter\d)$/); if (!mm) return;
+    if (d.sumo === 'start-match' && typeof d.url === 'string') { const mm = d.url.match(/^sumo\.html\?char=(fighter\d)&foe=(fighter\d)(&p2=1)?$/); if (!mm) return;
       if (!match) { location.href = d.url; return; }
       M.url = d.url; M.zoom = true; M.t = performance.now();
       // 放大完畫面已經全黑：地下室那頁（還在一直畫 3D）和電梯影片馬上拿掉，不跟比賽搶資源；

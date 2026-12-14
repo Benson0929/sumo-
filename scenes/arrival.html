@@ -417,14 +417,19 @@ function mkTileFx(TW, TH, SH) {
 //     兩段是同一次錄影切開的，接點不會跳。CORVUS 的亮相就是站姿，所以只有 loop
 const SEL = { on: QS0.has('select') || SELVIEW, sel: 0, t0: null, dur: 3.2, sw: 1.5, picked: false, cols: 3,
   chars: ['fighter4', 'fighter2', null, 'fighter5', 'fighter3', 'fighter1'], pics: ['corvus', 'ryzen', 'paint', 'stripe', 'kai', 'bulk'], imgs: [], vids: {},
-  cpu: 4, cpuPicked: false, cpuNext: 0 };
+  cpu: 4, cpuPicked: false, cpuNext: 0, p1Locked: false };
 // 2026-12-14 使用者：「選角除了我左邊要選，右邊 CPU 也要選」→ ?cpusel：右半邊放電腦選的角色（框跟左邊對稱、影片左右翻＝面向左，名字＋能力值在右上）；
 //   格子上多一個白框游標（右上角「CPU」），你的金框左上角加「1P」。電腦平常每 0.9～1.6 秒隨機換一格；你按確定時電腦也鎖定（停在沒有模型的格子就換一隻）→ 對手＝電腦選的
 //   ?demo（錄影用，含 cpusel）：標題畫面自動按鍵，兩邊照固定路線各停 1.4 秒再確定（不會同時停在同一格）：
 //   你：CORVUS → AZRA → KAI → RYZEN → KAI（確定）；電腦：KAI → RYZEN → CORVUS → AZRA（先確定）
 //   2026-12-14 使用者：「選角時加上電腦會自動選角，我等下直接在課堂操作遊戲」→ 改成預設開（?cpusel=off 關掉＝回到原本只有你一個游標、對手隨機）；
 //     電腦自己逛 4.5～7 秒就鎖定（白框開始閃），你先確定的話電腦當下就鎖定
-const CPUSEL = QS0.get('cpusel') !== 'off' || QS0.has('demo'), DEMO = QS0.has('demo');
+// 2026-12-14 使用者：「幫我把雙人模式選角的 cpu 改成 2p，這樣兩個人都可以選」→ ?p2=1（首頁 opening.html?p2=1 會傳下來）：
+//   右邊的游標換成 2P（白框＋「2P」）：第二支連上的手把（跟比賽頁 padFor(1) 同一支）；鍵盤：方向鍵＋Enter。1P＝第一支手把＋WASD／J／空白鍵
+//   各自按確定＝鎖定（框閃），兩個人都鎖定才吸進螢幕；B 鈕＝取消自己的鎖定；不能兩個人選同一隻（對方鎖定的那隻按確定沒反應）
+//   比賽網址帶 &p2=1 → 比賽頁的雙人模式（兩支手把、1P／2P 標籤）
+const P2SEL = QS0.get('p2') === '1';
+const CPUSEL = P2SEL || QS0.get('cpusel') !== 'off' || QS0.has('demo'), DEMO = QS0.has('demo') && !P2SEL;
 const DEMO_PLAN = [[1.0, 'p', 0, 1], [1.7, 'c', 0, -1], [2.4, 'p', 1, 0], [3.1, 'c', -1, 0], [3.8, 'p', 0, -1], [4.5, 'c', 0, 1], [5.2, 'p', 0, 1], [6.4, 'c', 'ok'], [7.2, 'p', 'ok']];   // [秒（從選角畫面出現後 2.4 秒算）, 誰, 左右, 上下]
 // 2026-12-13 上線：影片從 dev/ 搬到 assets/ui/select/；RYZEN、BULK 還沒錄（之後錄好再加回：fighter2 ryzen_pick_intro/loop、fighter1 bulk_pick_intro/loop），先不讀，線上才不會一直 404
 // 2026-12-13 使用者換選角動作：KAI 一直跳舞（新的 Hip Hop Dancing）、CORVUS＝Idle 接站姿端詳一整套、RYZEN＝揮手不屑接伸展台扭身一整套 → 都只有 loop（錄第二輪，頭尾接得上）；
@@ -618,7 +623,7 @@ const cb = (w, h, d, x, y, z, m, rx = 0) => { const o = new THREE.Mesh(new THREE
           if (flatT) { G.lineWidth = SH(1.2); G.strokeStyle = 'rgba(150,72,66,0.85)'; G.strokeRect(x + G.lineWidth / 2, y + G.lineWidth / 2, TW - G.lineWidth, TH - G.lineWidth); }   // 平的：原本的細暗紅灰框
           else G.drawImage(FX.face, x, y);   // 斜面＋四角壓暗＋反光
         }
-        if (!SEL.picked || Math.floor(seed * 10) % 2 === 0) {   // 選到：金框（草稿 246,185,50）；確定後閃爍
+        if (!(SEL.picked || SEL.p1Locked) || Math.floor(seed * 10) % 2 === 0) {   // 選到：金框（草稿 246,185,50）；確定後閃爍
           const { x, y } = pos(SEL.sel);
           if (flatT) { const lw = SH(2.2); G.lineWidth = lw; G.strokeStyle = 'rgb(240,178,56)'; G.strokeRect(x + lw / 2, y + lw / 2, TW - lw, TH - lw); }
           else { G.save(); G.globalCompositeOperation = 'lighter'; G.globalAlpha = 0.55; G.drawImage(FX.glow, x - FX.gp, y - FX.gp); G.restore(); G.drawImage(FX.gold, x, y); }   // 立體金框＋光暈
@@ -631,7 +636,7 @@ const cb = (w, h, d, x, y, z, m, rx = 0) => { const o = new THREE.Mesh(new THREE
             G.save(); G.font = `700 ${fs.toFixed(1)}px "Helvetica Neue", Arial, sans-serif`; const w = G.measureText(s).width + pd * 2;
             G.translate(right ? x + TW : x, y); G.scale(ax, 1); const x0 = right ? -w : 0;
             G.fillStyle = col; G.fillRect(x0, 0, w, h); G.fillStyle = '#0b0606'; G.textBaseline = 'middle'; G.textAlign = 'left'; G.fillText(s, x0 + pd, h * 0.54); G.restore(); };
-          tag(SEL.sel, '1P', 'rgb(240,178,56)', false); tag(SEL.cpu, 'CPU', 'rgb(240,236,230)', true); }
+          tag(SEL.sel, '1P', 'rgb(240,178,56)', false); tag(SEL.cpu, P2SEL ? '2P' : 'CPU', 'rgb(240,236,230)', true); }
       }
       G = G0; SEL.popScan = 6 * Q / H2;   // 橫線間距（給浮出來的平面算還在玻璃上時的橫線）
       if (!SEL.noScan) for (let y = 0; y < H2; y += 6 * Q) { G.fillStyle = 'rgba(0,0,0,0.22)'; G.fillRect(0, y, W2, 2.4 * Q); G.fillStyle = 'rgba(255,255,255,0.03)'; G.fillRect(0, y + 3.5 * Q, W2, 1.2 * Q); }
@@ -1358,17 +1363,17 @@ const selVid = () => { for (const [k, e] of Object.entries(SEL.vids)) {
   else { if (e.intro) e.intro.pause(); for (const lv of e.loops) lv.pause(); e.cur = null; } } };
 const selEnter = () => { if (free || CAB.mode !== 'title' || ZOOM.t0 !== null || now() < TL.sign + 1.2) return; CAB.mode = 'select'; SEL.t0 = now(); selHiRes(); };   // 2026-12-13 換貼圖、播影片改在畫面浮現時（SEL.sw）
 // 換格：左右＝同一排（到頭繞回來）；上下＝換排（停在同一欄）
-const selMove = (dx, dy = 0) => { if (CAB.mode !== 'select' || SEL.picked || (!SELVIEW && now() < SEL.t0 + SEL.sw)) return;
+const selMove = (dx, dy = 0) => { if (CAB.mode !== 'select' || SEL.picked || SEL.p1Locked || (!SELVIEW && now() < SEL.t0 + SEL.sw)) return;
   const n = SEL.chars.length, rows = Math.ceil(n / SEL.cols); let c = SEL.sel % SEL.cols, r = Math.floor(SEL.sel / SEL.cols);
   c = (c + dx + SEL.cols) % SEL.cols; r = (r + dy + rows) % rows; SEL.sel = Math.min(n - 1, r * SEL.cols + c); selVid(); };
 // 2026-12-14 ?cpusel：電腦的游標（規則跟你一樣：左右同一排、上下換排、到頭繞回來）
-const cpuMove = (dx, dy = 0) => { if (!CPUSEL || CAB.mode !== 'select' || SEL.cpuPicked) return;
+const cpuMove = (dx, dy = 0) => { if (!CPUSEL || CAB.mode !== 'select' || SEL.cpuPicked || SEL.picked || SEL.t0 === null || (!SELVIEW && now() < SEL.t0 + SEL.sw)) return;
   const n = SEL.chars.length, rows = Math.ceil(n / SEL.cols); let c = SEL.cpu % SEL.cols, r = Math.floor(SEL.cpu / SEL.cols);
   c = (c + dx + SEL.cols) % SEL.cols; r = (r + dy + rows) % rows; SEL.cpu = Math.min(n - 1, r * SEL.cols + c); selVid(); };
 const cpuLock = () => { if (!CPUSEL || SEL.cpuPicked) return;
   if (!SEL.chars[SEL.cpu]) { const ok = SEL.chars.map((k, i) => k ? i : -1).filter(i => i >= 0); SEL.cpu = ok[Math.floor(Math.random() * ok.length)]; selVid(); }   // 停在還沒有模型的格子：換一隻
   SEL.cpuPicked = true; };
-const cpuAuto = () => { if (!CPUSEL || DEMO || CAB.mode !== 'select' || SEL.cpuPicked || SEL.t0 === null || now() < SEL.t0 + SEL.sw) return;   // 平常：每 0.9～1.6 秒隨機換一格
+const cpuAuto = () => { if (!CPUSEL || DEMO || P2SEL || CAB.mode !== 'select' || SEL.cpuPicked || SEL.t0 === null || now() < SEL.t0 + SEL.sw) return;   // 平常：每 0.9～1.6 秒隨機換一格
   if (!SEL.cpuNext) { SEL.cpuNext = now() + 1.0; SEL.cpuLockAt = SEL.t0 + SEL.dur + 1.3 + Math.random() * 2.5; }   // 選角畫面完整出來後再逛 1.3～3.8 秒就鎖定
   if (now() >= SEL.cpuLockAt && SEL.chars[SEL.cpu] && SEL.cpu !== SEL.sel) { cpuLock(); return; }   // 不鎖你正停著的那隻
   if (now() >= SEL.cpuNext) { const d = [[-1, 0], [1, 0], [0, -1], [0, 1]][Math.floor(Math.random() * 4)]; cpuMove(d[0], d[1]); SEL.cpuNext = now() + 0.9 + Math.random() * 0.7; } };
@@ -1381,34 +1386,56 @@ const demoStep = () => { if (!DEMO || free) return; const t = now();
     if (who === 'p') { if (a === 'ok') selConfirm(); else selMove(a, b); } else { if (a === 'ok') cpuLock(); else cpuMove(a, b); } } };
 const selConfirm = () => { if ((SELVIEW && !POPTEST) || free || CAB.mode !== 'select' || SEL.picked || now() < SEL.t0 + SEL.dur) return;   // 2026-12-13 鏡頭停下、選角畫面完全出來之後才能確定
   if (!SEL.chars[SEL.sel]) return;   // 還沒有模型的新角色：按確定沒反應
+  if (P2SEL) { if (SEL.p1Locked || (SEL.cpuPicked && SEL.chars[SEL.cpu] === SEL.chars[SEL.sel])) return;   // 雙人：2P 已經鎖定這隻 → 不能選同一隻
+    SEL.p1Locked = true; p2Start(); return; }
   SEL.picked = true; ZOOM.t0 = now();
   if (CPUSEL) { if (SEL.chars[SEL.cpu] === SEL.chars[SEL.sel]) { const ok = SEL.chars.map((k, i) => k && k !== SEL.chars[SEL.sel] ? i : -1).filter(i => i >= 0);   // 你確定的跟電腦同一隻：電腦當場換一隻（畫面上看到的＝真的對手）
       SEL.cpu = ok[Math.floor(Math.random() * ok.length)]; SEL.cpuPicked = false; selVid(); }
     cpuLock(); } };
+// ?p2=1：2P 確定／兩邊取消／兩個人都鎖定才放大
+const p2Ready = () => !free && CAB.mode === 'select' && !SEL.picked && SEL.t0 !== null && now() >= SEL.t0 + SEL.dur;
+const p2Confirm = () => { if (!P2SEL || !p2Ready() || SEL.cpuPicked || !SEL.chars[SEL.cpu]) return;
+  if (SEL.p1Locked && SEL.chars[SEL.sel] === SEL.chars[SEL.cpu]) return;   // 1P 已經鎖定這隻
+  SEL.cpuPicked = true; p2Start(); };
+const p2Start = () => { if (SEL.p1Locked && SEL.cpuPicked && !SEL.picked) { SEL.picked = true; ZOOM.t0 = now(); } };
+const p1Cancel = () => { if (P2SEL && !SEL.picked) SEL.p1Locked = false; };
+const p2Cancel = () => { if (P2SEL && !SEL.picked) SEL.cpuPicked = false; };
 const selGo = () => { const me = SEL.chars[SEL.sel], pool = ['fighter1', 'fighter2', 'fighter3', 'fighter4', 'fighter5'].filter(k => k !== me),   // 2026-12-13 對手也可能抽到 AZRA
    cf = CPUSEL ? SEL.chars[SEL.cpu] : null,   // ?cpusel：對手＝電腦選的（跟你同一隻就照舊隨機抽別隻）
-   url = 'sumo.html?char=' + me + '&foe=' + (cf && cf !== me ? cf : pool[Math.floor(Math.random() * pool.length)]);
+   url = 'sumo.html?char=' + me + '&foe=' + (cf && cf !== me ? cf : pool[Math.floor(Math.random() * pool.length)]) + (P2SEL ? '&p2=1' : '');   // 雙人：比賽頁開雙人模式
   SEL.url = url; if (POPTEST) { SEL.popReset = now() + 1.0; return; }   // ?poptest：播完約 1 秒回選角
   if (QS0.has('nogo')) return;   // ?nogo：測試用，放大完不跳走
   if (window.parent !== window) window.parent.postMessage({ sumo: 'start-match', url }, '*'); else location.href = '../' + url; };
-const selKey = k => { if (CAB.mode === 'title') selEnter(); else if (k === 'ArrowLeft' || k === 'a' || k === 'A') selMove(-1); else if (k === 'ArrowRight' || k === 'd' || k === 'D') selMove(1);
+const selKey = k => { if (CAB.mode === 'title') { selEnter(); return; }
+  if (P2SEL) {   // 雙人：1P＝WASD＋J／空白鍵，2P＝方向鍵＋Enter
+    const m1 = { a: [-1, 0], d: [1, 0], w: [0, -1], s: [0, 1] }[k.toLowerCase()], m2 = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k];
+    if (m1) selMove(m1[0], m1[1]); else if (m2) cpuMove(m2[0], m2[1]); else if (k === 'j' || k === 'J' || k === ' ') selConfirm(); else if (k === 'Enter') p2Confirm();
+    return; }
+  if (k === 'ArrowLeft' || k === 'a' || k === 'A') selMove(-1); else if (k === 'ArrowRight' || k === 'd' || k === 'D') selMove(1);
   else if (k === 'ArrowUp' || k === 'w' || k === 'W') selMove(0, -1); else if (k === 'ArrowDown' || k === 's' || k === 'S') selMove(0, 1); else if (k === 'Enter' || k === ' ' || k === 'j' || k === 'J') selConfirm(); };
 // 手把（選角流程）：標題畫面按任何鈕＝進選角；十字鍵或左搖桿＝換格（左右同一排、上下換排；按住會連續換）；A 或 START＝確定
 const PAD = { any: false, lx: 0, ly: 0, ok: false, rep: 0 };
-const selPad = () => { if (!SEL.on || !navigator.getGamepads) return;
-  let any = false, lx = 0, ly = 0, ok = false;
-  for (const p of navigator.getGamepads()) { if (!p || !p.connected) continue;
-    const b = i => !!(p.buttons[i] && p.buttons[i].pressed);
-    for (let i = 0; i < p.buttons.length; i++) if (b(i)) any = true;
-    if (b(14) || p.axes[0] < -0.5) lx = -1; else if (b(15) || p.axes[0] > 0.5) lx = 1;
-    if (b(12) || p.axes[1] < -0.5) ly = -1; else if (b(13) || p.axes[1] > 0.5) ly = 1;
-    if (b(0) || b(9)) ok = true; }
-  const n = performance.now();
-  if (CAB.mode === 'title') { if (any && !PAD.any) selEnter(); }
+const PAD2 = { any: false, lx: 0, ly: 0, ok: false, back: false, rep: 0 }; PAD.back = false;
+const padState = p => { const b = i => !!(p.buttons[i] && p.buttons[i].pressed); let any = false, lx = 0, ly = 0;
+  for (let i = 0; i < p.buttons.length; i++) if (b(i)) any = true;
+  if (b(14) || p.axes[0] < -0.5) lx = -1; else if (b(15) || p.axes[0] > 0.5) lx = 1;
+  if (b(12) || p.axes[1] < -0.5) ly = -1; else if (b(13) || p.axes[1] > 0.5) ly = 1;
+  return { any, lx, ly, ok: b(0) || b(9), back: b(1) }; };
+const NOPAD = { any: false, lx: 0, ly: 0, ok: false, back: false };
+const padDrive = (s, R, move, ok, back) => { const n = performance.now();
+  if (CAB.mode === 'title') { if (s.any && !R.any) selEnter(); }
   else if (CAB.mode === 'select') {
-    if ((lx || ly) && (lx !== PAD.lx || ly !== PAD.ly || n > PAD.rep)) { selMove(lx, lx ? 0 : ly); PAD.rep = n + (lx !== PAD.lx || ly !== PAD.ly ? 380 : 170); }
-    if (ok && !PAD.ok) selConfirm(); }
-  PAD.any = any; PAD.lx = lx; PAD.ly = ly; PAD.ok = ok; };
+    if ((s.lx || s.ly) && (s.lx !== R.lx || s.ly !== R.ly || n > R.rep)) { move(s.lx, s.lx ? 0 : s.ly); R.rep = n + (s.lx !== R.lx || s.ly !== R.ly ? 380 : 170); }
+    if (s.ok && !R.ok) ok(); if (back && s.back && !R.back) back(); }
+  R.any = s.any; R.lx = s.lx; R.ly = s.ly; R.ok = s.ok; R.back = s.back; };
+const selPad = () => { if (!SEL.on || !navigator.getGamepads) return;
+  const pads = [...navigator.getGamepads()].filter(p => p && p.connected);
+  if (P2SEL) {   // 雙人：第一支連上的手把＝1P、第二支＝2P（跟比賽頁一樣）
+    padDrive(pads[0] ? padState(pads[0]) : NOPAD, PAD, selMove, selConfirm, p1Cancel);
+    padDrive(pads[1] ? padState(pads[1]) : NOPAD, PAD2, cpuMove, p2Confirm, p2Cancel); return; }
+  const m = { ...NOPAD };   // 單人：每支手把都能操作 1P
+  for (const p of pads) { const t = padState(p); m.any = m.any || t.any; m.lx = m.lx || t.lx; m.ly = m.ly || t.ly; m.ok = m.ok || t.ok; }
+  padDrive(m, PAD, selMove, selConfirm, null); };
 const startZoom = () => { if (free || ZOOM.t0 !== null || now() < TL.sign + 1.2) return; ZOOM.t0 = now(); };
 
 // ---------- 播放控制（同走廊）：?wait 等外層叫開始；空白鍵暫停；F 自由視角 ----------
@@ -1433,7 +1460,7 @@ function setFree(v) {
 bPause.onclick = () => setPause(!paused); bFree.onclick = () => setFree(!free);
 addEventListener('keydown', e => {
   if (SEL.on && (QS.has('embed') || !/^[rRfF]$/.test(e.key))) { selKey(e.key); e.preventDefault(); return; }   // 選角流程：單獨開這頁時 R（重來）、F（自由視角）照舊
-  if (SEL.on && (e.key === 'r' || e.key === 'R')) { SEL.sel = 0; SEL.picked = false; SEL.t0 = null; SEL.cpu = 4; SEL.cpuPicked = false; SEL.cpuNext = 0; SEL.demo = null; Object.values(SEL.vids).forEach(e => { if (e.intro) e.intro.pause(); for (const lv of e.loops) lv.pause(); e.cur = null; }); CAB.screen.map = CAB.screenTex; }
+  if (SEL.on && (e.key === 'r' || e.key === 'R')) { SEL.sel = 0; SEL.picked = false; SEL.t0 = null; SEL.cpu = 4; SEL.cpuPicked = false; SEL.cpuNext = 0; SEL.demo = null; SEL.p1Locked = false; Object.values(SEL.vids).forEach(e => { if (e.intro) e.intro.pause(); for (const lv of e.loops) lv.pause(); e.cur = null; }); CAB.screen.map = CAB.screenTex; }
   if (ZOOM.done) {   // 選單：上／下（或 W／S）轉滾輪；其他鍵之後接選角
     if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') { MENU.sel--; e.preventDefault(); }
     else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') { MENU.sel++; e.preventDefault(); }
