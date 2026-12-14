@@ -39,7 +39,8 @@ const WEB_W = WEB.w;
 const LEGS = [['LeftUpLeg', 'LeftLeg'], ['LeftLeg', 'LeftFoot'], ['RightUpLeg', 'RightLeg'], ['RightLeg', 'RightFoot']];
 
 // f：鬥士；model：剛載入、還在綁定姿勢的模型；opt.strip：垂片在哪（髖部中心為原點、身高為單位：x 往左、z 往前、y 腳底＝0）
-//   { x: [左右範圍], y: [高度範圍], z: 前面至少多少, top: 從哪個高度以下開始飄 }
+//   { x: [左右範圍], y: [高度範圍], z: 前面至少多少, top: 從哪個高度以下開始飄 }；strip: false＝不做垂片、只做褲管飄動
+//   （2026-12-14 新 RYZEN 遊戲模型：整隻是一塊、UV 島被重展切得很碎，「整個 UV 島都在範圍裡」挑不出垂片 → 先關垂片，等在 Blender 標好垂片再接）
 export function setupRyzenCloth(f, model, opt = {}) {
   model.updateMatrixWorld(true);
   let body = null; model.traverse(o => { if (o.isSkinnedMesh && o.name !== 'ryzenTail' && (!body || o.geometry.attributes.position.count > body.geometry.attributes.position.count)) body = o; });
@@ -49,6 +50,7 @@ export function setupRyzenCloth(f, model, opt = {}) {
   const P = CLOTH_P, K = P.seg, g = body.geometry, MW = body.matrixWorld, MWi = MW.clone().invert();
   const wp = o => o.getWorldPosition(new THREE.Vector3());
   const msW = model.getWorldScale(new THREE.Vector3()).x;
+  const NOSTRIP = opt.strip === false;
   let D = g.userData.rcloth;
   if (!D) {   // 頂點資料（共用網格只算一次）
     const pa = g.attributes.position, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, NV = pa.count, bones = body.skeleton.bones;
@@ -70,10 +72,10 @@ export function setupRyzenCloth(f, model, opt = {}) {
     for (let t = 0; t < NT; t++) { const [a, b, c] = tv(t), ia = inB(a), ib = inB(b), ic = inB(c); if (ia && ib && ic) { par[find(b)] = find(a); par[find(c)] = find(a); } }
     for (let t = 0; t < NT; t++) { const [a, b, c] = tv(t), ia = inB(a), ib = inB(b), ic = inB(c); if ((ia || ib || ic) && !(ia && ib && ic)) for (const q of [a, b, c]) if (inB(q)) bad[find(q)] = 1; }
     const strip = new Uint8Array(NV); let sn = 0, ybot = Infinity;
-    for (let i = 0; i < NV; i++) if (inB(i) && !bad[find(i)]) { strip[i] = 1; sn++; ybot = Math.min(ybot, ny[i]); }
+    if (!NOSTRIP) for (let i = 0; i < NV; i++) if (inB(i) && !bad[find(i)]) { strip[i] = 1; sn++; ybot = Math.min(ybot, ny[i]); }
     // 鏈的節點：從 top 到垂片最下面平均分，每個節點＝那個高度垂片頂點的中心（綁定姿勢、網格自己的座標）
     const yb = ybot + 0.01, nodesML = [];
-    for (let k = 0; k <= K; k++) {
+    for (let k = 0; k <= K && !NOSTRIP; k++) {
       const y = top + (yb - top) * k / K; let n = 0; const c = new THREE.Vector3();
       for (let band = 0.02; n < 8 && band < 0.2; band *= 2) { n = 0; c.set(0, 0, 0); for (let i = 0; i < NV; i++) if (strip[i] && Math.abs(ny[i] - y) < band) { c.x += pw[i * 3]; c.y += pw[i * 3 + 1]; c.z += pw[i * 3 + 2]; n++; } }
       c.multiplyScalar(1 / Math.max(1, n)); c.y = ymin + y * H; nodesML.push(c.applyMatrix4(MWi));
@@ -99,8 +101,8 @@ export function setupRyzenCloth(f, model, opt = {}) {
   }
   // 每個鬥士：鏈的模擬（跟馬尾一樣在擂台座標裡算）、著色器 uniform
   const nodesW = D.nodesML.map(p => p.clone().applyMatrix4(MW));
-  const segL = []; for (let k = 0; k < K; k++) segL.push(nodesW[k + 1].distanceTo(nodesW[k]) / msW);
-  const U = { uStripD: { value: D.nodesML.map(() => new THREE.Vector3()) }, uSwayD: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) },
+  const segL = []; for (let k = 0; k < K && nodesW.length; k++) segL.push(nodesW[k + 1].distanceTo(nodesW[k]) / msW);
+  const U = { uStripD: { value: Array.from({ length: K + 1 }, () => new THREE.Vector3()) }, uSwayD: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) },
     uWebK: { value: 0 }, uWebDbg: { value: /web=show/.test(location.search) ? 1 : 0 } };
   for (const mat of [].concat(body.material)) {
     const prev = mat.onBeforeCompile, prevKey = mat.customProgramCacheKey ? mat.customProgramCacheKey.bind(mat) : () => '';
@@ -118,7 +120,7 @@ export function setupRyzenCloth(f, model, opt = {}) {
     mat.customProgramCacheKey = () => prevKey() + '|rcloth2';
     mat.needsUpdate = true;
   }
-  f.rcloth = { body, model, legB, U, K, anchor: D.anchor, segL, H: D.H, total: segL.reduce((a, b) => a + b, 0), tg: nodesW.map(p => p.clone()), nrm: nodesW.map(() => new THREE.Vector3()),
+  f.rcloth = { noStrip: !D.nodesML.length, body, model, legB, U, K, anchor: D.anchor, segL, H: D.H, total: segL.reduce((a, b) => a + b, 0), tg: nodesW.map(p => p.clone()), nrm: nodesW.map(() => new THREE.Vector3()),
     x: nodesW.map(p => p.clone()), px: nodesW.map(p => p.clone()), sp: [0, 1, 2, 3].map(() => ({ p: new THREE.Vector3(), v: new THREE.Vector3() })), init: false };
 }
 
@@ -176,20 +178,20 @@ export function stepRyzenCloth(f, dt) {
   { const dl = _v.subVectors(_cap[0][1], _cap[0][0]).normalize(), dr = _w.subVectors(_cap[2][1], _cap[2][0]).normalize();   // 褲襠的影子：兩條大腿的夾角
     const ang = Math.acos(Math.max(-1, Math.min(1, dl.dot(dr)))) * 57.2958; T.U.uWebK.value = /web=off/.test(location.search) ? 0 : WEB.dark * ss(WEB.ang[0], WEB.ang[1], ang); }
   // 垂片每個節點的目標：錨點頂點原本蒙皮的位置；往外的方向：離最近那段腿骨的方向（位移不能往裡面跑）
-  for (let k = 0; k <= K; k++) {
+  for (let k = 0; k <= K && !T.noStrip; k++) {
     T.body.getVertexPosition(T.anchor[k], tg[k]); T.body.localToWorld(tg[k]).applyMatrix4(toL);
     let bd = Infinity; for (let j = 0; j < 4; j++) { const [a, b] = _cap[j]; _a.subVectors(b, a); const t = Math.max(0, Math.min(1, _w.subVectors(tg[k], a).dot(_a) / (_a.lengthSq() || 1e-9))); _w.copy(a).addScaledVector(_a, t); const d = _w.distanceTo(tg[k]); if (d < bd) { bd = d; T.nrm[k].subVectors(tg[k], _w).normalize(); } }
   }
   const h = Math.min(dt, 1 / 30);
   // 重新開始、瞬間移動：直接擺回原本的形狀
-  const jump = !T.init || tg[0].distanceTo(x[0]) > T.total * ms * 1.5;
-  if (jump) { for (let i = 0; i <= K; i++) { x[i].copy(tg[i]); px[i].copy(tg[i]); } for (let j = 0; j < 4; j++) { T.sp[j].p.addVectors(_cap[j][0], _cap[j][1]).multiplyScalar(0.5); T.sp[j].v.set(0, 0, 0); } T.init = true; }
+  const jump = !T.init || !T.noStrip && tg[0].distanceTo(x[0]) > T.total * ms * 1.5;
+  if (jump) { for (let i = 0; i <= K && !T.noStrip; i++) { x[i].copy(tg[i]); px[i].copy(tg[i]); } for (let j = 0; j < 4; j++) { T.sp[j].p.addVectors(_cap[j][0], _cap[j][1]).multiplyScalar(0.5); T.sp[j].v.set(0, 0, 0); } T.init = true; }
   // ① 垂片：慣性＋一點重力＋拉回原本位置；每節長度固定；不往腿裡面跑；離原本位置太遠就拉回來
   const g = 9.8 * T.total * ms / P.meters * h * h * P.gravity, keep = Math.exp(-P.damp * h), pull = 1 - Math.exp(-P.stiff * h * h), maxD = P.maxD * T.H * ms;
   _a.set(0, -1, 0).transformDirection(toL);
-  x[0].copy(tg[0]); px[0].copy(tg[0]);
-  for (let i = 1; i <= K; i++) { const p = x[i]; _v.subVectors(p, px[i]).multiplyScalar(keep); px[i].copy(p); p.add(_v).addScaledVector(_a, g); p.addScaledVector(_w.subVectors(tg[i], p), pull); }
-  for (let it = 0; it < P.iters; it++) for (let i = 1; i <= K; i++) {
+  if (!T.noStrip) { x[0].copy(tg[0]); px[0].copy(tg[0]); }
+  for (let i = 1; i <= K && !T.noStrip; i++) { const p = x[i]; _v.subVectors(p, px[i]).multiplyScalar(keep); px[i].copy(p); p.add(_v).addScaledVector(_a, g); p.addScaledVector(_w.subVectors(tg[i], p), pull); }
+  for (let it = 0; it < P.iters && !T.noStrip; it++) for (let i = 1; i <= K; i++) {
     _v.subVectors(x[i], x[i - 1]); x[i].copy(x[i - 1]).addScaledVector(_v, T.segL[i - 1] * ms / (_v.length() || 1e-6));
     _v.subVectors(x[i], tg[i]); const dn = _v.dot(T.nrm[i]); if (dn < 0) _v.addScaledVector(T.nrm[i], -dn);   // 不往腿裡面跑
     if (_v.length() > maxD) _v.setLength(maxD); x[i].copy(tg[i]).add(_v);
@@ -204,5 +206,5 @@ export function stepRyzenCloth(f, dt) {
     T.U.uSwayD.value[j].copy(_v.add(c).applyMatrix4(toML)).sub(c.applyMatrix4(toML));   // 落後量（網格座標）
   }
   // 垂片每個節點的位移（網格座標）
-  for (let k = 0; k <= K; k++) T.U.uStripD.value[k].copy(_v.copy(x[k]).applyMatrix4(toML)).sub(_w.copy(tg[k]).applyMatrix4(toML));
+  for (let k = 0; k <= K && !T.noStrip; k++) T.U.uStripD.value[k].copy(_v.copy(x[k]).applyMatrix4(toML)).sub(_w.copy(tg[k]).applyMatrix4(toML));
 }

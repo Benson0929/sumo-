@@ -117,6 +117,12 @@ const KICKER_KIT = { kick: { combo: 'f2kick', fin: 'f2fin', slam: 'f2flip',
 // ?char=fighter1：玩家用第一個鬥士（牛角飛行帽＋圍兜），對手照舊用道服角色。鬥士的體型放大 F1_SIZE 倍（只是外觀，碰撞範圍不變）
 // 選角：?char= 是玩家的角色、?foe= 是對手的角色（沒寫 = 道服角色）。fighter1：第一個鬥士（第二版身體），fighter1old：舊版
 // pick：選角時的亮相動作（2026-12-13 使用者給的動作檔；RIG_CLIPS 裡的名字）—— BULK＝戰吼、RYZEN＝鞠躬、KAI＝街舞、CORVUS＝站著端詳
+// 2026-12-14 新 RYZEN 遊戲模型（使用者重生的 ryzen_v2：dev/_game_build.py 整隻減面＋兩區重展 UV＋從高模烘焙；骨架檔 assets/fighter7v2.fbx 只有骨架和極小網格）
+//   ?ryzen=old：回舊 RYZEN（fighter7）對照。褲管飄動、褲襠權重修正照用；腰帶垂片（新網格整隻一塊、UV 島太碎，用範圍挑不出來）先不套
+//   遊戲裡近拍臉上一塊一塊的亮暗＝擂台頂光的陰影精度（舊模型一樣有，遊戲鏡頭距離看不到），不是新模型的問題
+const RYZEN_OLD = /[?&]ryzen=old\b/.test(location.search);
+const RYZEN_TAIL = { file: 'assets/fighter7/ponytail.glb', rot: 0, anchor: 'back', inset: 0.15, lift: 0.05, len: 1.32, thick: 0.42,   // 新 RYZEN 的馬尾（同選角影片）
+  shape: [[0, 30], [0.05, 55], [0.1, 130], [0.15, 170], [0.22, 185], [0.35, 192], [0.5, 195], [0.62, 188], [0.72, 178], [0.82, 163], [0.91, 148], [1, 135]] };
 export const CHAR_SPEC = { fighter1: { file: 'fighter1v2', size: 2.05 / 1.85, heavy: true, pick: 'f1pick' },   // 第一個鬥士：總高 205 公分（含牛角帽）
   fighter1old: { file: 'fighter1', size: 1.25 },
   // 角色五（藍紋光頭，2026-12-13，名字待定）：Tripo（正背兩張圖多視角＋8K 貼圖）→ Mixamo，模型檔 fighter8、材質 F10_0；身高 175 公分
@@ -133,15 +139,16 @@ export const CHAR_SPEC = { fighter1: { file: 'fighter1v2', size: 2.05 / 1.85, he
   //   招式：先沿用踢腿組（KICKER_KIT，跟 KAI 一樣），他自己的跑步、L、跳 L、第 12 下接好後逐項換掉；J 還沒給
   //   取代下面的舊鬥士二（髒辮），舊的改名 fighter2old 留著
   //   selFile／selGeo（2026-12-14，只在 ?selhi 錄選角影片時用；遊戲裡還是舊模型）：使用者重生的新 RYZEN（character_src/ryzen_v2，Mixamo 只綁出 33 根、大拇指 8 根是 Blender 補的）；肩膀以上 Tripo 原始高模、身體減面重烘焙
-  fighter2: { file: 'fighter7', size: 1.78 / 1.85, headScale: 0.95, selFile: 'character_src/ryzen_v2/rigged41.fbx', selGeo: 'character_src/ryzen_v2/select/ryzen_sel.bin', selFace: { mask: 'character_src/ryzen_v2/select/head_nlmask.png', iters: 400 }, slash: 'f2', pick: 'f2nleftturn', pickSeq: [{ clip: 'f2nleftturn', speed: 0.5 }],   /* 2026-12-14 使用者看到揮手那段聳肩：「把它全部動作改成第二個動作放慢一直循環就好」→ 只留 Left Turn、0.5 倍、一直循環（揮手不屑、Standing Idle 不用了） */ pickPosture: { chest: 8, head: 8, up: 6, back: 8 },   /* 2026-12-14 使用者：「肩膀不要一直垂著，站得挺一點」「肩膀幅度只需要一點點挺就好」→ 用輕的那組 */   /* 選角（2026-12-14 使用者「第一個動作完把第二個動作刪除換我現在第一個動作，然後就接我現在第二個動作一直站著」）：揮手不屑 → Left Turn 各播一次 → Standing Idle 一直循環（原本第二段伸展台扭身拿掉） */ ...KICKER_KIT,   // 2026-12-12 使用者：身高 185 → 178、頭 90% → 95%
+  fighter2: { file: RYZEN_OLD ? 'fighter7' : 'fighter7v2', ...(RYZEN_OLD ? {} : { geo: 'assets/fighter7v2/ryzen_game.bin' }), size: 1.78 / 1.85, headScale: 0.95, selFile: 'character_src/ryzen_v2/rigged41.fbx', selGeo: 'character_src/ryzen_v2/select/ryzen_sel.bin', selFace: { mask: 'character_src/ryzen_v2/select/head_nlmask.png', iters: 400 }, slash: 'f2', pick: 'f2nleftturn', pickSeq: [{ clip: 'f2nleftturn', speed: 0.5 }],   /* 2026-12-14 使用者看到揮手那段聳肩：「把它全部動作改成第二個動作放慢一直循環就好」→ 只留 Left Turn、0.5 倍、一直循環（揮手不屑、Standing Idle 不用了） */ pickPosture: { chest: 8, head: 8, up: 6, back: 8 },   /* 2026-12-14 使用者：「肩膀不要一直垂著，站得挺一點」「肩膀幅度只需要一點點挺就好」→ 用輕的那組 */   /* 選角（2026-12-14 使用者「第一個動作完把第二個動作刪除換我現在第一個動作，然後就接我現在第二個動作一直站著」）：揮手不屑 → Left Turn 各播一次 → Standing Idle 一直循環（原本第二段伸展台扭身拿掉） */ ...KICKER_KIT,   // 2026-12-12 使用者：身高 185 → 178、頭 90% → 95%
     // 第 12 下：Armada（2.67 秒）—— 往前一步（0.35）→ 轉身背對、左腳開始抬（cock 0.92）→ 左腳在高處橫掃一大圈（1.10 經過正前方時在對手頭上 1 公尺）
     //   → 往下掃到頭肩高度（hit 1.18）；finAim：整個人轉 -0.7（約 -40°），讓往下掃的那一格正好在正前方、腳尖打在對手頭的位置（2026-12-12 量測）
     //   打中後收招播 1.15 秒（蹲低再轉一圈、站穩在 2.25 秒）；跳＋L：Martelo do Chão（時間點見 F2N_SLAM_SRC）
     kick: { ...KICKER_KIT.kick, fin: 'f2nfin', slam: 'f2nslam', finT: { from: 0.35, cock: 0.92, hit: 1.18, wind: 0.5, snap: 0.2, hold: 1.1 },
       finAim: { yaw: -0.7, x: 0, z: 0.07 } },   // z 0.07：改 178 公分後腿變短，往前補約 9 公分（腳尖回到約 1.79）
     // 2026-12-13 使用者給「Run Forward Arc Right」換掉 Sprint：往右轉彎的跑步（整段 0.9 秒剛好一圈循環、身體比 Sprint 直）
-    //   原檔髖部朝向一圈轉 38° → yaw 0：每一格都轉回正前方；身體往右傾約 13° 照原檔保留（?runlean=0 扶正、0.5 留一半）；?f2run=old 回 Sprint
-    run: /f2run=old/.test(location.search) ? { clip: 'f2nrun', loop: [0, 0.633], cadence: 0.75, shoulders: -30, arms: -10 }
+    //   原檔髖部朝向一圈轉 38° → yaw 0：每一格都轉回正前方；身體往右傾約 13° 照原檔保留（?runlean=0 扶正、0.5 留一半）
+    // 2026-12-14 使用者：「把他換回忍者跑」→ 預設回到 Sprint（低身、往前傾）；?f2run=arc 看 Run Forward Arc Right
+    run: !/f2run=arc/.test(location.search) ? { clip: 'f2nrun', loop: [0, 0.633], cadence: 0.75, shoulders: -30, arms: -10 }
       : { clip: 'f2nrun2', loop: [0, 0.9], blend: 1e-4, yaw: 0, cadence: 0.75, lean: +((location.search.match(/[?&]runlean=([\d.]+)/) || [])[1] ?? 1) },   // cadence 0.75：使用者「跑步腿不要動那麼快」（同踢腿組；KAI 0.65）
       // 跑步：Sprint 一步循環 0.633 秒（第 0 格和 0.633 秒姿勢完全一樣，接縫不跳）；原檔跑步時聳肩（鎖骨比站著高 25～35°）、上臂外張 50～57° → 肩膀太寬（使用者畫線）：鎖骨往下壓 30°、上臂再收 10°
     jabs: { ...KICKER_KIT.jabs, jab1: 'f2nkj', jab2: 'f2nkj', strong: 'f2nL' },   // L：Meia Lua de Compasso（1.73 秒，腳在 1.2 秒掃過正前方）；J 第三段還沒給 → 沿用踢腿組的 Mma Kick
@@ -150,13 +157,13 @@ export const CHAR_SPEC = { fighter1: { file: 'fighter1v2', size: 2.05 / 1.85, he
     jabT: { jab1: { from: 1.0, hits: [1.26], to: 1.5, su: 0.18 },
             jab2: { from: 1.5, hits: [2.15], to: 2.5, su: 0.32 } },
     fist: 'blade',   // 手：繃直的手刀（2026-12-12 照原畫的氣質：一樣有力，但不像握拳那麼街頭；見 A.fist）
-    crotch: { a: 0.3, shin: 1, x: [0.02, 0.07], y: [0.15, 0.25, 0.5, 0.58] },   // 褲襠權重修正（fighters/fighter2/ryzenCloth.js fixRyzenCrotch）：小腿的權重移到大腿、腿的權重 30% 給髖骨
-    cloth: { strip: { x: [-0.096, 0.054], y: [0.12, 0.6], z: 0.035, top: 0.44 } },   // 腰帶垂片、褲管飄動（fighters/fighter2/ryzenCloth.js）：垂片在哪（髖部中心為原點、× 身高：x 往左、z 往前、y 腳底＝0）、top＝從哪個高度以下開始飄
-    tail: { file: 'assets/fighter7/ponytail.glb', rot: 0, len: 1.75, thick: 0.75, rise: 5, turn: [0.1, 0.4] },   // 長馬尾（fighters/fighter2/ryzenTail.js）：2026-12-12 照原畫綁頭頂、先往上翹再往後彎下來；rot 0＝木簪左右橫插；len＝長度 × 髮髻到髖骨（原畫：往上約一個頭、彎過去、髮尾垂到肩膀）；thick＝粗細倍數（加長不要跟著變粗）；rise＝根部往後傾幾度；turn＝沿著頭髮從哪裡開始彎、到哪裡朝下
+    crotch: { a: 0.3, shin: 1, x: [0.02, 0.07], y: [0.15, 0.25, 0.5, 0.58] },   // 褲襠權重修正（ryzenCloth.js fixRyzenCrotch：小腿的權重移到大腿、腿的權重 30% 給髖骨）；2026-12-14 新模型換回忍者跑（大跨步）也會把褲襠拉成一片 → 新舊模型都套
+    ...(RYZEN_OLD ? {
+    cloth: { strip: { x: [-0.096, 0.054], y: [0.12, 0.6], z: 0.035, top: 0.44 } } } : { cloth: { strip: false } }),   // 新模型：先只開褲管飄動（垂片要在 Blender 標出來才找得到，見 ryzenCloth.js）   // 腰帶垂片、褲管飄動（fighters/fighter2/ryzenCloth.js）：垂片在哪（髖部中心為原點、× 身高：x 往左、z 往前、y 腳底＝0）、top＝從哪個高度以下開始飄
+    tail: RYZEN_OLD ? { file: 'assets/fighter7/ponytail.glb', rot: 0, len: 1.75, thick: 0.75, rise: 5, turn: [0.1, 0.4] } : RYZEN_TAIL,   // 長馬尾（fighters/fighter2/ryzenTail.js）：2026-12-12 照原畫綁頭頂、先往上翹再往後彎下來；rot 0＝木簪左右橫插；len＝長度 × 髮髻到髖骨（原畫：往上約一個頭、彎過去、髮尾垂到肩膀）；thick＝粗細倍數（加長不要跟著變粗）；rise＝根部往後傾幾度；turn＝沿著頭髮從哪裡開始彎、到哪裡朝下
     // selTail（2026-12-14 新 RYZEN 選角模型，使用者畫紅線＋「接太高」「做細一點，看起來要很靈巧」）：根部在後腦橫著的髮髻、只往上往後翹一點，
     //   約四分之一長度內彎到朝下，中段稍微往背靠，髮尾在腰帶高度往後甩；粗細約原本的六成
-    selTail: { file: 'assets/fighter7/ponytail.glb', rot: 0, anchor: 'back', inset: 0.15, lift: 0.05, len: 1.32, thick: 0.42,
-      shape: [[0, 30], [0.05, 55], [0.1, 130], [0.15, 170], [0.22, 185], [0.35, 192], [0.5, 195], [0.62, 188], [0.72, 178], [0.82, 163], [0.91, 148], [1, 135]] },
+    selTail: RYZEN_TAIL,
     jabLeg: { jab1: { amp: 0 }, jab2: { amp: 0 } },   // 照原檔大小、不套攻擊誇大（1.35 倍會讓膝擊時雙手舉過頭、身體往後仰）
     win: { strong: { start: 0.6, charge: 1.0, lead: 0.02 } } },   // L 蓄力：從蹲最低（0.6）慢慢轉身、停在背對對手（1.0）；放開＝打中（遊戲規則），動作直接接到腳掃到正前方（1.18），停格時腳在對手身上
   fighter2old: { file: 'fighter4', size: 1.80 / 1.85, slash: 'f2', ...KICKER_KIT,   // 新動作（2026-12-08 使用者）逐項換掉踢腿組；還沒換的先沿用
@@ -422,7 +429,7 @@ function attachModel(f) {
     o.castShadow = true; o.frustumCulled = false;
     const src = Array.isArray(o.material) ? o.material[0] : o.material;
     let mt;
-    if (/^fighter/.test(file) && src && src.map) {
+    if (/^fighter/.test(file) && src && (src.map || /@/.test(src.name || ''))) {   // 「@路徑」＝換過網格、貼圖在外部（新 RYZEN 的骨架檔沒有內嵌貼圖）
       let bibMat = null;
       if (!f.f1sh) f1ShadowSetup(f);   // 第一個鬥士：身體、臉、圍兜、帽子各有一張貼圖（一個模型多個材質）；CPU 只輕微染色
       const one = m => { if (m.map) m.map.colorSpace = THREE.SRGBColorSpace;

@@ -428,8 +428,13 @@ if (SEL.on) {
   const mk = (name, loop) => { const v = document.createElement('video'); v.muted = true; v.loop = loop; v.playsInline = true; v.preload = 'auto'; v.src = `../assets/ui/select/${name}.mp4`;
     v.onerror = () => { v.bad = true; }; return v; };   // 還沒錄好的（檔案不在）：不播
   for (const [k, n] of Object.entries(SEL_VIDS)) {
-    const e = { loop: mk(n.loop, true), intro: n.intro ? mk(n.intro, false) : null, cur: null };
-    if (e.intro) e.intro.addEventListener('ended', () => { if (e.cur === e.intro) { e.cur = e.loop; e.loop.currentTime = 0; e.loop.play().catch(() => {}); } });
+    // 2026-12-14 使用者：「角色循環完後不要閃一下，直接順的接第二次」→ 原因：影片 loop 跳回開頭要重新找畫格（seeking，約 0.1 秒），那幾格畫不出角色 → 閃一下
+    //   改成同一支影片開兩個、輪流播：一個在播，另一個先停在第 0 格等著；播完直接換另一個接著播（不用找畫格），播完的那個退回第 0 格備用
+    const e = { loops: [mk(n.loop, false), mk(n.loop, false)], intro: n.intro ? mk(n.intro, false) : null, cur: null };
+    e.loop = e.loops[0];
+    for (const v of e.loops) v.addEventListener('ended', () => { if (e.cur !== v) return; const nx = e.loops[0] === v ? e.loops[1] : e.loops[0];
+      e.cur = nx; nx.play().catch(() => {}); v.pause(); v.currentTime = 0; });
+    if (e.intro) e.intro.addEventListener('ended', () => { if (e.cur === e.intro) { e.cur = e.loop; e.loop.play().catch(() => {}); } });   // 循環那支本來就停在第 0 格：不再設 currentTime（設了也會重新找畫格、閃一下）
     SEL.vids[k] = e;
   }
 }
@@ -532,7 +537,8 @@ const cb = (w, h, d, x, y, z, m, rx = 0) => { const o = new THREE.Mesh(new THREE
       //   框（草稿座標）：x 47～284、y 110～607（量使用者截圖）；角色身體中線對準框的中線，從頭頂上面一點裁到胯下再往下一點（身高的 55%），高度貼滿框
       //   影片是黑底、用濾色疊上去（黑＝透明）
       const e = SEL.vids[SEL.chars[SEL.sel]], v = e && e.cur;
-      if (v && !v.bad && v.readyState >= 2 && v.videoWidth) {
+      if (v && !v.bad && v.readyState >= 2 && v.videoWidth && !v.seeking) {
+        SEL.ocKey = SEL.chars[SEL.sel];
         const vw = v.videoWidth, vh = v.videoHeight, cm = SEL_CM[SEL.chars[SEL.sel]] || 180;
         const head = 990 - 5.1 * cm, body = 990 - head, sy = Math.max(0, head - 0.035 * body), sh = head + 0.55 * body - sy;   // 錄影：腳底約在第 990 列、每公分約 5.1 像素（量 CORVUS、KAI 的影片）
         const B0 = 47, B1 = 284, cx0 = X((B0 + B1) / 2), dy = Y(110), dh = Math.min(H2, Y(607)) - dy;
@@ -549,6 +555,7 @@ const cb = (w, h, d, x, y, z, m, rx = 0) => { const o = new THREE.Mesh(new THREE
         og.drawImage(v, 0, 0, vw, sy + sh, cx0 - (vw / 2 + 32) * kx, dy - sy * ky + cdy, vw * kx, (sy + sh) * ky);   // 角色在影片中線右邊約 32 像素
         const fb = dh * 0.07, gr = og.createLinearGradient(0, ch, 0, ch - fb); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); og.fillStyle = gr; og.fillRect(0, ch - fb, cw, fb);
         if (!popOn) { G.save(); G.globalCompositeOperation = 'screen'; G.drawImage(oc, 0, 0); G.restore(); } SEL.ocNew = true; }
+      else if (v && !v.bad && SEL.oc && SEL.ocKey === SEL.chars[SEL.sel] && !popOn) { G.save(); G.globalCompositeOperation = 'screen'; G.drawImage(SEL.oc, 0, 0); G.restore(); }   // 2026-12-14 影片這格還沒準備好（換影片、找畫格）：畫上一格，不要整隻消失
       if (PL) { G = PL.n.getContext('2d'); G.clearRect(0, 0, W2, H2); }
       { const nm = selNameImg(SEL.chars[SEL.sel], W2, H2, R, X, Y); if (nm) G.drawImage(nm.c, X(56) - nm.pad, nm.y - nm.pad); }   // 左上：角色名字（毛筆字、刀光顏色）
       { const key = SEL.chars[SEL.sel], im = selStatsImg(key, W2, H2, R, X, Y);   // 右邊窄框：能力值（毛筆字＋乾筆筆跡，立體）；換角色時筆跡從左邊刷出來（0.35 秒）
@@ -1310,9 +1317,9 @@ const _zc = new THREE.Vector3(), _zn = new THREE.Vector3(), _zp = new THREE.Vect
 // 只播選到的那隻：換到一隻角色＝亮相從頭播（沒有亮相就直接站姿循環）；其他的停掉
 const selVid = () => { for (const [k, e] of Object.entries(SEL.vids)) {
   if (k === SEL.chars[SEL.sel]) { if (e.cur) continue;
-    e.cur = e.intro && !e.intro.bad ? e.intro : e.loop; e.loop.pause(); e.loop.currentTime = 0;
-    e.cur.currentTime = 0; e.cur.play().catch(() => {}); }
-  else { if (e.intro) e.intro.pause(); e.loop.pause(); e.cur = null; } } };
+    e.cur = e.intro && !e.intro.bad ? e.intro : e.loop; for (const lv of e.loops) { lv.pause(); if (lv.currentTime !== 0) lv.currentTime = 0; }
+    if (e.cur.currentTime !== 0) e.cur.currentTime = 0; e.cur.play().catch(() => {}); }
+  else { if (e.intro) e.intro.pause(); for (const lv of e.loops) lv.pause(); e.cur = null; } } };
 const selEnter = () => { if (free || CAB.mode !== 'title' || ZOOM.t0 !== null || now() < TL.sign + 1.2) return; CAB.mode = 'select'; SEL.t0 = now(); selHiRes(); };   // 2026-12-13 換貼圖、播影片改在畫面浮現時（SEL.sw）
 // 換格：左右＝同一排（到頭繞回來）；上下＝換排（停在同一欄）
 const selMove = (dx, dy = 0) => { if (CAB.mode !== 'select' || SEL.picked || (!SELVIEW && now() < SEL.t0 + SEL.sw)) return;
@@ -1368,7 +1375,7 @@ function setFree(v) {
 bPause.onclick = () => setPause(!paused); bFree.onclick = () => setFree(!free);
 addEventListener('keydown', e => {
   if (SEL.on && (QS.has('embed') || !/^[rRfF]$/.test(e.key))) { selKey(e.key); e.preventDefault(); return; }   // 選角流程：單獨開這頁時 R（重來）、F（自由視角）照舊
-  if (SEL.on && (e.key === 'r' || e.key === 'R')) { SEL.sel = 0; SEL.picked = false; SEL.t0 = null; Object.values(SEL.vids).forEach(e => { if (e.intro) e.intro.pause(); e.loop.pause(); e.cur = null; }); CAB.screen.map = CAB.screenTex; }
+  if (SEL.on && (e.key === 'r' || e.key === 'R')) { SEL.sel = 0; SEL.picked = false; SEL.t0 = null; Object.values(SEL.vids).forEach(e => { if (e.intro) e.intro.pause(); for (const lv of e.loops) lv.pause(); e.cur = null; }); CAB.screen.map = CAB.screenTex; }
   if (ZOOM.done) {   // 選單：上／下（或 W／S）轉滾輪；其他鍵之後接選角
     if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') { MENU.sel--; e.preventDefault(); }
     else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') { MENU.sel++; e.preventDefault(); }
