@@ -128,12 +128,16 @@ export const CHAR_SPEC = { fighter1: { file: 'fighter1v2', size: 2.05 / 1.85, he
     //   平常、跑步、J 三段、L、12 連擊、跳＋L；跳＋L 用 Zombie Attack (1) 原檔（雙手），不套 zombieSlam（左手垂著、身體歪那版）
     //   原本 BULK 那套（共用的出拳）AZRA 照用；?bulk=old 回 BULK 原本的動作對照
     ...(/[?&]bulk=old\b/.test(location.search) ? {} : {
-    kick: { combo: 'f2zcombo', fin: 'f2zpunch', slam: 'f2zslam', part: 'Hand', hover: false, both: { cut: [0.25, 0.72], hit: 0.47 },
+    // 2026-12-14 使用者：「十二連擊前十一下做得更流暢，現在每一下肩看起來很卡」→ 每拳只剪打的前後（0.30～0.66）、相鄰兩拳重疊 0.12 秒交叉淡入（xfadeSeq）；兩拳間隔 0.47 → 0.24 秒；
+    //   身體左右扭只留 0.3 倍（symClip：原本換手時胸口一格轉 77～93 度，肩膀看起來一頓一頓）；?bsym= 試、?bcombo=old 回原本
+    kick: { combo: 'f2zcombo', fin: 'f2zpunch', slam: 'f2zslam', part: 'Hand', hover: false, both: /[?&]bcombo=old\b/.test(location.search) ? { cut: [0.25, 0.72], hit: 0.47 } : { cut: [0.30, 0.66], hit: 0.47, xf: 0.12, sym: +((location.search.match(/[?&]bsym=([\d.]+)/) || [])[1] ?? 0.3) },
       finT: { from: 0.8, cock: 1.25, hit: 1.55, wind: 0.42, snap: 0.22, hold: 0.7 },
       finAim: { yaw: -0.524, x: 0, z: -0.1 } },   // z：BULK 比舊鬥士二高大、手長 → 原本 0.13 拳頭會穿進對手頭約 0.1 → 往後挪到拳頭停在臉的表面（2026-12-14 量）
     idle: { clip: 'f2zidle', loop: [0, 2.3] },
     run: { clip: 'f2zrun', cadence: 0.75 },
     jabs: { jab1: 'f2zatk', jab2: ['f2zatk', 'mirror'], jab3: 'f2zkick', strong: 'f2zpunch' },
+    // 2026-12-14 使用者：「bulk j 不要那麼像殭屍，身體跟頭的晃動不要那麼大」→ J 三段：身體左右扭只留 sym 倍（symClip）、腰胸脖子頭的晃動再只留 k 倍（dampClip）；?jdamp=1&jsym=1 回原本
+    jabDamp: { k: +((location.search.match(/[?&]jdamp=([\d.]+)/) || [])[1] ?? 0.5), sym: +((location.search.match(/[?&]jsym=([\d.]+)/) || [])[1] ?? 0.4), bones: ['Spine', 'Spine1', 'Spine2', 'Neck', 'Head'] },
     win: { strong: { start: 0.8, charge: 1.25, lead: 0.02 } } }) },
   fighter1old: { file: 'fighter1', size: 1.25 },
   // 角色五（藍紋光頭，2026-12-13，名字待定）：Tripo（正背兩張圖多視角＋8K 貼圖）→ Mixamo，模型檔 fighter8、材質 F10_0；身高 175 公分
@@ -339,6 +343,57 @@ function seqClip(pieces, name, B = 0.12, fps = 30) {
     return new (tr0.constructor)(tr0.name, times, vals);
   });
   return new THREE.AnimationClip(name, total, tracks);
+}
+// 幾段動作依序接起來，相鄰兩段重疊 O 秒、重疊時兩段都照常播（交叉淡入）：前一拳收手的同時下一拳已經在蓄力，不會停一下再動
+//   （2026-12-14 使用者：BULK 12 連擊「每一下肩看起來很卡」→ seqClip 是融合到下一段「停住的第一格」，收手變慢、接縫突然加速、蓄力又從零開始）
+function xfadeSeq(pieces, name, O, fps = 30) {
+  const starts = []; let s0 = 0; for (const c of pieces) { starts.push(s0); s0 += c.duration - O; }
+  const total = s0 + O, N = Math.round(total * fps);
+  const tracks = pieces[0].tracks.map(tr0 => {
+    const its = pieces.map(c => (c.tracks.find(t => t.name === tr0.name) || tr0).createInterpolant());
+    const n = tr0.getValueSize(), isQ = /quaternion$/.test(tr0.name), times = new Float32Array(N + 1), vals = new Float32Array((N + 1) * n);
+    for (let i = 0; i <= N; i++) {
+      const t = i / fps; let k = 0; while (k < pieces.length - 1 && t >= starts[k + 1]) k++;
+      const a = its[k].evaluate(Math.min(t - starts[k], pieces[k].duration)).slice(0, n);
+      if (k > 0 && t - starts[k] < O) {                                   // 還在和前一段重疊：兩段都在動，慢慢從前一段換到這一段
+        const p = its[k - 1].evaluate(Math.min(t - starts[k - 1], pieces[k - 1].duration)).slice(0, n), w0 = (t - starts[k]) / O, w = w0 * w0 * (3 - 2 * w0);
+        let dot = 0; if (isQ) for (let j = 0; j < 4; j++) dot += a[j] * p[j];
+        for (let j = 0; j < n; j++) a[j] = p[j] * (1 - w) + (isQ && dot < 0 ? -a[j] : a[j]) * w;
+        if (isQ) { const l = Math.hypot(a[0], a[1], a[2], a[3]) || 1; for (let j = 0; j < 4; j++) a[j] /= l; }
+      }
+      times[i] = t; vals.set(a, i * n);
+    }
+    return new (tr0.constructor)(tr0.name, times, vals);
+  });
+  return new THREE.AnimationClip(name, total, tracks);
+}
+// 動作裡某幾根骨頭的轉動「晃小一點」：每一格都往這段動作的平均姿勢拉回去，只留 k 倍的晃動（姿勢大方向不變）
+//   （2026-12-14 使用者：BULK 的 J「不要那麼像殭屍，身體跟頭的晃動不要那麼大」）
+function dampClip(c, bones, k) {
+  const ref = new THREE.Quaternion(), q = new THREE.Quaternion();
+  for (const tr of c.tracks) {
+    const m = tr.name.match(/^mixamorig(\w+)\.quaternion$/); if (!m || !bones.includes(m[1])) continue;
+    const v = tr.values, n = v.length / 4, mean = [0, 0, 0, 0];
+    for (let i = 0; i < n; i++) { const sg = v[i * 4] * v[0] + v[i * 4 + 1] * v[1] + v[i * 4 + 2] * v[2] + v[i * 4 + 3] * v[3] < 0 ? -1 : 1; for (let j = 0; j < 4; j++) mean[j] += sg * v[i * 4 + j]; }
+    ref.set(mean[0], mean[1], mean[2], mean[3]).normalize();
+    const out = new Float32Array(v.length);
+    for (let i = 0; i < n; i++) { q.fromArray(v, i * 4); q.copy(ref.clone().slerp(q, k)); q.toArray(out, i * 4); }
+    tr.values = out;
+  }
+}
+// 左右對稱化：身體（髖、腰、胸、脖子、頭）往「自己的左右相反版」拉近，只留 k 倍的左右扭動（前後的動作不變）
+//   左右相反接著打的動作（右拳 → 左拳）身體不會從一邊整個扭到另一邊；用在 BULK 12 連擊、J 一二段（2026-12-14：量到換手時胸口一格轉 77～93 度）
+const TORSO = ['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head'];
+function symClip(c, bones, k) {
+  const m = mirrorClip(c, c.name + '_m'), u = 0.5 + 0.5 * k, a = new THREE.Quaternion(), b = new THREE.Quaternion();
+  for (const tr of c.tracks) {
+    const mt = tr.name.match(/^mixamorig(\w+)\.(quaternion|position)$/); if (!mt || !bones.includes(mt[1])) continue;
+    const tm = m.tracks.find(t => t.name === tr.name); if (!tm || tm.values.length !== tr.values.length) continue;
+    const v = tr.values, w = tm.values, out = new Float32Array(v.length);
+    if (mt[2] === 'quaternion') for (let i = 0; i < v.length; i += 4) { a.fromArray(w, i); b.fromArray(v, i); a.slerp(b, u).toArray(out, i); }
+    else for (let i = 0; i < v.length; i++) out[i] = w[i] * (1 - u) + v[i] * u;
+    tr.values = out;
+  }
 }
 // 殭屍跳＋L（2026-12-08 使用者選 B「身體歪斜、不對稱」）：左手整段垂著跟著身體甩、身體與頭往左歪、落地時左膝軟掉往下沉
 //   全部是在原本 Zombie Attack (1) 上疊加的骨頭旋轉；角度方向用休息姿勢把「角色空間的軸」換到每根骨頭自己的座標
@@ -912,6 +967,7 @@ async function loadRig() {
         if (spec.run) A.run = spec.run;
         if (spec.idle) A.idle = spec.idle;
         if (spec.jabs) A.jabs = spec.jabs;
+        if (spec.jabDamp) A.jabDamp = spec.jabDamp;
         if (spec.jabT) A.jabT = spec.jabT;
         A.headScale = spec.headScale || 1;
         if (spec.jabLeg) A.jabLeg = spec.jabLeg;
@@ -1048,10 +1104,10 @@ async function loadRig() {
       if (A.kick && A.clips[A.kick.combo] && A.clips[A.kick.fin]) {   // 這個角色有自己的 12 連擊：換掉共用的拳（連段＝combo、終結技＝clashR）
         // both：只有一隻手的動作 → 剪出「蓄 → 打 → 收一點」那段 [a, b]，接成 右、左（相反版）、右 三拳；
         //   第三拳和第一拳姿勢一樣 → 連段循環跳回去時不會跳（2026-12-08 使用者：前 11 下太僵硬）
-        const KB = A.kick.both, both = c => { if (!KB) return c; const r = cutClip(c, KB.cut[0], KB.cut[1], 'r'); return seqClip([r, mirrorClip(r, 'l'), r], 'combo'); };
+        const KB = A.kick.both, both = c => { if (!KB) return c; const r = cutClip(c, KB.cut[0], KB.cut[1], 'r'); if (KB.sym != null) symClip(r, TORSO, KB.sym); return KB.xf ? xfadeSeq([r, mirrorClip(r, 'l'), r], 'combo', KB.xf) : seqClip([r, mirrorClip(r, 'l'), r], 'combo'); };   // xf：相鄰兩拳重疊幾秒（交叉淡入）
         A.clips.combo = A.kick.hover === false ? both(A.clips[A.kick.combo].clone()) : hoverKick(A.clips[A.kick.combo].clone()); A.clips.combo.name = 'combo';
         A.clips.clashR = A.clips[A.kick.fin].clone(); A.clips.clashR.name = 'clashR';
-        A.comboHits = KB ? [0, 1, 2].map(i => ({ t: (KB.cut[1] - KB.cut[0]) * i + KB.hit - KB.cut[0], side: i === 1 ? -1 : 1 })) : A.kick.hits || findPunches(A.kick.both ? both(clips[A.kick.combo]) : clips[A.kick.combo], A.kick.part || 'Foot');   // hits：自己指定每一拳打到的時間（自動找會在接縫多抓到兩下）
+        A.comboHits = KB ? [0, 1, 2].map(i => ({ t: (KB.cut[1] - KB.cut[0] - (KB.xf || 0)) * i + KB.hit - KB.cut[0], side: i === 1 ? -1 : 1 })) : A.kick.hits || findPunches(A.kick.both ? both(clips[A.kick.combo]) : clips[A.kick.combo], A.kick.part || 'Foot');   // hits：自己指定每一拳打到的時間（自動找會在接縫多抓到兩下）
         A.finImpact = findImpact(clips[A.kick.fin], 'reach');
       }
       if (A.fin && A.clips[A.fin.clip] && !(A.kick && A.clips[A.kick.fin])) {   // 只換第 12 下（前 11 下還是共用的拳）
@@ -1079,6 +1135,7 @@ async function loadRig() {
           const jt = A.jabT && A.jabT[n];
           if (jt) { A.clips[n] = cutClip(A.clips[src], jt.from, jt.to, n); A.impact[n] = jt.hits[0] - jt.from; continue; }   // 指定時間的（鬥士四）：剪出 from～to 那段，命中＝第一拳
           A.clips[n] = mode === 'mirror' ? mirrorClip(A.clips[src], n) : A.clips[src].clone(); A.clips[n].name = n;
+          if (A.jabDamp && /^jab/.test(n)) { if (A.jabDamp.sym != null) symClip(A.clips[n], TORSO, A.jabDamp.sym); dampClip(A.clips[n], A.jabDamp.bones, A.jabDamp.k); }   // 身體、頭晃小一點（BULK 的 J，L 不動）
           A.impact[n] = findImpact(clips[src], 'reach');      // 左右相反只是換腳，時間一樣
           if (A.jabLeg && A.jabLeg[n]) A.jabLeg[n] = { ...A.jabLeg[n], side: kickSide(A.clips[n], A.impact[n]) };   // 哪一隻腳在踢（命中時大腿轉最多的那邊）
         }
