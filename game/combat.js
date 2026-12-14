@@ -258,7 +258,7 @@ export function startClash(a, v) {
   spark(v.x, v.y + 1.2 * CS, v.z, 16, 0xffffff);
 }
 // 12 連擊的每一拳：連段動作不經過 startMove，刀光要自己叫（左拳 clashA、右拳 clashB；2026-12-07 使用者：每一拳也要有）
-function clashSlash(a, side) { slashFx(a, (a.kickCombo ? 'kick' : 'clash') + (side < 0 ? 'A' : 'B'), side < 0 ? MOVES.clashA : MOVES.clashB, 0); }   // 踢的連段：刀光改成立起來、從下往上掃
+function clashSlash(a, side) { slashFx(a, (a.kickCombo && !a.punch11 ? 'kick' : 'clash') + (side < 0 ? 'A' : 'B'), side < 0 ? MOVES.clashA : MOVES.clashB, 0); }   // 踢的連段：刀光改成立起來、從下往上掃
 // 演出中的每一步：被打的人定在原地（動作放慢），進攻方自動貼近；到面前後每按一下 A 或 D 就出一拳、算一下
 export function stepClash(dt) {
   const k = game.clash, a = k.a, v = k.v;
@@ -268,7 +268,7 @@ export function stepClash(dt) {
     v.y += (k.airY - v.y) * Math.min(1, dt * 10); v.vy = 0; v.ground = false;
     a.y += (k.airY - a.y) * Math.min(1, dt * 12); a.vy = 0; a.vx = a.vz = 0; a.ground = false; a.helpless = false;
   } else { if (v.y > 0) { v.y = Math.max(0, v.y - 22 * dt); v.vy = 0; } if (v.y <= 0) { v.y = 0; v.ground = true; } }
-  const KG = a.kickCombo && a.alt && a.alt.kick && a.alt.kick.gap;                       // 踢的角色站遠一點（2026-12-08 使用者：12 連擊不要穿模）
+  const KG = a.kickCombo && a.alt && a.alt.kick && a.alt.kick.gap && (!a.punch11 || k.fin);   // punch11（RYZEN）：前 11 下出拳站近，第 12 下（踢）才退到踢的距離                       // 踢的角色站遠一點（2026-12-08 使用者：12 連擊不要穿模）
   const dx = v.x - a.x, dz = v.z - a.z, dist = Math.hypot(dx, dz) || 1, c = k.ctl, inRange = dist < (KG ? KG * CS + 0.05 : 1.15 * CS);
   if (KG && dist < KG * CS) { const o = (KG * CS - dist) * Math.min(1, dt * 12); a.x -= dx / dist * o; a.z -= dz / dist * o; }   // 太近就往後退到踢得剛好碰到的距離
   c.tick(dt);

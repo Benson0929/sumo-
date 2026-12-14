@@ -123,7 +123,18 @@ const KICKER_KIT = { kick: { combo: 'f2kick', fin: 'f2fin', slam: 'f2flip',
 const RYZEN_OLD = /[?&]ryzen=old\b/.test(location.search);
 const RYZEN_TAIL = { file: 'assets/fighter7/ponytail.glb', rot: 0, anchor: 'back', inset: 0.15, lift: 0.05, len: 1.32, thick: 0.42,   // 新 RYZEN 的馬尾（同選角影片）
   shape: [[0, 30], [0.05, 55], [0.1, 130], [0.15, 170], [0.22, 185], [0.35, 192], [0.5, 195], [0.62, 188], [0.72, 178], [0.82, 163], [0.91, 148], [1, 135]] };
-export const CHAR_SPEC = { fighter1: { file: 'fighter1v2', size: 2.05 / 1.85, heavy: true, pick: 'f1pick' },   // 第一個鬥士：總高 205 公分（含牛角帽）
+export const CHAR_SPEC = { fighter1: { file: 'fighter1v2', size: 2.05 / 1.85, heavy: true, pick: 'f1pick',   // 第一個鬥士：總高 205 公分（含牛角帽）
+    // 2026-12-14 使用者：「把 bulk 的動作改成整組之前的殭屍動作，跳加 L 要雙手，不要你自己改的那個」→ 整組照舊鬥士二（fighter2old）的殭屍動作：
+    //   平常、跑步、J 三段、L、12 連擊、跳＋L；跳＋L 用 Zombie Attack (1) 原檔（雙手），不套 zombieSlam（左手垂著、身體歪那版）
+    //   原本 BULK 那套（共用的出拳）AZRA 照用；?bulk=old 回 BULK 原本的動作對照
+    ...(/[?&]bulk=old\b/.test(location.search) ? {} : {
+    kick: { combo: 'f2zcombo', fin: 'f2zpunch', slam: 'f2zslam', part: 'Hand', hover: false, both: { cut: [0.25, 0.72], hit: 0.47 },
+      finT: { from: 0.8, cock: 1.25, hit: 1.55, wind: 0.42, snap: 0.22, hold: 0.7 },
+      finAim: { yaw: -0.524, x: 0, z: -0.1 } },   // z：BULK 比舊鬥士二高大、手長 → 原本 0.13 拳頭會穿進對手頭約 0.1 → 往後挪到拳頭停在臉的表面（2026-12-14 量）
+    idle: { clip: 'f2zidle', loop: [0, 2.3] },
+    run: { clip: 'f2zrun', cadence: 0.75 },
+    jabs: { jab1: 'f2zatk', jab2: ['f2zatk', 'mirror'], jab3: 'f2zkick', strong: 'f2zpunch' },
+    win: { strong: { start: 0.8, charge: 1.25, lead: 0.02 } } }) },
   fighter1old: { file: 'fighter1', size: 1.25 },
   // 角色五（藍紋光頭，2026-12-13，名字待定）：Tripo（正背兩張圖多視角＋8K 貼圖）→ Mixamo，模型檔 fighter8、材質 F10_0；身高 175 公分
   //   招式先借 BULK（heavy：BULK 那套動作、走路稍慢、BULK 的刀光體型；使用者「借 bulk」）；選角亮相也先借 BULK 的戰吼
@@ -143,19 +154,27 @@ export const CHAR_SPEC = { fighter1: { file: 'fighter1v2', size: 2.05 / 1.85, he
     // 第 12 下：Armada（2.67 秒）—— 往前一步（0.35）→ 轉身背對、左腳開始抬（cock 0.92）→ 左腳在高處橫掃一大圈（1.10 經過正前方時在對手頭上 1 公尺）
     //   → 往下掃到頭肩高度（hit 1.18）；finAim：整個人轉 -0.7（約 -40°），讓往下掃的那一格正好在正前方、腳尖打在對手頭的位置（2026-12-12 量測）
     //   打中後收招播 1.15 秒（蹲低再轉一圈、站穩在 2.25 秒）；跳＋L：Martelo do Chão（時間點見 F2N_SLAM_SRC）
-    kick: { ...KICKER_KIT.kick, fin: 'f2nfin', slam: 'f2nslam', finT: { from: 0.35, cock: 0.92, hit: 1.18, wind: 0.5, snap: 0.2, hold: 1.1 },
-      finAim: { yaw: -0.7, x: 0, z: 0.07 } },   // z 0.07：改 178 公分後腿變短，往前補約 9 公分（腳尖回到約 1.79）
+    // 2026-12-14 使用者：「把 ryzen 的前十一下改成 azra 的雙拳打擊動作」→ 前 11 下用共用的 Punch Combo（左右拳輪流，AZRA 用的那套）、照出拳的角色站近一點打；
+    //   第 12 下 Armada、跳＋L 不變（第 12 下開始時退回踢的距離 gap，finAim 照原本量的）；punch11 見 game/combat.js、updateModel
+    kick: { ...KICKER_KIT.kick, combo: 'combo', part: 'Hand', hover: false, punch11: true, fin: 'f2nfin', slam: 'f2nslam', finT: { from: 0.35, cock: 0.92, hit: 1.18, wind: 0.5, snap: 0.2, hold: 1.1 },
+      finAim: { yaw: -0.7, x: 0, z: -0.65 } },   // z 0.07：改 178 公分後腿變短，往前補約 9 公分（腳尖回到約 1.79）
+      // 2026-12-14 前 11 下改出拳後兩人站近（約 1.02，原本踢的距離約 2.0）→ 第 12 下 Armada 腳會穿過對手約 0.6 → 第 12 下開始時身體平滑往後挪（z 0.07 → -0.65，約 0.9）
     // 2026-12-13 使用者給「Run Forward Arc Right」換掉 Sprint：往右轉彎的跑步（整段 0.9 秒剛好一圈循環、身體比 Sprint 直）
     //   原檔髖部朝向一圈轉 38° → yaw 0：每一格都轉回正前方；身體往右傾約 13° 照原檔保留（?runlean=0 扶正、0.5 留一半）
     // 2026-12-14 使用者：「把他換回忍者跑」→ 預設回到 Sprint（低身、往前傾）；?f2run=arc 看 Run Forward Arc Right
-    run: !/f2run=arc/.test(location.search) ? { clip: 'f2nrun', loop: [0, 0.633], cadence: 0.75, shoulders: -30, arms: -10 }
+    // 2026-12-14 使用者：「跑步不要像駝背，上半身再低一點，但上半身是打直的」→ straight：腰到脖子打成一直線（1＝全直）、lean2：再往前壓幾度（straightBack）；使用者先選「只打直」（lean2 0），後來改要「蹲更低的那個」→ lean2 8（背約 75 度）；?rlean=0 只打直、?rstraight=0 回原本
+    run: !/f2run=arc/.test(location.search) ? { clip: 'f2nrun', loop: [0, 0.633], cadence: 0.75, shoulders: -30, arms: -10,
+        straight: +((location.search.match(/[?&]rstraight=([\d.]+)/) || [])[1] ?? 1), lean2: +((location.search.match(/[?&]rlean=(-?[\d.]+)/) || [])[1] ?? 8) }
       : { clip: 'f2nrun2', loop: [0, 0.9], blend: 1e-4, yaw: 0, cadence: 0.75, lean: +((location.search.match(/[?&]runlean=([\d.]+)/) || [])[1] ?? 1) },   // cadence 0.75：使用者「跑步腿不要動那麼快」（同踢腿組；KAI 0.65）
       // 跑步：Sprint 一步循環 0.633 秒（第 0 格和 0.633 秒姿勢完全一樣，接縫不跳）；原檔跑步時聳肩（鎖骨比站著高 25～35°）、上臂外張 50～57° → 肩膀太寬（使用者畫線）：鎖骨往下壓 30°、上臂再收 10°
     jabs: { ...KICKER_KIT.jabs, jab1: 'f2nkj', jab2: 'f2nkj', strong: 'f2nL' },   // L：Meia Lua de Compasso（1.73 秒，腳在 1.2 秒掃過正前方）；J 第三段還沒給 → 沿用踢腿組的 Mma Kick
     // J 前兩段（2026-12-12 使用者給 Knee Jab）：J1＝右手直拳（1.0 拉到最後 → 1.26 打到最遠）、J2＝雙手抱頭右膝往上頂（2.15 膝蓋最高、到胸口）
     //   su：起手總共花幾秒（原檔直拳 0.26 秒、膝擊前面有 0.65 秒在調整姿勢，太慢 → 加快）；J1 的 to ＝ J2 的 from，連按時姿勢接得上
-    jabT: { jab1: { from: 1.0, hits: [1.26], to: 1.5, su: 0.18 },
-            jab2: { from: 1.5, hits: [2.15], to: 2.5, su: 0.32 } },
+    // 2026-12-14 使用者：「讓 RYZEN J 的三段空檔小一點」→ J1 收招 0.17 → 0.07 秒（to 1.5 → 1.40）、J2 起手 0.32 → 0.20、J2 收招 0.28 → 0.13（to 2.5 → 2.35）、
+    //   連段中打空不罰（freeChain，同 CORVUS）：J1 打到 → J2 打到約 0.56 → 0.34 秒、J2 → J3 約 0.48 → 0.33 秒；?jgap=old 回原本
+    jabT: JGAP_OLD ? { jab1: { from: 1.0, hits: [1.26], to: 1.5, su: 0.18 }, jab2: { from: 1.5, hits: [2.15], to: 2.5, su: 0.32 } }
+      : { jab1: { from: 1.0, hits: [1.26], to: 1.40, su: 0.18, freeChain: true },
+          jab2: { from: 1.5, hits: [2.15], to: 2.35, su: 0.20, freeChain: true } },
     fist: 'blade',   // 手：繃直的手刀（2026-12-12 照原畫的氣質：一樣有力，但不像握拳那麼街頭；見 A.fist）
     crotch: { a: 0.3, shin: 1, x: [0.02, 0.07], y: [0.15, 0.25, 0.5, 0.58] },   // 褲襠權重修正（ryzenCloth.js fixRyzenCrotch：小腿的權重移到大腿、腿的權重 30% 給髖骨）；2026-12-14 新模型換回忍者跑（大跨步）也會把褲襠拉成一片 → 新舊模型都套
     ...(RYZEN_OLD ? {
@@ -905,7 +924,7 @@ async function loadRig() {
         const newMesh = SELHI && spec.selFile;   // 新 RYZEN 選角模型：褲襠修正、布條位置是照舊網格量的，先不套
         if (spec.crotch && !newMesh) A.crotch = spec.crotch;   // RYZEN 褲襠權重修正
         if (spec.cloth && !newMesh) A.cloth = spec.cloth;   // RYZEN 腰帶垂片、褲管飄動
-        who.alt = A; who.jabT = spec.jabT || null; who.kickCombo = !!spec.kick; who.size = (spec.size || 1) * CHAR_SCALE; who.heavy = !!spec.heavy; who.slashBuild = spec.slash || (spec.heavy ? 'heavy' : null);   // 刀光體型（fx/slashvfx.js 的 SLASH_BUILD）
+        who.alt = A; who.jabT = spec.jabT || null; who.kickCombo = !!spec.kick; who.punch11 = !!(spec.kick && spec.kick.punch11); who.size = (spec.size || 1) * CHAR_SCALE; who.heavy = !!spec.heavy; who.slashBuild = spec.slash || (spec.heavy ? 'heavy' : null);   // 刀光體型（fx/slashvfx.js 的 SLASH_BUILD）
       }
       catch (err) { console.warn(`角色 ${spec.file}.fbx 載入失敗，改用道服角色`, err); }
     }
@@ -1296,6 +1315,26 @@ function spreadArms(M, deg, sh = 0) {   // deg：上臂繞身體前方軸往外�
     _saR.setFromAxisAngle(_saV, s * d * Math.PI / 180);
     b.quaternion.premultiply(_saI.multiply(_saR).multiply(_saQ));   // 世界座標的轉動換成骨頭自己的：P⁻¹ R P
   }
+}
+// 跑步時背打直（2026-12-14 RYZEN 使用者：「跑步的時候不要像駝背的感覺，上半身再低一點，但是上半身是打直的」＋畫線「腰桿要像這樣打直」）
+//   做法：腰（Spine）到脖子拉一條直線，三節脊椎（Spine、Spine1、Spine2）各自轉到對齊這條線 → 背是一直線、不拱；頭維持原本朝向（眼睛照樣看前面）
+//   k：打直的程度（1＝完全一直線）；lean：這條線再往前壓幾度（上半身更低）
+const _sbA = new THREE.Vector3(), _sbB = new THREE.Vector3(), _sbC = new THREE.Vector3(), _sbH = new THREE.Quaternion(), _sbI = new THREE.Quaternion();
+function straightBack(M, k, lean) {
+  const B = M.armB ??= {}, g = n => B[n] ??= M.model.getObjectByName(`mixamorig${n}`);
+  const ch = ['Spine', 'Spine1', 'Spine2', 'Neck'].map(g), head = g('Head'); if (ch.some(b => !b) || !head) return;
+  M.model.updateMatrixWorld(true);
+  head.getWorldQuaternion(_sbH);                                                         // 頭原本的朝向：最後還原
+  ch[0].getWorldPosition(_sbA); ch[3].getWorldPosition(_sbC); _sbC.sub(_sbA).normalize();   // 腰到脖子的連線
+  if (lean) { M.model.getWorldQuaternion(_saQ); _saV.set(1, 0, 0).applyQuaternion(_saQ).normalize(); _sbC.applyAxisAngle(_saV, lean * Math.PI / 180); }   // 繞身體左右軸：正＝往前壓
+  for (let i = 0; i < 3; i++) {
+    const b = ch[i]; b.getWorldPosition(_sbA); ch[i + 1].getWorldPosition(_sbB); _sbB.sub(_sbA).normalize();
+    _saR.setFromUnitVectors(_sbB, _sbC); if (k < 1) _saR.slerp(_sbI, 1 - k);
+    touch(M, b); b.parent.getWorldQuaternion(_saQ); _saI.copy(_saQ).invert();
+    b.quaternion.premultiply(_saI.multiply(_saR).multiply(_saQ));                        // 世界座標的轉動換成骨頭自己的：P⁻¹ R P
+    b.updateMatrixWorld(true);
+  }
+  touch(M, head); head.parent.getWorldQuaternion(_saQ); head.quaternion.copy(_saQ.invert().multiply(_sbH)); head.updateMatrixWorld(true);
 }
 // 選角亮相的微調（2026-12-13 使用者看 AZRA 選角影片：「拳頭角度不對，手腕再轉一點」「整個身體往畫面左邊轉一點」）
 //   pickYaw：整個身體繞垂直軸轉幾度（負＝往畫面左邊轉；AZRA 用 −20）
@@ -1707,7 +1746,8 @@ export function updateModel(f, dt, spinX, spinY) {
   M.mixer.update(dt);
   exaggerate(f, dt);
   if (M.jabLeg && M.jabLeg.cap && M.jabLeg.side) { capKick(f, M.jabLeg, 1); if (M.jabLeg.clear) clearKick(f, M.jabLeg); }   // 一開始就全壓（迴旋踢起腳很快，等平滑進來腳已經踢到頂）；在記錄姿勢之前：切換動作時從壓低後的姿勢過渡，腿不會彈上去
-  if (M.key === 'run' && f.alt && f.alt.run && (f.alt.run.arms || f.alt.run.shoulders)) spreadArms(M, f.alt.run.arms || 0, f.alt.run.shoulders || 0);   // 在記錄姿勢之前：切換動作時跟著平滑過渡
+  if (M.key === 'run' && f.alt && f.alt.run && (f.alt.run.arms || f.alt.run.shoulders)) spreadArms(M, f.alt.run.arms || 0, f.alt.run.shoulders || 0);
+  if (M.key === 'run' && f.alt && f.alt.run && (f.alt.run.straight || f.alt.run.lean2)) straightBack(M, f.alt.run.straight || 0, f.alt.run.lean2 || 0);   // 跑步背打直（RYZEN）   // 在記錄姿勢之前：切換動作時跟著平滑過渡
   blendPose(M, dt);                       // 從切換前的姿勢平滑過渡過來，並記下這一幀的基本姿勢
   // 身體朝向：跑步和翻滾時轉向移動方向，其他時候面向對手
   let target = r.yaw === null ? 0 : r.yaw - f.yaw;
@@ -1722,7 +1762,8 @@ export function updateModel(f, dt, spinX, spinY) {
   const kf = game.clash && game.clash.a === f && !f.kickCombo ? game.clash.fin : null;   /* 踢的 12 連擊（kickCombo）照動作原樣播，不套用出拳的身體帶動 */                   // 終結技：先往後扭、蓄力，再整個人轉進去
   if (kf) { const wind = kf.t < FIN_WIND; pwT = wind ? -0.6 : 0.8; plT = wind ? -0.14 : 0.36; }
   else if (f.finHold > 0.25 && !f.kickCombo) { pwT = 0.8; plT = 0.36; }
-  const ka = !kf && !f.kickCombo && game.clash && game.clash.a === f && game.clash.anim ? game.clash.aim : null;   // 連段的每一拳：轉腰、送肩、重心往前
+  const punchNow = !f.kickCombo || (f.punch11 && !(game.clash && game.clash.fin));   // punch11（RYZEN 2026-12-14）：前 11 下是出拳 → 照出拳的角色帶動身體；第 12 下照踢的
+  const ka = !kf && punchNow && game.clash && game.clash.a === f && game.clash.anim ? game.clash.aim : null;   // 連段的每一拳：轉腰、送肩、重心往前
   if (ka) { const w = Math.max(0, Math.min(1, ka.w)), coil = -(ka.next || ka.side) * 0.2; pwT = coil + (ka.side * 0.5 - coil) * w; plT = -0.05 + 0.3 * w; }   // 沒出拳時往反方向蓄（扭緊），出拳時整個甩出去
   // 一般招式的重心移動：起手時身體先往後收一點，出招的瞬間往前壓，收招時回正（空中、旋轉的招式不套用）
   const DV = f.alt && f.alt.drive, dm = !DRIVE_OFF && DV && !cm && !kf && !ka && f.move && DV[f.move.id] && f.ground ? f.move : null;   // 出拳帶動（鬥士四的 J、L）：髖 → 胸椎 → 手
@@ -1820,7 +1861,7 @@ export function updateModel(f, dt, spinX, spinY) {
   M.lookK ??= 0; sdamp(M, 'lookK', lookOn ? 0.85 : 0, 0.16, dt);
   lookAtOpp(f, M.lookK);
   // 瞄準要在身體都轉完之後做：最後才把出拳的手臂對準對手的臉
-  if (!f.kickCombo && game.clash && game.clash.a === f && game.clash.aim && game.clash.aim.w > 0.01) aimPunch(f, game.clash.v, game.clash.aim.side, game.clash.aim.w);
+  if ((!f.kickCombo || (f.punch11 && !(game.clash && game.clash.fin))) && game.clash && game.clash.a === f && game.clash.aim && game.clash.aim.w > 0.01) aimPunch(f, game.clash.v, game.clash.aim.side, game.clash.aim.w);
   if ((dv && DV[dm.id].reach) || M.reachL > 0.01 || M.reachR > 0.01) reachPunch(f, dv && DV[dm.id].reach ? dv : null, dm ? DV[dm.id] : null, dt);   // 伸手：也在身體都轉完之後
   if (M.wv) climbArms(f, dt);              // 爬上平台：身體挪開了，抓著邊緣的手留在原處（手臂 IK）
   if (!CLIMB_FIX_OFF && (f.ledge || M.legFix)) climbLegs(f, dt);   // 爬上平台：小腿、腳不穿進平台（腿部 IK）
