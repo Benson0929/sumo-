@@ -73,6 +73,7 @@ export function stepCharCam() {                    // 鏡頭跟著角色平移�
   V.camYaw = Math.atan2(camera.position.x - orbit.target.x, camera.position.z - orbit.target.z) - CAM_AZIM;
 }
 let orbit = null;
+export const charOrbit = () => orbit;   // 2026-12-14 錄結算影片（dev/_rec.js）要整個平移鏡頭取景
 export function stepPlatformView() {
   if (!orbit) {
     document.body.classList.add('viewonly');

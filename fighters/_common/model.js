@@ -19,6 +19,7 @@ import { setupF4Cloth } from '../fighter4/cloth.js';
 import { setupRyzenTail } from '../fighter2/ryzenTail.js';
 import { setupStripeRing } from '../fighter5/ring.js';
 import { makeFist } from '../fighter5/fist.js';
+import { handInfo, applyResHands } from './resHands.js';
 import { setupRyzenCloth, fixRyzenCrotch } from '../fighter2/ryzenCloth.js';
 import { smoothFaceNormals } from '../fighter2/ryzenFace.js';
 import { hideMonocleSpokes } from '../fighter4/monocle.js';
@@ -123,7 +124,7 @@ const KICKER_KIT = { kick: { combo: 'f2kick', fin: 'f2fin', slam: 'f2flip',
 const RYZEN_OLD = /[?&]ryzen=old\b/.test(location.search);
 const RYZEN_TAIL = { file: 'assets/fighter7/ponytail.glb', rot: 0, anchor: 'back', inset: 0.15, lift: 0.05, len: 1.32, thick: 0.42,   // 新 RYZEN 的馬尾（同選角影片）
   shape: [[0, 30], [0.05, 55], [0.1, 130], [0.15, 170], [0.22, 185], [0.35, 192], [0.5, 195], [0.62, 188], [0.72, 178], [0.82, 163], [0.91, 148], [1, 135]] };
-export const CHAR_SPEC = { fighter1: { file: 'fighter1v2', size: 2.05 / 1.85, heavy: true, pick: 'f1pick',   // 第一個鬥士：總高 205 公分（含牛角帽）
+export const CHAR_SPEC = { fighter1: { file: 'fighter1v2', resHands: true, size: 2.05 / 1.85, heavy: true, pick: 'f1pick',   // 第一個鬥士：總高 205 公分（含牛角帽）
     // 2026-12-14 使用者：「把 bulk 的動作改成整組之前的殭屍動作，跳加 L 要雙手，不要你自己改的那個」→ 整組照舊鬥士二（fighter2old）的殭屍動作：
     //   平常、跑步、J 三段、L、12 連擊、跳＋L；跳＋L 用 Zombie Attack (1) 原檔（雙手），不套 zombieSlam（左手垂著、身體歪那版）
     //   原本 BULK 那套（共用的出拳）AZRA 照用；?bulk=old 回 BULK 原本的動作對照
@@ -143,7 +144,7 @@ export const CHAR_SPEC = { fighter1: { file: 'fighter1v2', size: 2.05 / 1.85, he
   // 角色五（藍紋光頭，2026-12-13，名字待定）：Tripo（正背兩張圖多視角＋8K 貼圖）→ Mixamo，模型檔 fighter8、材質 F10_0；身高 175 公分
   //   招式先借 BULK（heavy：BULK 那套動作、走路稍慢、BULK 的刀光體型；使用者「借 bulk」）；選角亮相也先借 BULK 的戰吼
   //   身上藍色顏料在每次攻擊出手時發光（fighters/fighter5/stripes.js）
-  fighter5: { file: 'fighter8', size: 1.85 / 1.85, heavy: true,   // 2026-12-13 使用者：175 → 185 公分
+  fighter5: { file: 'fighter8', resHands: true, size: 1.85 / 1.85, heavy: true,   // 2026-12-13 使用者：175 → 185 公分
               pick: 'f5crouch', pickIntro: { clip: 'f5crouch' }, pickSeq: [{ clip: 'f5bounce' }], pickYaw: -20, pickWrist: { twist: 40 }, pickGlow: 2, handsStill: true, slash: 'f5',   // 選角（2026-12-13 使用者「接在一起作為 azra 的開場動畫」）：蹲著站起來一次 → 彈跳備戰一直循環   // slash：刀光＝藍紋發光的藍（fx/slashvfx.js SLASH_BUILD.f5）
     ring: { file: 'assets/fighter8/ring.glb', height: 1.85 },   // 背後懸空的青銅圓環（fighters/fighter5/ring.js）
     fistMesh: !/fist=off/.test(location.search),   // 握拳：載入時把手的網格捏成拳頭（fighters/fighter5/fist.js；?fist=off 對照原本的手）
@@ -154,7 +155,7 @@ export const CHAR_SPEC = { fighter1: { file: 'fighter1v2', size: 2.05 / 1.85, he
   //   招式：先沿用踢腿組（KICKER_KIT，跟 KAI 一樣），他自己的跑步、L、跳 L、第 12 下接好後逐項換掉；J 還沒給
   //   取代下面的舊鬥士二（髒辮），舊的改名 fighter2old 留著
   //   selFile／selGeo（2026-12-14，只在 ?selhi 錄選角影片時用；遊戲裡還是舊模型）：使用者重生的新 RYZEN（character_src/ryzen_v2，Mixamo 只綁出 33 根、大拇指 8 根是 Blender 補的）；肩膀以上 Tripo 原始高模、身體減面重烘焙
-  fighter2: { file: RYZEN_OLD ? 'fighter7' : 'fighter7v2', ...(RYZEN_OLD ? {} : { geo: 'assets/fighter7v2/ryzen_game.bin' }), size: 1.78 / 1.85, headScale: 0.95, selFile: 'character_src/ryzen_v2/rigged41.fbx', selGeo: 'character_src/ryzen_v2/select/ryzen_sel.bin', selFace: { mask: 'character_src/ryzen_v2/select/head_nlmask.png', iters: 400 }, slash: 'f2', pick: 'f2nleftturn', pickSeq: [{ clip: 'f2nleftturn', speed: 0.5 }],   /* 2026-12-14 使用者看到揮手那段聳肩：「把它全部動作改成第二個動作放慢一直循環就好」→ 只留 Left Turn、0.5 倍、一直循環（揮手不屑、Standing Idle 不用了） */ pickPosture: { chest: 8, head: 8, up: 6, back: 8 },   /* 2026-12-14 使用者：「肩膀不要一直垂著，站得挺一點」「肩膀幅度只需要一點點挺就好」→ 用輕的那組 */   /* 選角（2026-12-14 使用者「第一個動作完把第二個動作刪除換我現在第一個動作，然後就接我現在第二個動作一直站著」）：揮手不屑 → Left Turn 各播一次 → Standing Idle 一直循環（原本第二段伸展台扭身拿掉） */ ...KICKER_KIT,   // 2026-12-12 使用者：身高 185 → 178、頭 90% → 95%
+  fighter2: { file: RYZEN_OLD ? 'fighter7' : 'fighter7v2', resHands: true, ...(RYZEN_OLD ? {} : { geo: 'assets/fighter7v2/ryzen_game.bin' }), size: 1.78 / 1.85, headScale: 0.95, selFile: 'character_src/ryzen_v2/rigged41.fbx', selGeo: 'character_src/ryzen_v2/select/ryzen_sel.bin', selFace: { mask: 'character_src/ryzen_v2/select/head_nlmask.png', iters: 400 }, slash: 'f2', pick: 'f2nleftturn', pickSeq: [{ clip: 'f2nleftturn', speed: 0.5 }],   /* 2026-12-14 使用者看到揮手那段聳肩：「把它全部動作改成第二個動作放慢一直循環就好」→ 只留 Left Turn、0.5 倍、一直循環（揮手不屑、Standing Idle 不用了） */ pickPosture: { chest: 8, head: 8, up: 6, back: 8 },   /* 2026-12-14 使用者：「肩膀不要一直垂著，站得挺一點」「肩膀幅度只需要一點點挺就好」→ 用輕的那組 */   /* 選角（2026-12-14 使用者「第一個動作完把第二個動作刪除換我現在第一個動作，然後就接我現在第二個動作一直站著」）：揮手不屑 → Left Turn 各播一次 → Standing Idle 一直循環（原本第二段伸展台扭身拿掉） */ ...KICKER_KIT,   // 2026-12-12 使用者：身高 185 → 178、頭 90% → 95%
     // 第 12 下：Armada（2.67 秒）—— 往前一步（0.35）→ 轉身背對、左腳開始抬（cock 0.92）→ 左腳在高處橫掃一大圈（1.10 經過正前方時在對手頭上 1 公尺）
     //   → 往下掃到頭肩高度（hit 1.18）；finAim：整個人轉 -0.7（約 -40°），讓往下掃的那一格正好在正前方、腳尖打在對手頭的位置（2026-12-12 量測）
     //   打中後收招播 1.15 秒（蹲低再轉一圈、站穩在 2.25 秒）；跳＋L：Martelo do Chão（時間點見 F2N_SLAM_SRC）
@@ -198,7 +199,7 @@ export const CHAR_SPEC = { fighter1: { file: 'fighter1v2', size: 2.05 / 1.85, he
     jabs: { jab1: 'f2zatk', jab2: ['f2zatk', 'mirror'], jab3: 'f2zkick', strong: 'f2zpunch' },
     win: { strong: { start: 0.8, charge: 1.25, lead: 0.02 } } },   // L：從 0.8 秒開始往後拉，蓄力停在右手拉到最後、身體蹲最低（1.25 秒）；放開直接接到出拳打到（1.55 秒）   // J：Zombie Attack 左右各一下，第三段 Zombie Kicking；L：Zombie Punching
   // 鬥士三（2026-12-12 使用者）：橘色刺蝟頭、金墨鏡、SUMO77 短褲疊超寬牛仔褲（Tripo → Mixamo，模型檔 fighter5，材質名 F6_0）；總高 180 公分（含頭髮）；踢腿組＋金色刀光（slash 'f3' = 鬥士二改紫色前的亮黃金）
-  fighter3: { file: 'fighter5', size: 1.68 / 1.85, selGeo: 'character_src/fighter5/select/kai_sel.bin', slash: 'f3', pick: 'f3dance', pickSeq: [{ clip: 'f3dance' }],   // 2026-12-13 使用者：「kai 選角動畫改成這個跳舞，跳完就重新循環，她的選角就是一直跳舞」（原本 f3pick 只跳 4 秒接站姿）
+  fighter3: { file: 'fighter5', resHands: true, size: 1.68 / 1.85, selGeo: 'character_src/fighter5/select/kai_sel.bin', slash: 'f3', pick: 'f3dance', pickSeq: [{ clip: 'f3dance' }],   // 2026-12-13 使用者：「kai 選角動畫改成這個跳舞，跳完就重新循環，她的選角就是一直跳舞」（原本 f3pick 只跳 4 秒接站姿）
   ...KICKER_KIT,   // KAI：總高 168 公分（2026-12-12 使用者「他只有 168」；原本 180）
     run: { ...KICKER_KIT.run, cadence: 0.65 }, jabLeg: { jab1: { amp: 0, cap: 1.15, clear: 0.24 }, jab2: { amp: 0, cap: 1.15, clear: 0.24 } },   // 2026-12-12 使用者試玩：「跑步腿可以動慢一點點」（步頻 0.75 → 0.65）；「J 前兩段腿踢太高，動作可以小一點」→ 不放大＋限高，使用者從頭／肩膀／胸口三種選了胸口（cap 1.15，腳踝約在對手胸口）
     kick: { ...KICKER_KIT.kick, finAim: { yaw: -0.585, x: 1.31, z: -0.15 }, freeze: true,   // z：-0.26 → -0.15（2026-12-12 KAI 縮成 168 公分、腳變短，往前補 0.14 公尺，腳尖回到約 1.86）
@@ -289,6 +290,8 @@ const RIG_CLIPS = {
   f3pick:   { file: 'f3_pick', stand: 0.651 },                 // KAI：Hip Hop Dancing（舊的，2026-12-13 換成 f3dance）
   f3dance:  { file: 'f3_dance', stand: 0.651 },                // KAI 選角（2026-12-13 使用者換）：另一段 Hip Hop Dancing，整段一直循環
   f4idle0:  { file: 'f4_idle0', stand: 0.651 },                // CORVUS 選角前半（2026-12-13 使用者）：Idle → 接 f4pick（站姿端詳）組成一套循環
+  resclap:  { file: 'res_clap', stand: 0.651 },               // 結算畫面贏家：Clapping（2.27 秒，2026-12-14 使用者給）
+  ressad:   { file: 'res_sad', stand: 0.651 },                // 結算畫面輸家：Sad Idle（4.47 秒）
   f5crouch: { file: 'f5_crouch', stand: 0.651 },               // AZRA 選角開場（2026-12-13 使用者）：Crouched To Standing 播一次 → 接 f5bounce
   f5bounce: { file: 'f5_bounce', stand: 0.651 },               // AZRA 選角：Bouncing Fight Idle 一直循環
   f2ndismiss: { file: 'f2n_dismiss', stand: 0.651 },           // RYZEN 選角（2026-12-13 使用者）：Dismissing Gesture → 接 f2ncatwalk，整套循環
@@ -977,6 +980,7 @@ async function loadRig() {
         if (spec.tail) A.tail = SELHI && spec.selFile && spec.selTail ? spec.selTail : spec.tail;   // 新 RYZEN 選角模型用自己的馬尾形狀
         if (spec.ring) A.ring = spec.ring;
         if (spec.fistMesh) A.fistMesh = true;
+        if (spec.resHands) A.resHands = true;   // 結算鼓掌：手掌角度、兩手間距照 CORVUS（fighters/_common/resHands.js）
         const newMesh = SELHI && spec.selFile;   // 新 RYZEN 選角模型：褲襠修正、布條位置是照舊網格量的，先不套
         if (spec.crotch && !newMesh) A.crotch = spec.crotch;   // RYZEN 褲襠權重修正
         if (spec.cloth && !newMesh) A.cloth = spec.cloth;   // RYZEN 腰帶垂片、褲管飄動
@@ -1200,10 +1204,15 @@ function runTurn(f, M, A, r) {
   const c = A.turnYaw[Math.min(A.turnYaw.length - 1, Math.round(T.t * 30))], s = c / A.turnTotal, delta = wrap(T.to - T.from);
   Object.assign(r, { want: T.sg > 0 ? 'turnL' : 'turnR', key: 'turn' + T.id, loop: false, ts: 1, fade: 0.08, yaw: T.from + delta * s - T.sg * c });
 }
+const RES_VIEW = { win: 'resclap', lose: 'ressad' }[new URLSearchParams(location.search).get('res')] || null;
 const PICK_IDLE = 'f4pick';   // 選角亮相播完之後大家共用的站姿：Standing Idle 03 Examine
 function pickClip(f) {
   const M = f.model, m = f.move, C = rigAssets.clips, sp = Math.hypot(f.vx, f.vz);
   const r = { want: 'idle', key: 'idle', loop: true, ts: 1, startAt: 0, yaw: null, spin: false, fade: 0.15 };
+  // 2026-12-14 結算畫面的影片要先錄好（使用者：每隻角色預錄鼓掌／垂頭喪氣，依輸贏放進去）→ 角色預覽頁加 ?res=win（Clapping）／?res=lose（Sad Idle）一直循環
+  // 2026-12-14 結算畫面（比賽裡）：f.resPose＝'resclap'（勝利者）／'ressad'（輸家），站在擂台上一直循環
+  if (f.resPose && f.ground && f.alt && f.alt.clips && f.alt.clips[f.resPose]) { Object.assign(r, { want: f.resPose, key: 'res' + f.resPose, loop: true, fade: 0.05 }); return r; }
+  if (RES_VIEW && f.showPick && f.ground && f.alt && f.alt.clips && f.alt.clips[RES_VIEW]) { Object.assign(r, { want: RES_VIEW, key: 'res' + (f.showPick === true ? '' : f.showPick), loop: true, fade: 0.2 }); return r; }   // showPick 換數字＝從頭播（錄影從這裡開始算格數）
   const once = (want, key, ts = 1, startAt = 0, fade = 0.06) => Object.assign(r, { want, key, loop: false, ts, startAt, fade });
   // 選角亮相（選角畫面設 f.showPick；開發預覽：?view=character&pick=1）：
   //   先播這個角色自己的亮相動作一次 → 播完接共用的站姿 PICK_IDLE 一直循環（2026-12-13 使用者：「四隻角色做完選角動作後就都進入這個動作」）
@@ -1866,7 +1875,11 @@ export function updateModel(f, dt, spinX, spinY) {
   M.legK = (M.legK || 0) + ((legs ? 1 : 0) - (M.legK || 0)) * Math.min(1, dt * 12);                       // 下半身帶動的比例：平滑進出
   const lk = M.legK, hipYaw = M.punchTw * 0.45 * lk;
   M.pivot.rotation.set(M.punchLean * 0.3 - Math.abs(tw) * 0.2, M.yawOff + (r.spin ? spinY : 0) - tw * 0.7 + M.punchTw * 0.3 * (1 - lk), tw * 0.24);
-  if (f.showPick && f.alt) pickTweak(M, f.alt);   // 選角亮相：整個身體轉一點、手腕轉（AZRA）
+  if (f.showPick && f.alt && !RES_VIEW && !f.resPose) pickTweak(M, f.alt);
+  if ((f.resPose || RES_VIEW) === 'resclap' && f.alt && f.alt.resHands && /^res/.test(M.key || '') && M.actions.resclap && !/reshand=off/.test(location.search)) {   // 結算鼓掌：手照 CORVUS（?reshand=off 對照原本）
+    if (M.resHI === undefined) M.resHI = handInfo(M.model);
+    if (M.resHI) { applyResHands(M, M.resHI, M.actions.resclap.time); const mi = M.resHI.mesh.morphTargetInfluences; if (f.alt.fistMesh && mi && mi.length) mi[0] = 0; }   // AZRA：鼓掌要張開手（握拳關掉）
+  }   // 選角亮相：整個身體轉一點、手腕轉（AZRA）；錄結算影片（?res）時不套（鼓掌手腕不能轉、垂頭喪氣不能挺胸）
   // 掛邊、爬上來：把身體往下、往平台方向移，讓雙手剛好搭在平台邊緣（只在掛邊時套用，爬完瞬間取消）
   const hangK = f.ledge ? (f.ledge.climb ? 1 : Math.min(1, f.ledge.t / 0.1)) : 0;
   const fa = f.alt && f.alt.kick && f.alt.kick.finAim, finOn = fa && (r.want === 'clashR') ? 1 : 0;   // 第 12 腳的對準：進出都平滑

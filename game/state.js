@@ -4,6 +4,7 @@ export const S = {
   hitStop: 0,     // 停格剩幾秒（打中的瞬間畫面停住）
   shake: 0,       // 畫面震動的強度
   slowT: 0,       // 慢動作剩幾秒
+  slowK: 0.3,     // 慢動作時放慢成幾倍（最後一次出局更慢，見 ui/gameOverBrush.js 的 FINAL）
   moveSeq: 0,     // 出招序號（每出一招 +1，用來判斷同一招只打中一次）
   ledgeClock: 1,  // 掛邊的計時用實際時間：遊戲放慢時，倒數條仍然是實際的 2 秒
 };

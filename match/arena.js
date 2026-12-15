@@ -15,6 +15,7 @@ import { glowFx } from '../fx/glow.js';
 import { renderF1Shadows } from '../fighters/fighter1/look.js';
 import { bearerCorner, bearers, corners, giBear, loadDone } from './bearers.js';
 import { stepKoFx } from '../fx/koDissolve.js';
+import { stepKoPillar } from '../fx/koPillar.js';
 import { stepStage, tilt } from '../game/combat.js';
 import { V } from './view.js';
 import { S } from '../game/state.js';
@@ -167,7 +168,7 @@ let shadowTick = 0; const SHADOW_HALF = new URLSearchParams(location.search).has
 // 畫面上還活著的發光特效數量 → fx/glow.js（glowAdd 加一、glowRelease 減一）
 export let postActive = false, postWarm = false;   // 這一格有沒有走後製；後製是否已經預先跑過一次（避免第一次命中時卡一下）
 export function draw() {
-  stepKoFx(); stepStage();
+  stepKoFx(); stepKoPillar(); stepStage();
   renderF1Shadows();   // 鬥士自己的高解析陰影（要在主陰影的更新旗標設定之前畫，不然會被清掉）
   // 陰影每格都更新。2026-12-11 修：原本為了效能每兩格才更新一次，結果跑動、出招時隔一格的陰影停在上一格的位置
   //   → 手臂、頭投在背上的影子一格錯、一格對，背部一直閃（電視上 30 FPS 時更明顯）。每格多約 1.2 ms

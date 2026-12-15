@@ -2,9 +2,11 @@
 // 鏡頭：自動把雙方框在畫面裡、電影感運鏡、事件鏡頭（KO、勝負時切側面遠景）
 import * as THREE from 'three';
 import { V } from './view.js';
-import { CLASH_TIME, INTRO, P, VIEW_Q, CHAR_SCALE as CS } from '../game/params.js';   // CS：角色放大倍率（2026-12-11）
+import { CLASH_TIME, INTRO, OPEN, P, VIEW_Q, CHAR_SCALE as CS } from '../game/params.js';   // CS：角色放大倍率（2026-12-11）
 import { S } from '../game/state.js';
 import { KOFX } from '../fx/koDissolve.js';
+import { PILLARS } from '../fx/koPillar.js';
+import { overDone } from '../ui/gameOverBrush.js';
 import { QUAKE, quake, someoneHanging, vigEl } from '../game/combat.js';
 // 從 sumo.html 傳進來的東西（bindCamera(...) 一次設定）
 let CAM_AZIM, camera, diag, edgeDist, fighters, game, platScreenW, platform, rhombus, scene, toU;
@@ -238,18 +240,72 @@ export function updateCamera(dt) {
     rz * fx * fs + camHit.z + (Math.random() - 0.5) * S.shake + rz * qx));
   camera.lookAt(camMid.x + camHit.x * 0.55, camMid.y + V.camLookY * camZoom * dolly * (1 - camFlat), camMid.z + camHit.z * 0.55);
   camera.rotateZ(camHit.roll + Math.sin(tt * 0.23) * 0.004 * calm + qr);
+  openCamera(dt);
   cineCamera(dt);
+}
+// ---- 第一回合開場（2026-12-14 使用者）：鏡頭在擂台底下、神像中段的高度繞半圈 → 往上升，接到正在落下的兩人，交回一般鏡頭 ----
+//   一般鏡頭照常在背後算（跟著落下的兩人），這裡只是蓋過去：繞圈時整個換掉，往上升時從繞圈的位置／方向慢慢混到一般鏡頭
+//   繞完半圈剛好停在一般鏡頭的正下方 → 往上升就是一個直直的升降鏡頭，不會左右甩
+const _opO = new THREE.PerspectiveCamera(), _opQ = new THREE.Quaternion(), _opP = new THREE.Vector3();   // _opO 要用相機物件：一般 Object3D 的 lookAt 是用 +z 對準目標（方向剛好相反）
+function openCamera(dt) {
+  const oc = game.openCam;
+  if (!oc) return;
+  if (game.state !== 'intro') { game.openCam = null; return; }
+  oc.t += dt;
+  const T1 = OPEN.orbit, T2 = T1 + OPEN.rise;
+  if (oc.t >= T2) { game.openCam = null; return; }
+  const u = THREE.MathUtils.smootherstep(Math.min(oc.t, T1), 0, T1);
+  const azN = Math.atan2(camera.position.x - platform.position.x, camera.position.z - platform.position.z);
+  const az = azN - Math.PI * (1 - u);
+  _opO.position.set(platform.position.x + Math.sin(az) * OPEN.r, OPEN.y, platform.position.z + Math.cos(az) * OPEN.r);
+  _opO.up.set(0, 1, 0); _opO.lookAt(platform.position.x, OPEN.lookY, platform.position.z);
+  const k = oc.t <= T1 ? 0 : THREE.MathUtils.smootherstep(oc.t, T1, T2);
+  const fovN = camera.fov, fov = OPEN.fov + (fovN - OPEN.fov) * k;
+  _opP.copy(camera.position); _opQ.copy(camera.quaternion);
+  // 往上升：水平先出去（越過擂台邊緣）、高度後上來 → 從擂台外側繞上去，不會貼著擂台邊從底下穿過
+  const kh = 1 - (1 - k) * (1 - k), kv = k * k;
+  camera.position.set(_opO.position.x + (_opP.x - _opO.position.x) * kh, _opO.position.y + (_opP.y - _opO.position.y) * kv, _opO.position.z + (_opP.z - _opO.position.z) * kh);
+  camera.quaternion.copy(_opO.quaternion).slerp(_opQ, k);
+  if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
 }
 // ---- 事件鏡頭：KO、整場勝負時（回合開始不切），直接切到側面低角度的遠景，讓「黑暗中被一群人撐起的發光擂台」整個入鏡 ----
 //   比賽進行中不會切（玩起來要看得清楚）。切過去是硬切（電影剪接），之後鏡頭很慢地往前推或繞
 const CINE = { on: false, t: 0, kind: '', az: 0 };
+// 2026-12-14 結算畫面（使用者：「勝利的人站在前面拍手，輸家站右後方顏色暗一點」「要他們站在平台上的」）
+//   畫面全黑的那一下把兩人放回擂台：從比賽時的鏡頭方向看過去，勝利者站在離鏡頭近的地方、輸家站在後面偏右；鏡頭壓低（約腰的高度）往上拍
+//   RESCAM：距離、高度、往哪裡看（單位公尺；之後要調位置改這裡）
+export const RESCAM = { winBack: 2.2, winSide: -0.2, loseFwd: 3.4, loseSide: 2.6, dist: 6.4, camH: 1.0, lookH: 1.55, lookSide: -0.4, fov: 32 };
+const RES = { on: false, posL: new THREE.Vector3(), tgtL: new THREE.Vector3(), fov: 32 };
+// 位置都用平台自己的座標（平台只有前後左右傾斜、沒有轉向 → 平台座標的水平方向＝世界的水平方向）；鏡頭每格跟著平台換算成世界座標
+//   站位那一刻平台可能剛好塌陷往下沉、之後才彈回來 → 鏡頭跟著平台走，不會掉到平台底下
+export function stageResults(w, l) {
+  const az = CAM_AZIM + V.camYaw, C = RESCAM;
+  const fwd = new THREE.Vector3(-Math.sin(az), 0, -Math.cos(az)), right = new THREE.Vector3(Math.cos(az), 0, -Math.sin(az));   // fwd：從鏡頭往擂台中間；right：畫面右邊
+  const put = (f, back, side) => {
+    const p = new THREE.Vector3().addScaledVector(fwd, back).addScaledVector(right, side);
+    let k = 1; while (rhombus(p.x * k, p.z * k) > 0.8 && k > 0.2) k -= 0.05;   // 保險：一定站在平台裡面
+    f.x = p.x * k; f.z = p.z * k; f.y = 0; f.vx = f.vz = f.vy = 0; f.ground = true;
+  };
+  put(w, -C.winBack, C.winSide);
+  put(l, C.loseFwd, C.loseSide);
+  RES.posL.set(w.x, 0, w.z).addScaledVector(fwd, -C.dist); RES.posL.y = C.camH;
+  RES.tgtL.set(w.x, 0, w.z).addScaledVector(right, C.lookSide); RES.tgtL.y = C.lookH;
+  RES.fwd = fwd; RES.fov = C.fov; RES.on = true;
+  // 兩人都面向鏡頭（輸家稍微轉向勝利者那邊）
+  w.yaw = Math.atan2(RES.posL.x - w.x, RES.posL.z - w.z);
+  l.yaw = Math.atan2(RES.posL.x - l.x, RES.posL.z - l.z) - 0.25;
+  return RES;
+}
+export function unstageResults() { RES.on = false; }
 const _cnP = new THREE.Vector3(), _cnT = new THREE.Vector3();
 function cineWanted() {
+  if (RES.on) return 'res';                      // 結算畫面：兩人站回擂台的低角度鏡頭
   if (!(P.cineOn >= 0.5) || VIEW_Q) return '';
   // 用真實時間計（KO 後有慢動作，遊戲時間走得慢）
   if (game.state === 'roundEnd') { if (CINE.koAt == null) CINE.koAt = performance.now() / 1000; } else CINE.koAt = null;
   const sinceKO = CINE.koAt == null ? 0 : performance.now() / 1000 - CINE.koAt;
-  if (game.state === 'roundEnd' && P.koFx >= 0.5 && sinceKO < P.koFocus && KOFX.length) return 'focus';
+  if (game.state === 'roundEnd' && game.finalKO && (!overDone() || PILLARS.length)) return 'focus';   // 最後一次出局：GAME OVER 和速度線都收完前，鏡頭停在出局那一刻
+  if (game.state === 'roundEnd' && P.koFx >= 0.5 && sinceKO < P.koFocus && (KOFX.length || PILLARS.length)) return 'focus';
   if (game.state === 'roundEnd' && (P.koFx >= 0.5 ? sinceKO >= P.koFocus : game.t > P.cineKO)) return 'ko';
   if (game.state === 'over') return 'over';
   return '';
@@ -267,6 +323,23 @@ function cineCamera(dt) {
   }
   if (!CINE.on) return;
   CINE.t += dt;
+  if (CINE.kind === 'res') {                     // 結算：固定的低角度，只有很慢的往前推（幾乎看不出來，畫面不會死板）
+    const push = 0.35 * Math.min(1, CINE.t / 12);
+    platform.localToWorld(camera.position.copy(RES.posL).addScaledVector(RES.fwd, push));
+    platform.localToWorld(_cnT.copy(RES.tgtL));
+    camera.up.set(0, 1, 0); camera.lookAt(_cnT);
+    if (Math.abs(camera.fov - RES.fov) > 0.01) { camera.fov = RES.fov; camera.updateProjectionMatrix(); }
+    scene.fog.near = 40; scene.fog.far = 140;
+    return;
+  }
+  if (CINE.kind === 'focus' && PILLARS.length) {   // 2026-12-14 使用者：出局光柱直接從死掉的那一點噴出來、鏡頭不要有不自然的位移 → 鏡頭停在出局那一瞬間的位置，只留一點震動
+    if (CINE.t <= dt * 1.5) { CINE.hold = camera.position.clone(); CINE.holdQ = camera.quaternion.clone(); CINE.holdFov = camera.fov; }
+    const sh = 0.35 * Math.max(0, 1 - CINE.t / 0.35);
+    camera.position.copy(CINE.hold).add(_cnP.set((Math.random() - 0.5) * sh, (Math.random() - 0.5) * sh, (Math.random() - 0.5) * sh));
+    camera.quaternion.copy(CINE.holdQ);
+    if (Math.abs(camera.fov - CINE.holdFov) > 0.01) { camera.fov = CINE.holdFov; camera.updateProjectionMatrix(); }
+    return;
+  }
   if (CINE.kind === 'focus') {                    // 跟著出局的人：從目前的鏡頭位置滑順地靠近，看他整個溶解、散成光點
     const lo = game.roundWinner ? game.roundWinner.opp : null;
     if (lo) {

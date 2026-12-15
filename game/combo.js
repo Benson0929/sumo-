@@ -2,6 +2,7 @@
 //   純邏輯，不碰畫面：每個鬥士身上存 f.combo = { n 打中幾下, t 距離上一下過了幾秒, seq 每打中一下 +1（畫面用來做放大的節奏）, v 打的是誰 }
 //   時間跟著遊戲邏輯走（打擊停格、暫停時不算），所以停格不會把連擊吃掉
 import { P } from './params.js';
+import { statHit } from './stats.js';   // 2026-12-14 結算畫面的數據
 
 export const COMBO_GAP = () => P.comboGap ?? 1.5;   // 每一下最多隔幾秒
 
@@ -12,6 +13,7 @@ export function comboHit(a, v) {
   const c = box(a);
   if (c.v === v && c.t <= COMBO_GAP()) c.n++; else c.n = 1;
   c.v = v; c.t = 0; c.seq++;
+  statHit(a, c.n);
   const cv = box(v); cv.n = 0; cv.t = 99;            // 被打的人自己的連擊斷掉
 }
 // 被擋下、被彈反：連擊歸零

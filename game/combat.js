@@ -1,6 +1,8 @@
 // 2026-12-01 從 sumo.html 搬出來（內容沒改）
 // 物理與戰鬥：出招、命中、擊飛、掛邊、平台傾斜、集滿演出（連打對決）
 import { comboBreak, comboHit } from './combo.js';
+import { koPillar, PILLAR_ON } from '../fx/koPillar.js';
+import { gameOverStamp, FINAL } from '../ui/gameOverBrush.js';
 import * as THREE from 'three';
 import { slashFx } from '../fx/slash.js';
 import { startFinisher } from '../fx/finisher.js';
@@ -41,7 +43,7 @@ function launchQuake(kb) {
 export function stepTilt(dt) {
   // 平常：依選手位置輕微傾斜；角落塌陷時再加上往那一角的大幅傾斜
   let mx = 0, mz = 0;
-  for (const f of fighters) if (f.ground && f.dead <= 0 && !f.out) { mx += f.weight * f.x; mz += f.weight * f.z; }
+  for (const f of fighters) if (f.ground && f.dead <= 0 && !f.out && !f.resPose) { mx += f.weight * f.x; mz += f.weight * f.z; }   // resPose：結算畫面站位不壓斜平台
   const col = collapseTilt();
   const targetZ = clampV(-P.tiltGain * mx, P.tiltMax) + col.tz;
   const targetX = clampV( P.tiltGain * mz, P.tiltMax) + col.tx;
@@ -618,9 +620,13 @@ export function saved(f) {                       // 救回來了：畫面閃白�
 }
 
 export function ko(f) {
+  // 2026-12-14 使用者：出局改成光柱（fx/koPillar.js）：身體在出局那一刻被光吞掉（不再散成紅點）；?kofx=dots 換回紅點
+  // 2026-12-14 使用者：結束時對手死亡瞬間慢動作一下＋毛筆 GAME OVER → 再到結算畫面（ui/gameOverBrush.js）
+  const final = game.state === 'play' && f.opp.wins + 1 >= P.roundsToWin;
+  const pillar = P.koFx >= 0.5 && PILLAR_ON && koPillar(f, final);
   f.ghost = 0;
-  if (P.koFx >= 0.5) f.ghost = 1.1;
-  if (!(P.koFx >= 0.5 && koDissolve(f))) {
+  if (P.koFx >= 0.5 && !pillar) f.ghost = 1.1;
+  if (!pillar && !(P.koFx >= 0.5 && koDissolve(f))) {
     f.ghost = 0;           // 出局：身體碎成紅色點雲（關掉時用原本的火花）
     spark(f.x, Math.max(f.y, -2) + 1, f.z, 14, f.accent);
     for (let i = 0; i < 10; i++) puff(f.x, f.y + 1, f.z, { color: f.accent, size: 0.3, life: 0.6, grow: 3, vy: 6 + Math.random() * 8, vx: (Math.random() - 0.5) * 3, vz: (Math.random() - 0.5) * 3 });
@@ -634,7 +640,9 @@ export function ko(f) {
   if (game.state === 'play') {           // 先掉下去的人輸這一局
     f.opp.wins++;
     game.state = 'roundEnd'; game.t = 0; game.roundWinner = f.opp;
-    S.slowT = 0.9;
+    S.slowT = 0.9; S.slowK = 0.3;
+    game.finalKO = final;
+    if (final) { S.slowT = FINAL.slowT; S.slowK = FINAL.slowK; gameOverStamp(Math.max(0, S.hitStop) + 0.2); }
   }
 }
 export function respawn(f) {}

@@ -13,6 +13,8 @@ import { CLASH_NEED, FIN_WIND } from '../game/params.js';
 
 const Q = new URLSearchParams(location.search).get('fin');
 const ON = Q !== 'off', K0 = (Q === '2' ? 1.45 : 1.0) * 0.25;   // 2026-12-11 使用者：一般的最後一擊再減一半；確定出局＝一般的四倍   // 2026-12-10 使用者：12 連擊一般的最後一擊減弱一半（強的留給確定出局）
+const KOJIT_CAM = new URLSearchParams(location.search).get('kojit') === 'cam';
+const KOJIT_AMP = +(new URLSearchParams(location.search).get('kojita')) || 0.07;   // 被打的人抖動的幅度（公尺）
 const EXTRA = 0.5;   // 2026-12-11 使用者：0.8 → 再減 0.3 秒；打中後多停留的秒數（特效在這段裡慢動作、不消失）
 let K = K0, DUR = 0.62, HOLD = 0.45;      // 強度、整段長度、停格長度（秒，實際時間）；確定 KO 時加大
 let scene, camera, platform, glCanvas, cv, g, F = null, fov0 = 30;
@@ -81,7 +83,15 @@ export function stepFinisher(dt) {
   _w.copy(F.pos).lerp(F.mid, Math.min(0.12, F.t * 0.18));
   camera.position.copy(F.from).lerp(_w, e); camera.up.set(0, 1, 0); camera.lookAt(F.mid.x, F.mid.y + 0.25, F.mid.z); _q.copy(camera.quaternion); camera.quaternion.copy(F.q0).slerp(_q, e);
   camera.fov = fov0 + (38 - fov0) * e;
-  if (F.ko) {   // 確定 KO：畫面震動（前段最猛、慢慢收），位置＋一點滾轉
+  // 2026-12-14 使用者（參考影片）：確定出局 → 定格時畫面不動，只有被打的人在原地左右抖（順著被打的方向來回，每格換邊、越抖越小），定格結束才飛出去
+  //   網址 ?kojit=cam 換回原本的整個畫面晃
+  if (F.ko && !KOJIT_CAM && F.t < HOLD) {
+    const v = F.v, l = Math.hypot(v.hitX || 0, v.hitZ || 0) || 1, u = F.t / HOLD;
+    const a = KOJIT_AMP * (v.size || 1) * Math.pow(1 - u, 0.7) * (Math.floor(F.t * 30) % 2 ? 1 : -1);
+    v.mesh.position.x += (v.hitX || 0) / l * a; v.mesh.position.z += (v.hitZ || 0) / l * a;
+    v.mesh.position.y += Math.abs(a) * 0.25 * (Math.random() * 2 - 1);
+  }
+  if (F.ko && (KOJIT_CAM || F.t >= HOLD)) {   // 確定 KO：畫面震動（前段最猛、慢慢收），位置＋一點滾轉（2026-12-14 起只在定格結束後）
     const amp = F.t < 0.035 ? 0 : 0.16 * Math.pow(Math.max(0, 1 - F.t / DUR), 1.5), r = () => (Math.random() * 2 - 1) * amp;
     camera.position.x += r(); camera.position.y += r(); camera.position.z += r(); camera.rotateZ(r() * 0.25); camera.fov += amp * 8 * Math.random();
   }

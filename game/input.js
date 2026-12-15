@@ -1,6 +1,7 @@
 // 2026-12-01 從 sumo.html 搬出來（內容沒改）
 // 輸入：鍵盤、手把 → 玩家的控制器（和 CPU 用同一種控制器）；選單、暫停的按鍵
 import * as THREE from 'three';
+import { resultsOn } from '../ui/results.js';   // 2026-12-14 結算畫面
 import { endTutorial, tut } from '../ui/tutorial.js';
 import { makeController } from "./controller.js";
 import { P, ASSIST, TWO_P } from "./params.js";
@@ -53,7 +54,7 @@ addEventListener('keydown', e => {
     if (e.code === 'KeyT') toggleFrames();
     if (e.code === 'KeyO') toggleAssist();   // 2026-12-09 輔助瞄準開關（畫面左下也有按鈕）
     if (e.code === 'KeyG') document.body.classList.toggle('showUi');   // 2026-12-11 使用者：左下角那排按鈕平常藏起來，按 G 才出現
-    if (e.code === 'Escape') { if (framesOpen()) toggleFrames(false); else setPaused(!isPaused()); }
+    if (e.code === 'Escape' && !resultsOn()) { if (framesOpen()) toggleFrames(false); else setPaused(!isPaused()); }   // 結算畫面上不開暫停選單
   }
 });
 addEventListener('keyup', e => keys.delete(e.code));
@@ -137,7 +138,7 @@ function pollMenuPad() {
     if (framesOpen()) { if (p1 && (p1.hit(8) || p1.hit(9) || p1.hit(1))) toggleFrames(false); }
     else if (tut.active && p1 && p1.hit(9)) endTutorial();
     else if (!isPaused() && any(8)) document.body.classList.toggle('showUi');   // 2026-12-11 使用者：手把上也要有跟 G 一樣的鍵 → ⧉ View 鍵（比賽中）顯示／隱藏左下角按鈕
-    else if (any(9)) setPaused(!isPaused());                       // 雙人模式：兩支手把的 ≡ 都能暫停
+    else if (any(9)) { if (!resultsOn()) setPaused(!isPaused()); }   // 結算畫面上不開暫停選單                       // 雙人模式：兩支手把的 ≡ 都能暫停
     else if (isPaused() && p1) {
       if (p1.hit(3)) { setPaused(false); startMatch(); }
       else if (p1.hit(8)) toggleFrames(true);

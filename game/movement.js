@@ -1,9 +1,10 @@
 // 2026-12-01 從 sumo.html 搬出來（內容沒改）
 // 角色移動：每一步的速度、重力、落地、出界、翻滾、掛邊、身體互相擠開
 import * as THREE from 'three';
+const TRAIL_OLD = new URLSearchParams(location.search).get('trail') === 'old';   // 2026-12-14：擊飛煙對照用
 import { CHAR_SCALE as CS, BODY_R, CLIMB_DUR, EDGE_HOLD, GAUGE_DECAY, GAUGE_REST, GAUGE_STEP, LEDGE_Y, MAX_FALL, OFF_AIR, OFF_FALL, P, PARRY_MISS, PARRY_WIN, ROW_PTS, outOfBounds, sz } from './params.js';
 import { S } from './state.js';
-import { puff } from '../fx/particles.js';
+import { puff, ring } from '../fx/particles.js';
 import { ROLL_A_FROM, ROLL_A_LAG } from '../ui/tutorial.js';
 import { sinkAt } from '../match/bearers.js';
 import { ghostStep } from '../fx/koDissolve.js';
@@ -147,7 +148,7 @@ export function stepFighter(f, c, dt, active) {
   if (f.dodge) { f.dodge.t += dt; if (f.dodge.t >= 0.4) f.dodge = null; }
 
   // ---- 面向：空閒時自動面向對手 ----
-  if (!f.move && !stunned && !f.roll && o.dead <= 0 && !o.out) turnTo(f, Math.atan2(o.x - f.x, o.z - f.z), 14, dt);
+  if (!f.move && !stunned && !f.roll && o.dead <= 0 && !o.out && !f.resPose) turnTo(f, Math.atan2(o.x - f.x, o.z - f.z), 14, dt);   // resPose：結算畫面面向鏡頭，不轉向對手
 
   // ---- 移動積分 ----
   const px = f.x, pz = f.z, py = f.y;
@@ -215,11 +216,42 @@ export function stepFighter(f, c, dt, active) {
   }
 
   // 被打飛時的殘影
+  if (!(f.hitstun > 0 && Math.hypot(f.vx, f.vy, f.vz) > 8)) f.trailOn = false;
   if (f.hitstun > 0 && Math.hypot(f.vx, f.vy, f.vz) > 8) {
     f.trailT -= dt;
     // 擊飛軌跡（大亂鬥的做法、寫實的素材）：身後拖出一道水氣／灰塵，飛得越快越濃、越長
-    if (f.trailT <= 0) { const sp = Math.hypot(f.vx, f.vy, f.vz), k = Math.min(1, (sp - 8) / 14); f.trailT = 0.025;
-      puff(f.x + (Math.random() - 0.5) * 0.3, f.y + (0.8 + Math.random() * 0.6) * CS, f.z + (Math.random() - 0.5) * 0.3, { color: 0xd3d9dc, size: 0.2 + k * 0.15, life: 0.5 + k * 0.4, grow: 1.8, opacity: 0.16 + k * 0.16, vy: 0.3, drag: 1 }); }
+    // 2026-12-14 使用者：煙要像參考圖一樣清楚 → 一團一團有形狀、上亮下暗的白煙，又大又濃、停留比較久，連成一整條（?trail=old 看原本的淡霧）
+    if (f.trailT <= 0) { const sp = Math.hypot(f.vx, f.vy, f.vz), k = Math.min(1, (sp - 8) / 14);
+      if (TRAIL_OLD) { f.trailT = 0.025;
+        puff(f.x + (Math.random() - 0.5) * 0.3, f.y + (0.8 + Math.random() * 0.6) * CS, f.z + (Math.random() - 0.5) * 0.3, { color: 0xd3d9dc, size: 0.2 + k * 0.15, life: 0.5 + k * 0.4, grow: 1.8, opacity: 0.16 + k * 0.16, vy: 0.3, drag: 1 }); }
+      else { f.trailT = 0.03;   // 2026-12-14 使用者：煙要稀疏一點 → 0.016 → 0.03 秒一團
+        // 第二版（2026-12-14 使用者：特效廉價／擊飛也要飛濺出一些光）：
+        //   煙＝順著飛的方向拉長的雲（亮面白、暗面粉紅），一團接一團連成一條；
+        //   光＝身上一直濺出白色、擂台紅的光痕（順著飛的方向、往四周散開一點）；剛被打飛的那一下再多噴一把光＋三圈套在飛行路線上的白色空氣衝擊圈
+        const ux = f.vx / sp, uy = f.vy / sp, uz = f.vz / sp, bx = f.x, by = f.y + 0.95 * CS, bz = f.z;
+        // 2026-12-14 使用者：煙「透明度低一點、稀疏一點、細一點」→ 不透明 0.82→0.45、粗細 0.45→0.28、間隔 0.016→0.03 秒
+        puff(bx + (Math.random() - 0.5) * 0.2, by + (Math.random() - 0.5) * 0.35 * CS, bz + (Math.random() - 0.5) * 0.2,
+          { cloud: true, dir: [ux, uy, uz], long: 2.2 + k * 0.6, color: 0xffffff, size: 0.28 + k * 0.2, life: 0.8 + k * 0.6, hold: 0.5, grow: 0.7, opacity: 0.45 + k * 0.1, vx: -f.vx * 0.04, vy: 0.2 - f.vy * 0.04, vz: -f.vz * 0.04, drag: 1.5 });
+        const fresh = !f.trailOn; if (fresh) { f.trailOn = true; f.trailAge = 0; f.trailRings = 0; }
+        f.trailAge += 0.03;
+        // 2026-12-14 使用者：煙旁邊的紅白小線條改成比較像「噴濺」、要有點煙霧質感；光線不用這麼強烈
+        //   → 不再用發光的細長光痕；改成一小團一小團煙霧質感的噴濺（同一套雲的貼圖、一般混合不發光），
+        //     沿著飛的方向往前、往四周噴出去，很快慢下來、稍微散開、淡掉；白（偏暖）六成、擂台紅四成；剛被打飛的那一下多噴一把＋幾顆細的
+        const px = -uz, pz = ux, pl = Math.hypot(px, pz) || 1;   // 跟飛行方向垂直的兩個方向（水平、上下）
+        const splat = (big) => {
+          const v = sp * ((big ? 0.25 : 0.15) * Math.random() - 0.04), side = (big ? 5 : 3) + Math.random() * (big ? 6 : 3.5), a1 = Math.random() * Math.PI * 2;   // 往旁邊噴出煙外（不然被白煙蓋住）
+          const vx = ux * v + (px / pl * Math.cos(a1)) * side, vy = uy * v + Math.sin(a1) * side, vz = uz * v + (pz / pl * Math.cos(a1)) * side;
+          const red = Math.random() < 0.45, sm = big === 2;   // big===2：細的噴點
+          puff(bx, by, bz, { cloud: true, dir: [vx, vy, vz], long: 1.0 + Math.random() * 0.45, color: red ? 0xd8261b : 0xfff4f1,   // 只拉長一點：一團一團，不是線
+            size: sm ? 0.04 + Math.random() * 0.03 : (big ? 0.12 + Math.random() * 0.12 : 0.08 + Math.random() * 0.06),
+            life: 0.45 + Math.random() * 0.35, hold: 0.4, grow: 1.2, opacity: red ? 0.85 : 0.75, vx, vy, vz, drag: 3.5 });
+        };
+        if (fresh) { for (let i = 0; i < 9; i++) splat(1); for (let i = 0; i < 8; i++) splat(2); }
+        else if (Math.random() < 0.6) splat(0);   // 間隔變長，機率提高 → 噴濺每秒的量跟原本差不多
+        if (f.trailRings < 3 && f.trailAge >= f.trailRings * 0.08) {   // 三圈衝擊圈：0、0.08、0.16 秒，一圈比一圈大
+          ring(bx, by, bz, { normal: [ux, uy, uz], size: 0.45 + f.trailRings * 0.15, grow: 3.2, life: 0.3, opacity: 0.38 - f.trailRings * 0.1 });   // 光不要太強：衝擊圈淡一點
+          f.trailRings++;
+        } } }
   }
 
   // ---- 出界 ----

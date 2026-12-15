@@ -277,6 +277,7 @@ import { LEG, FOOT_H, UPPER_ARM, FORE_ARM, BODY_Y } from './fighters/_common/bod
 import { pushApart, stepFighter, turnTo, bindMovement } from './game/movement.js';
 // 出局點陣化：角色一碰到地板（或飛出界），當下的姿勢變成上萬個紅點散開 → fx/koDissolve.js
 import { KOFX, dissolveEnd, ghostStep, koDissolve, stepKoFx, bindKoFx, koPrepare, koWarmPoints } from './fx/koDissolve.js';
+import { bindKoPillar } from './fx/koPillar.js';
 // 預熱：載入畫面還在時，把每個東西（含第一刀、第一次擊倒）先畫一次 → 比賽中不會臨時編譯著色器、上傳貼圖而卡住 → shared/warmup.js
 import { warmUp } from './shared/warmup.js';
 // 鏡頭的共用狀態（轉角、看的高度、窄畫面拉遠）→ match/view.js
@@ -287,6 +288,7 @@ import { camFocus, camImpact, updateCamera, bindCamera } from './match/camera.js
 import { animateFighter, bindPose } from './fighters/_common/pose.js';
 // 比賽流程：倒數、開打、回合結束、整場勝負、重新開始 → game/match.js
 import { game, msgEl, resetFighter, startMatch, updateGame, bindMatch } from './game/match.js';
+import { stepResults } from './ui/results.js';   // 2026-12-14 結算畫面
 // 暫停畫面、幀數表、鏡頭按鍵、調整面板（滑桿）、鏡頭高度軌 → ui/pause.js
 import { cameraKeys, framesOpen, paused, resize, setPaused, toggleFrames, bindPause, initPause } from './ui/pause.js';
 // 骨架人物：載入 Mixamo 模型與動作、套到選手身上，每格更新姿勢（誇張化、出拳瞄準、看對手、腳步 IK、翹小指） → fighters/_common/model.js
@@ -314,7 +316,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
-bindMatch({ cpu, fighters, fromUV, player, setPaused });
+bindMatch({ cpu, fighters, fromUV, player, setPaused, charKeys: () => [CHAR_MODE, FOE_MODE] });
 
 bindBearers({ FLOOR, camera, fill, fromUV, platform, scene, toU, toV, fighters });
 initBearers();
@@ -349,8 +351,11 @@ window.__sumo = { playerMoves() { if (!player.heavy) return MOVES; const o = {};
 // 2026-12-07 教授診斷：原本 1/120 步長、畫面直接畫最後一步的結果。60Hz 螢幕一格剛好 2 步，時間戳抖一點點就變成 1 步或 3 步
 //   → 角色每格移動距離忽大忽小（骨架動畫和鏡頭卻是平滑的），看起來一頓一頓。
 //   改成：遊戲邏輯固定 60Hz（之後做 rollback 用格數算）；畫面在「上一步」和「這一步」之間按比例取中間值（內插）
-const STEP = 1 / 60;
+// 2026-12-14 ?clock=old：回到上面說的舊時鐘（1/120 步長、畫最後一步、不內插），只給簡報錄對照影片用；平常不影響
+const CLOCK_OLD = new URLSearchParams(location.search).get('clock') === 'old';
+const STEP = CLOCK_OLD ? 1 / 120 : 1 / 60;
 let acc = 0, last = performance.now();
+window.__clock = { get acc() { return acc; }, set acc(v) { acc = v; }, STEP, old: CLOCK_OLD };   // 錄對照影片用（dev/_clockrec.js）：讀／設時鐘累積的時間
 const INTERP_KEYS = ['x', 'y', 'z', 'yaw'];
 const prevF = fighters.map(() => ({})), realF = fighters.map(() => ({})), prevTilt = {}, realTilt = {};
 function snapPrev() {                      // 每一步開始前記下狀態
@@ -465,11 +470,12 @@ function frameBody(now) {
   if (VIEW_ONLY) { stepPlatformView(); draw(); return; }
   if (CHAR_VIEW && paused) setPaused(false);
   if (paused) { draw(); return; }
+  if (stepResults(realDt)) return;          // 2026-12-14 結算畫面整個蓋住之後：比賽不用再跑、不用畫
 
   if (!Number.isFinite(S.hitStop)) S.hitStop = 0;
   if (!Number.isFinite(S.slowT)) S.slowT = 0;
   let dt = realDt;
-  if (S.slowT > 0) { S.slowT -= realDt; dt *= 0.3; }       // 決勝瞬間慢動作
+  if (S.slowT > 0) { S.slowT -= realDt; dt *= S.slowK || 0.3; }       // 決勝瞬間慢動作（最後一次出局更慢更久）
   else if (game.state === 'play' && someoneHanging()) { dt *= P.ledgeSlow; S.ledgeClock = 1 / P.ledgeSlow; }   // 有人掛在邊緣：整個遊戲放慢，拉高張力
   else S.ledgeClock = 1;
   if (S.hitStop > 0) { S.hitStop -= realDt; stepSweat(realDt * 0.05); stepSplash(realDt * 0.05); } else acc += dt;  // 打擊停格（汗水不完全凍住：用極慢的速度繼續飄）
@@ -501,7 +507,7 @@ function frameBody(now) {
   if (CHAR_VIEW) { platform.rotation.set(0, 0, 0); platform.position.y = 0; animateFighter(player, dt); stepCharCam(); draw(); return; }
   updateGame(dt);
   if (tut.active) stepTutorial(realDt);
-  applyInterp(Math.min(1, acc / STEP));   // 以下都是畫面：用兩步之間的位置畫
+  applyInterp(CLOCK_OLD ? 1 : Math.min(1, acc / STEP));   // 以下都是畫面：用兩步之間的位置畫（?clock=old：直接畫最後一步）
   floorFit();
   platformVisual(dt);
   animateBearers(dt);
@@ -530,6 +536,7 @@ bindInput({ PICK_KEYS, fpsEl, framesOpen, game, openPick, isPaused: () => paused
 bindCombat({ BOX, CONTACT, boxCol, camFocus, camImpact, getCamYaw: () => V.camYaw, camera, diag, edgeDist, edgeInfo, fighters, fill, game, hemi, player, rhombus, scene, spot, koDissolve, pushApart, stepFighter, turnTo });
 bindMovement({ game, rhombus });
 bindKoFx({ fighters, platform, renderer, scene });
+bindKoPillar({ scene, platform, camera, renderer });   // 2026-12-14 出局光柱（fx/koPillar.js）
 bindCamera({ CAM_AZIM, camera, diag, edgeDist, fighters, game, platScreenW, platform, rhombus, scene, toU });
 bindPose({ edgeDist, updateModel });
 </script>

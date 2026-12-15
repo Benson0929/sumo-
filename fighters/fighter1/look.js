@@ -106,12 +106,13 @@ export function f1Look(mat, kind, f) {
   const uNoBlk = { value: mat.userData.noBlk ? 1 : 0 };
   const PT = mat.userData.paint || null;   // 角色五：藍紋 { map 遮罩貼圖（白＝顏料）, glow 亮度（每隻鬥士自己一份）, col 顏色 }（fighters/fighter5/stripes.js）   // 1＝很暗的顏色不當成黑皮革（RYZEN 的黑褲是布，不要亮光漆）
   const S = f.f1sh;
+  const uDim = mat.userData.uDim || (mat.userData.uDim = { value: 1 });   // 2026-12-14 結算畫面：輸家整個變暗（每個材質自己一份；1＝原本）—— 輪廓光、補光、反光都在這之前，一起變暗
   mat.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, F1U, { uKind, uNoBlk, uShMap: S.uShMap, uShMat: S.uShMat, uShK: S.uShK });
+    Object.assign(sh.uniforms, F1U, { uKind, uNoBlk, uShMap: S.uShMap, uShMat: S.uShMat, uShK: S.uShK, uDim });
     sh.vertexShader = 'varying vec3 vF1W; attribute float aCav; varying float vCav; varying vec3 vObjP;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  vF1W = (modelMatrix * vec4(transformed, 1.0)).xyz; vCav = aCav; vObjP = position;');
     if (PT) Object.assign(sh.uniforms, { uPaintMap: { value: PT.map }, uPaintGlow: PT.glow, uPaintCol: { value: PT.col }, uObjM: { value: PT.objM || 1 } });
     sh.fragmentShader = (PT ? '#define F1_PAINT\nuniform sampler2D uPaintMap; uniform float uPaintGlow, uObjM; uniform vec3 uPaintCol;\n' : '') + `uniform float uOil, uSss, uSheen, uLeather, uRim, uFill, uKind, uShK, uNoBlk; uniform vec3 uRimDir, uFillDir, uRimCol, uFillCol;
-      uniform sampler2D uShMap; uniform mat4 uShMat; varying vec3 vF1W; varying float vCav; uniform float uCav;
+      uniform sampler2D uShMap; uniform mat4 uShMat; varying vec3 vF1W; varying float vCav; uniform float uCav; uniform float uDim;
       varying vec3 vObjP; uniform float uVein, uPore, uHatRed; float f1VeinM;
       float f1h3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
       float f1n3(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
@@ -243,6 +244,7 @@ export function f1Look(mat, kind, f) {
         outgoingLight += uRimCol * tint * fres * side * uRim * (0.35 + 0.65 * (f1Skin + f1Lea + f1Clo));
         outgoingLight += diffuseColor.rgb * uFillCol * clamp(dot(normal, uFillDir), 0.0, 1.0) * uFill * (1.0 - clamp(vCav * uCav * (1.0 - step(abs(uKind - 2.0), 0.5)), 0.0, 0.9));
       }
+      outgoingLight *= uDim;
       #include <opaque_fragment>`);
   };
   mat.customProgramCacheKey = () => PT ? 'f1look_paint' : 'f1look';

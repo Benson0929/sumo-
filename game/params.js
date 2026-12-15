@@ -1,6 +1,7 @@
 // 2026-12-01 從 sumo.html 搬出來（內容沒改）
 // 可調參數與比賽規則：物理、量表、招式數值（DEFAULTS＝預設值，P＝目前值，調整面板會改 P）
 import * as THREE from 'three';
+import { statDmg } from './stats.js';   // 2026-12-14 結算畫面的數據
 // 從 sumo.html 傳進來的東西（bindParams(...) 一次設定）
 let edgeDist;
 export function bindParams(o) { ({ edgeDist } = o); }
@@ -113,6 +114,11 @@ export const EDGE_HOLD = 0.3;      // 走到邊緣時的保護時間（秒）
 export const LEDGE_Y = -2.0 * CHAR_SCALE;   // 掛邊時腳底的高度（角色放大，手才搆得到平台）
 // 開場：兩人從天而降（下墜重擊的動作），落地重擊後接 Sumo High Pull 站穩，比賽才開始
 export const INTRO = { height: 22, cpuDelay: 0, smash: 0.22, pullSpeed: 0.8, after: 0.15, maxTime: 6 };   // height：開場從多高落下（2026-12-07 使用者：從更高的地方跳下來 → 11 → 22 → 32 → 30 → 22；同一天：兩人要同時落地 → cpuDelay 0.22 → 0）
+// 2026-12-14 使用者：第一回合開場 → 鏡頭先在擂台底下繞神像半圈，再往上接到兩人從空中跳下來；兩人落地站穩後毛筆字 GO 才開始。不能跳過、全長約 4 秒
+//   orbit：繞半圈的秒數；rise：往上接到兩人的秒數；fallAt：開場後幾秒兩人開始往下掉（要在 4 秒內落地＋站起來，所以鏡頭還在底下時人就已經在掉）
+//   r／y／lookY：繞圈的半徑、高度、看的高度（神像腳在 -12、擂台在 0）
+//   同一天使用者：把開場運鏡改回來 → 預設關掉（回到原本只有從天上落下）；網址 ?open=on 還看得到這版
+export const OPEN = { on: new URLSearchParams(location.search).get('open') === 'on', orbit: 1.5, rise: 0.75, fallAt: 0.4, r: 11, y: -7, lookY: -5, fov: 40 };
 export const CLIMB_DUR = { up: 0.35, atk: 0.2, roll: 0.2 };   // 攀爬時間到之後，最後一步站上平台的時間（全程無敵）：一般／出擊／翻滾
 export const HANG_OFF = { y: -0.31, z: 0.62 };   // 骨架人物掛邊時的位置修正（往下、往平台內）   // 爬上來的時間（全程無敵）：一般／出擊／翻滾       // 抓邊時腳的高度（手剛好搭在平台邊緣）
 // 量表：3 欄 × 12 格 = 36 格，每格 = 4 點內部受傷值（滿 = 144）
@@ -134,7 +140,7 @@ export const PARRY_SKIP = new Set(['jab1', 'jab2', 'air', 'slam']);
 export const AIR_COUNTER_V = 0.9;               // 空中攻擊打「下墜重擊中的人」時，上下多放寬的範圍
 export const PARRY_CPU = 4;                     // CPU 這個等級以上才會用彈反
 export const CLASH_TIME = 4, CLASH_NEED = GAUGE_COLS, CLASH_SLOW = 0.2;
-export function addDamage(t, dmg) { t.pct = Math.min(GAUGE_MAX, (t.locked + 1) * ROW_PTS, t.pct + dmg); t.calm = 0; }   // 最多加到「目前這一欄剛好集滿」
+export function addDamage(t, dmg) { const b = t.pct; t.pct = Math.min(GAUGE_MAX, (t.locked + 1) * ROW_PTS, t.pct + dmg); t.calm = 0; statDmg(t.opp, t.pct - b); }   // statDmg：結算畫面的「造成傷害」算給對手   // 最多加到「目前這一欄剛好集滿」
 
 // 量表從 4 點改成 6 點亮一格，kbg（每 1 點量表增加的擊飛）跟著乘上 4/6：同樣的格數，飛得和以前一樣遠；差別只在集滿一欄要打 1.5 倍的次數
 // 招式表：startup 起手、active 判定、recovery 收招（秒）；bkb 基礎擊飛、kbg 每 1% 增加的擊飛；angle 擊飛仰角

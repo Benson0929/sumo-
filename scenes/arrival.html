@@ -372,6 +372,12 @@ function selNameImg(key, W2, H2, R, X, Y) {
   const H = 150 * ky, pad = Math.ceil(H * 0.3), c = brush3D(n.thin ? brushTextThin(n.t, kx, ky, pad, gap, n.thin * H) : brushText(n.t, kx, ky, pad, gap), n.c, pad, H, Math.max(4, H * 0.13), n.rim ? Math.max(1.5, 2.2 * ky / 0.5) : 0);
   return (BRUSH.cache[key] = { c, pad, y: Y(33) + (bh - H) / 2 });
 }
+// 2026-12-14 開發用（網址有 ?exportnames 才有）：把選角的名字毛筆字、標籤毛筆字匯出成圖，給結算畫面用（assets/ui/results/name_*.png、lbl_*.png）
+if (QS0.has('exportnames')) window.__brushExport = {
+  ready: () => !!BRUSH.sheet,
+  name: (key, k) => { BRUSH.cache = {}; const r = selNameImg(key, 1, 1, 1, v => v * k, v => v * k); BRUSH.cache = {}; return r && r.c; },
+  word: (t, hPx, col) => { const ky = hPx / 145, H = 150 * ky, pad = Math.ceil(H * 0.4); return brush3D(brushTextThin(t, ky, ky, pad, -8, STAT_THIN * H), col, pad, H, Math.max(2.5, H * 0.12), 0); },
+};
 // 能力值（2026-12-13 使用者重新圈的框：草稿 x 約 285～408、y 48～269，置中放 → 左邊 x 300；原本在 x 351～447）：每項＝毛筆字標籤＋乾筆筆跡，都做成立體；筆跡長度＝數值／5；後面有一條很淡的滿格筆跡當刻度
 //   標籤三張大家共用；筆跡每隻角色各做一次（長度不同；每項筆跡用固定亂數，每次長得一樣）
 // 2026-12-13 使用者：「能力值的字體再變細一點，顏色對應每隻角色的顏色」→ 字收細（每邊削掉約字高 1.4%，3.5% 試過太細、筆畫會斷）；顏色＝名字的顏色（CORVUS 咖啡、沒有白邊）；角色五 AZRA 用它的淺藍刀光色
