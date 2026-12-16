@@ -124,24 +124,24 @@
   .vid .vt { position: absolute; left: 6px; bottom: 5px; font-size: 11px; color: #fff; background: rgba(0,0,0,.6); padding: 0 5px; }
   body.novid .vid, body.novid th .pt { display: none; }
   body:has(#clipBar.on) thead th { top: 44px; }   /* 「已複製」那一條也黏在上面：表頭往下讓 */
-  /* 2026-12-16 線上版：大家都可以聽，只有作者能改（body.ro＝唯讀）；挑選頁那些只在這台電腦（body.online 藏起來） */
+  /* 2026-12-16 線上版：大家都可以聽，只有作者能改（body.ro＝唯讀）；挑選頁連結、貼上區也只有作者看得到（使用者要在線上也能從挑選頁貼聲音） */
   #modeNote { margin: 8px 0 0; font-size: 13px; color: var(--dim); }
   #modeNote b { color: #fff; }
   #modeNote button { margin-left: 8px; }
-  body.online .localonly, body.online #clipBar, body.online .card a { display: none !important; }
+  body.ro .localonly, body.ro #clipBar, body.ro .card a { display: none !important; }
   body.ro .csave, body.ro .pst, body.ro #histBox, body.ro #draftBar, body.ro #copyMine, body.ro [data-tall], body.ro [data-tcopy], body.ro [data-tpaste], body.ro [data-treset], body.ro [data-tundo], body.ro [data-msave], body.ro [data-mdel], body.ro #mine .del { display: none !important; }
   body.ro input[type=range], body.ro select, body.ro input[type=checkbox] { pointer-events: none; opacity: .45; }
 </style></head><body>
 <header>
   <h1>SUMO77 <b>音效管理</b></h1>
   <p class="sub">五隻角色 × 每個技能：有沒有接好音效、用哪個聲音、按 ▶ 直接聽（跟遊戲裡同樣的音量和疊法）。這頁是直接問遊戲的音效程式，遊戲改了這頁就跟著變，不用另外更新。<br>
-  第一次按 ▶ 之前先點一下頁面。<span class="localonly">挑選頁：<a href="sfx_pick2.html">共用</a>　<a href="sfx_kai.html">KAI 1</a>　<a href="sfx_kai2.html">KAI 2</a>　<a href="sfx_kai3.html">KAI 3（打中）</a>　<a href="sfx_azra.html">AZRA</a>　<a href="vox_pick.html">配音</a></span></p>
+  第一次按 ▶ 之前先點一下頁面。<span class="localonly">挑選頁：<a href="sfx_pick2.html">共用</a>　<a href="sfx_kai.html">KAI 1</a>　<a href="sfx_kai2.html">KAI 2</a>　<a href="sfx_kai3.html">KAI 3（打中）</a>　<a href="sfx_azra.html">AZRA</a>　<a href="sfx_corvus.html">CORVUS</a>　<a href="sfx_ryzen.html">RYZEN</a>　<a href="sfx_bulk.html">BULK</a>　<a href="vox_pick.html">配音</a></span></p>
   <p id="modeNote"></p>
 </header>
 <section id="paste" class="localonly">
   <h2>貼上挑選結果 → 按儲存就用進遊戲</h2>
   <p class="sub">在挑選頁按「複製」，貼在下面（好幾頁可以一起貼，一頁一行）→ 按「讀取」→ 看一下每個聲音給誰、用在哪、要疊上去還是取代 → 按「儲存」。<br>
-  存好之後，這台電腦用 localhost 打開的遊戲就會用這些聲音（已經開著的遊戲分頁也會自動換上，不用重新整理）。線上版不受影響，要上線時按下面「複製設定給 Claude」貼給我。</p>
+  存好之後，這個瀏覽器打開的遊戲就會用這些聲音（已經開著的遊戲分頁也會自動換上，不用重新整理）。線上版不受影響，要上線時按下面「複製設定給 Claude」貼給我。</p>
   <div class="prow"><textarea id="pasteBox" placeholder="例如：【KAI 挑選 3】61→J 打中（輕）　88→突進打中（2 個）"></textarea>
     <div class="pctl"><label>這是哪一頁 <select id="pagePick"></select></label><button id="parseBtn" class="play big">讀取</button></div></div>
   <div id="preview"></div>
@@ -169,10 +169,10 @@ import { emit } from '../game/events.js';
 import { bindSfx, probe, probeSlots, LABEL, SLOTS, userItems, saveUser, userLoaded, userTune, preview, savedUser, draftUser, USER_KEY, ALT, localSaved, bakedUser } from '../audio/sfx.js';
 
 const CHARS = [
-  { id: 'fighter1', name: 'BULK', links: [] },
-  { id: 'fighter2', name: 'RYZEN', links: [] },
+  { id: 'fighter1', name: 'BULK', links: [['sfx_bulk.html', '挑選']] },
+  { id: 'fighter2', name: 'RYZEN', links: [['sfx_ryzen.html', '挑選']] },
   { id: 'fighter3', name: 'KAI', links: [['sfx_kai.html', '挑選 1'], ['sfx_kai2.html', '挑選 2'], ['sfx_kai3.html', '挑選 3']] },
-  { id: 'fighter4', name: 'CORVUS', links: [] },
+  { id: 'fighter4', name: 'CORVUS', links: [['sfx_corvus.html', '挑選']] },
   { id: 'fighter5', name: 'AZRA', links: [['sfx_azra.html', '挑選']] },
 ];
 const FT = {}; for (const c of CHARS) FT[c.id] = { mode: c.id, move: null };
@@ -585,6 +585,9 @@ const PAGES = [
   { id: 'kai2', tag: 'KAI 挑選 2', file: 'sfx_kai2.html', ch: 'fighter3' },
   { id: 'kai3', tag: 'KAI 挑選 3', file: 'sfx_kai3.html', ch: 'fighter3' },
   { id: 'azra', tag: 'AZRA 挑選', file: 'sfx_azra.html', ch: 'fighter5' },
+  { id: 'corvus', tag: 'CORVUS 挑選', file: 'sfx_corvus.html', ch: 'fighter4' },
+  { id: 'ryzen', tag: 'RYZEN 挑選', file: 'sfx_ryzen.html', ch: 'fighter2' },
+  { id: 'bulk', tag: 'BULK 挑選', file: 'sfx_bulk.html', ch: 'fighter1' },
   { id: 'pick2', tag: '共用音效 第二版', file: 'sfx_pick2.html', ch: '*', letter: true },
 ];
 // 挑選頁選單上的字 → 用途（SLOTS）；null = 遊戲還沒有這個時機
@@ -592,7 +595,7 @@ const USE2SLOT = {
   'J 出拳': 'jab', 'L 重擊': 'strong', '跳＋L 下墜': 'slam', '刀光': 'slash', '突進': 'dash', '跳': 'jump', '空中再跳': 'jump2', '翻滾': 'roll',
   '打中對手': 'hitAny', '12 連擊': 'comboEach', '蓄力': 'charge', '出場／勝利': 'intro',
   'J 打中（輕）': 'jabHit', 'L 打中（重）': 'strongHit', '蓄滿 L 打中': 'fullHit', '12 連擊每一拳': 'comboEach', '12 連擊最後一下': 'comboFin',
-  '空中 J 打中': 'airHit', '跳＋L 砸中': 'slamHit', '突進打中': 'dashHit', '疊在打中聲上（每一下都加）': 'hitAny', '其他': null,
+  '空中 J 打中': 'airHit', '跳＋L 砸中': 'slamHit', '突進打中': 'dashHit', '疊在打中聲上（每一下都加）': 'hitAny', '一般落地': 'land', '爬上平台': 'climb', '彈反成功': 'parry', '其他': null,
 };
 // 共用音效第二版：第幾題 → 用途
 const SEC2SLOT = { 1: 'whiffLight', 2: 'strong', 3: 'hitLight', 4: 'hitMid', 5: 'hitHeavy', 6: 'slash', 7: 'comboFin', 8: 'jump', 9: 'jump2', 10: 'land', 11: 'dash', 12: 'roll', 13: 'climb', 14: 'parry', 15: 'charge', 16: 'chargeRelease', 17: 'slam', 18: null, 19: null, 20: 'collapse' };

@@ -1,0 +1,656 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><title>SUMO77 音效挑選（第二版）</title><style>
+body{background:#000;color:#eee;font:15px/1.5 -apple-system,"PingFang TC",sans-serif;margin:0;padding:24px 28px 90px}
+h1{font-size:22px;margin:0 0 6px} h2{color:#d8261b;font-size:18px;margin:34px 0 6px;border-bottom:1px solid #333;padding-bottom:4px}
+h3{font-size:16px;margin:18px 0 8px} .no{display:inline-block;width:28px;color:#d8261b}
+.note{color:#aaa;font-size:13px;max-width:900px}
+.row{display:flex;gap:12px;flex-wrap:wrap}
+.card{background:#111;border:1px solid #2a2a2a;border-radius:6px;padding:10px 12px;width:220px;cursor:pointer}
+.card:hover{border-color:#555} .card.on{border-color:#d8261b;box-shadow:0 0 0 1px #d8261b inset}
+.card.playing{background:#1a1a1a}
+.top{display:flex;justify-content:space-between} .top b{font-size:18px} .dur{color:#888;font-size:12px}
+.why{margin:2px 0 8px;min-height:22px;color:#ccc;font-size:13px} i.new{font-style:normal;font-size:11px;color:#d8261b;border:1px solid #d8261b;border-radius:3px;padding:0 4px;margin-left:6px;vertical-align:2px} .tgt{color:#999;font-size:13px;margin:-4px 0 8px 28px} .btns{display:flex;gap:8px}
+button{background:#222;color:#eee;border:1px solid #444;border-radius:4px;padding:4px 10px;font:inherit;cursor:pointer}
+.card.on .pick{background:#d8261b;border-color:#d8261b;color:#fff}
+.src{color:#777;font-size:11px;margin-top:8px;word-break:break-all} .src a{color:#999}
+h3 .ok{font-size:12px;color:#d8261b;border:1px solid #d8261b;border-radius:3px;padding:0 6px;margin-left:10px;vertical-align:2px;font-weight:normal}
+.card.chosen{border-color:#d8261b;cursor:pointer} .card.chosen .top b{color:#d8261b}
+details{margin-top:10px} summary{color:#999;font-size:13px;cursor:pointer;margin-bottom:8px}
+#bar{position:fixed;left:0;right:0;bottom:0;background:#0b0b0b;border-top:1px solid #333;padding:10px 28px;display:flex;gap:14px;align-items:center}
+#out{flex:1;font-family:ui-monospace,Menlo,monospace;color:#fff}
+</style></head><body>
+<h1>SUMO77 音效挑選第二版（20 項 × 10 個）</h1>
+<p class="note">這一版照<b>任天堂大亂鬥的打擊感</b>挑：每項上面寫了目標（多長、多亮、多重），我照目標量每個聲音的長度、起音快慢、亮度、低音，再加上下載數和評分排出前幾名：<b>A～E 是第一批，F～J（標「新」）是這次再找的五個</b>，不會跟 A～E 重複。<br>
+全部是 Freesound 上的 <b>CC0</b>（可以商用、不用標作者）。這裡播的是 Freesound 的高音質試聽檔；你選好後，我再用原始檔（要免費帳號登入下載）。<br>
+<b>10 落地（用 17 的 H）、12 翻滾、20 神像塌陷跪下已經選好了</b>，頁面上直接放你選的那個，不用再選；想換才打開下面的 10 個。<br>點卡片或「▶ 播放」就會播；每一項按「選這個」，最下面會即時顯示你的選擇，按「複製」貼給我就好。都不喜歡的那項可以不選。<br>
+一樣是<b>量測挑的，不是用耳朵聽過的</b>。大亂鬥的重擊通常是好幾層疊起來（清脆的啪＋低音轟＋一點殘響），單一個素材很難完全一樣，放進遊戲時我會再疊低音、調音高。</p>
+<h2>攻擊</h2><section data-n="1"><h3><span class="no">1</span>揮空（輕）</h3><div class="tgt">目標（參考大亂鬥）：「咻」短促清脆的空氣聲，起音快、偏亮，0.1～0.3 秒</div><div class="row"><div class="card" data-k="1A"><div class="top"><b>A</b><span class="dur"></span></div>
+<div class="why">0.24 秒・起音稍慢・中間・低音重</div><audio preload="auto" src="_sfx_lib2/240640.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/MissCellany/sounds/240640/" target="_blank">Freesound・MissCellany</a>・CC0・<span class="fn">Metallic Whoosh.wav</span></div></div><div class="card" data-k="1B"><div class="top"><b>B</b><span class="dur"></span></div>
+<div class="why">0.41 秒・起音稍慢・偏亮</div><audio preload="auto" src="_sfx_lib2/195952.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/minian89/sounds/195952/" target="_blank">Freesound・minian89</a>・CC0・<span class="fn">swing_blood_splatter.mp3</span></div></div><div class="card" data-k="1C"><div class="top"><b>C</b><span class="dur"></span></div>
+<div class="why">0.14 秒・起音快・中間</div><audio preload="auto" src="_sfx_lib2/9509.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/petenice/sounds/9509/" target="_blank">Freesound・petenice</a>・CC0・<span class="fn">whoosh.wav</span></div></div><div class="card" data-k="1D"><div class="top"><b>D</b><span class="dur"></span></div>
+<div class="why">0.14 秒・起音稍慢・中間</div><audio preload="auto" src="_sfx_lib2/389590.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/Jofae/sounds/389590/" target="_blank">Freesound・Jofae</a>・CC0・<span class="fn">Swing Woosh</span></div></div><div class="card" data-k="1E"><div class="top"><b>E</b><span class="dur"></span></div>
+<div class="why">0.21 秒・起音稍慢・偏低</div><audio preload="auto" src="_sfx_lib2/395368.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/ihitokage/sounds/395368/" target="_blank">Freesound・ihitokage</a>・CC0・<span class="fn">Swish 5</span></div></div><div class="card" data-k="1F"><div class="top"><b>F<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.14 秒・起音快・中間</div><audio preload="auto" src="_sfx_lib2/388004.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/deleted_user_6479820/sounds/388004/" target="_blank">Freesound・deleted_user_6479820</a>・CC0・<span class="fn">Quick Swish</span></div></div><div class="card" data-k="1G"><div class="top"><b>G<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.12 秒・起音快・偏低・低音重</div><audio preload="auto" src="_sfx_lib2/719637.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/zapsplat.com/sounds/719637/" target="_blank">Freesound・zapsplat.com</a>・CC0・<span class="fn">Fast whoosh, bamboo swoosh through air, version 2</span></div></div><div class="card" data-k="1H"><div class="top"><b>H<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.10 秒・起音快・偏低</div><audio preload="auto" src="_sfx_lib2/353046.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/deleted_user_6479820/sounds/353046/" target="_blank">Freesound・deleted_user_6479820</a>・CC0・<span class="fn">g_whiff_2.mp3</span></div></div><div class="card" data-k="1I"><div class="top"><b>I<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.39 秒・起音稍慢・偏低・低音重</div><audio preload="auto" src="_sfx_lib2/60006.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/qubodup/sounds/60006/" target="_blank">Freesound・qubodup</a>・CC0・<span class="fn">Swoosh Metal Rod Swing Sound made with Bamboo Stick</span></div></div><div class="card" data-k="1J"><div class="top"><b>J<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.23 秒・起音稍慢・偏低・低音重</div><audio preload="auto" src="_sfx_lib2/60004.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/qubodup/sounds/60004/" target="_blank">Freesound・qubodup</a>・CC0・<span class="fn">Fast Sword Swing Sound</span></div></div></div></section><section data-n="2"><h3><span class="no">2</span>揮空（重）</h3><div class="tgt">目標（參考大亂鬥）：「呼——」比較長、比較低、帶風壓，0.3～0.8 秒</div><div class="row"><div class="card" data-k="2A"><div class="top"><b>A</b><span class="dur"></span></div>
+<div class="why">0.41 秒・起音稍慢・很低沉</div><audio preload="auto" src="_sfx_lib2/60013.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/qubodup/sounds/60013/" target="_blank">Freesound・qubodup</a>・CC0・<span class="fn">Whoosh</span></div></div><div class="card" data-k="2B"><div class="top"><b>B</b><span class="dur"></span></div>
+<div class="why">0.37 秒・起音稍慢・偏低・低音重</div><audio preload="auto" src="_sfx_lib2/523230.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/magnuswaker/sounds/523230/" target="_blank">Freesound・magnuswaker</a>・CC0・<span class="fn">Hard Swing 1</span></div></div><div class="card" data-k="2C"><div class="top"><b>C</b><span class="dur"></span></div>
+<div class="why">0.25 秒・起音稍慢・偏低</div><audio preload="auto" src="_sfx_lib2/427823.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/Kinoton/sounds/427823/" target="_blank">Freesound・Kinoton</a>・CC0・<span class="fn">Whoosh #1</span></div></div><div class="card" data-k="2D"><div class="top"><b>D</b><span class="dur"></span></div>
+<div class="why">0.49 秒・慢慢變大聲・偏亮</div><audio preload="auto" src="_sfx_lib2/332003.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/LloydEvans09/sounds/332003/" target="_blank">Freesound・LloydEvans09</a>・CC0・<span class="fn">whoosh.wav</span></div></div><div class="card" data-k="2E"><div class="top"><b>E</b><span class="dur"></span></div>
+<div class="why">0.21 秒・起音稍慢・偏低</div><audio preload="auto" src="_sfx_lib2/855844.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/Sadiquecat/sounds/855844/" target="_blank">Freesound・Sadiquecat</a>・CC0・<span class="fn">Whoosh - Long Bamboo stick - OS ST 13</span></div></div><div class="card" data-k="2F"><div class="top"><b>F<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.65 秒・起音稍慢・偏低・低音重</div><audio preload="auto" src="_sfx_lib2/540142.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/aidansamuel/sounds/540142/" target="_blank">Freesound・aidansamuel</a>・CC0・<span class="fn">Golf Swing Swoosh.wav</span></div></div><div class="card" data-k="2G"><div class="top"><b>G<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.51 秒・起音稍慢・很低沉・低音重</div><audio preload="auto" src="_sfx_lib2/475135.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/bolkmar/sounds/475135/" target="_blank">Freesound・bolkmar</a>・CC0・<span class="fn">FX - Swoosh - Low Pitch</span></div></div><div class="card" data-k="2H"><div class="top"><b>H<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.28 秒・起音稍慢・很低沉・低音重</div><audio preload="auto" src="_sfx_lib2/432922.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/SKsemi/sounds/432922/" target="_blank">Freesound・SKsemi</a>・CC0・<span class="fn">Transition whoosh sound.wav</span></div></div><div class="card" data-k="2I"><div class="top"><b>I<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.16 秒・起音稍慢・很低沉</div><audio preload="auto" src="_sfx_lib2/422513.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/Nightflame/sounds/422513/" target="_blank">Freesound・Nightflame</a>・CC0・<span class="fn">Swinging staff whoosh (strong) 04.wav</span></div></div><div class="card" data-k="2J"><div class="top"><b>J<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">1.09 秒・慢慢變大聲・偏亮</div><audio preload="auto" src="_sfx_lib2/268227.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/XxChr0nosxX/sounds/268227/" target="_blank">Freesound・XxChr0nosxX</a>・CC0・<span class="fn">Swing.mp3</span></div></div></div></section><section data-n="3"><h3><span class="no">3</span>命中（輕）</h3><div class="tgt">目標（參考大亂鬥）：「啪」清脆的拍打＋一點肉感，0.1～0.3 秒</div><div class="row"><div class="card" data-k="3A"><div class="top"><b>A</b><span class="dur"></span></div>
+<div class="why">0.21 秒・起音快・偏亮</div><audio preload="auto" src="_sfx_lib2/206115.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/Blazerdragoon/sounds/206115/" target="_blank">Freesound・Blazerdragoon</a>・CC0・<span class="fn">Smack1.wav</span></div></div><div class="card" data-k="3B"><div class="top"><b>B</b><span class="dur"></span></div>
+<div class="why">0.13 秒・起音快・偏亮・低音重</div><audio preload="auto" src="_sfx_lib2/222507.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/qubodup/sounds/222507/" target="_blank">Freesound・qubodup</a>・CC0・<span class="fn">Slap Hit</span></div></div><div class="card" data-k="3C"><div class="top"><b>C</b><span class="dur"></span></div>
+<div class="why">0.29 秒・起音快・偏亮</div><audio preload="auto" src="_sfx_lib2/233631.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/abstraktgeneriert/sounds/233631/" target="_blank">Freesound・abstraktgeneriert</a>・CC0・<span class="fn">Slap.wav</span></div></div><div class="card" data-k="3D"><div class="top"><b>D</b><span class="dur"></span></div>
+<div class="why">0.27 秒・起音快・偏亮・低音重</div><audio preload="auto" src="_sfx_lib2/368298.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/radioactive_blueberry/sounds/368298/" target="_blank">Freesound・radioactive_blueberry</a>・CC0・<span class="fn">slap.wav</span></div></div><div class="card" data-k="3E"><div class="top"><b>E</b><span class="dur"></span></div>
+<div class="why">0.23 秒・起音很快・中間・低音重</div><audio preload="auto" src="_sfx_lib2/208432.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/VitaWrap/sounds/208432/" target="_blank">Freesound・VitaWrap</a>・CC0・<span class="fn">slap.wav</span></div></div><div class="card" data-k="3F"><div class="top"><b>F<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.15 秒・起音快・中間・低音重</div><audio preload="auto" src="_sfx_lib2/390462.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/Huminaatio/sounds/390462/" target="_blank">Freesound・Huminaatio</a>・CC0・<span class="fn">Punch in the face</span></div></div><div class="card" data-k="3G"><div class="top"><b>G<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.09 秒・起音很快・偏亮・低音重</div><audio preload="auto" src="_sfx_lib2/522596.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/pfranzen/sounds/522596/" target="_blank">Freesound・pfranzen</a>・CC0・<span class="fn">A slap or smack in the face</span></div></div><div class="card" data-k="3H"><div class="top"><b>H<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.14 秒・起音很快・中間</div><audio preload="auto" src="_sfx_lib2/186404.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/LloydEvans09/sounds/186404/" target="_blank">Freesound・LloydEvans09</a>・CC0・<span class="fn">Balsa hit 6.wav</span></div></div><div class="card" data-k="3I"><div class="top"><b>I<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.10 秒・起音很快・很亮</div><audio preload="auto" src="_sfx_lib2/117538.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/freemaster2/sounds/117538/" target="_blank">Freesound・freemaster2</a>・CC0・<span class="fn">metalhit.wav</span></div></div><div class="card" data-k="3J"><div class="top"><b>J<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.07 秒・起音很快・偏亮</div><audio preload="auto" src="_sfx_lib2/148999.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/deleted_user_2104797/sounds/148999/" target="_blank">Freesound・deleted_user_2104797</a>・CC0・<span class="fn">Slap_6.wav</span></div></div></div></section><section data-n="4"><h3><span class="no">4</span>命中（中）</h3><div class="tgt">目標（參考大亂鬥）：「砰」拳腳打到身體，中頻肉感，0.2～0.5 秒</div><div class="row"><div class="card" data-k="4A"><div class="top"><b>A</b><span class="dur"></span></div>
+<div class="why">0.19 秒・起音快・中間・低音重</div><audio preload="auto" src="_sfx_lib2/448982.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/ethanchase7744/sounds/448982/" target="_blank">Freesound・ethanchase7744</a>・CC0・<span class="fn">Punch.wav</span></div></div><div class="card" data-k="4B"><div class="top"><b>B</b><span class="dur"></span></div>
+<div class="why">0.18 秒・起音很快・中間・低音重</div><audio preload="auto" src="_sfx_lib2/244513.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/JewTwinz/sounds/244513/" target="_blank">Freesound・JewTwinz</a>・CC0・<span class="fn">Realistic Punch</span></div></div><div class="card" data-k="4C"><div class="top"><b>C</b><span class="dur"></span></div>
+<div class="why">0.32 秒・起音快・中間</div><audio preload="auto" src="_sfx_lib2/411693.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/deoking/sounds/411693/" target="_blank">Freesound・deoking</a>・CC0・<span class="fn">punch2.wav</span></div></div><div class="card" data-k="4D"><div class="top"><b>D</b><span class="dur"></span></div>
+<div class="why">0.14 秒・起音快・中間・低音重</div><audio preload="auto" src="_sfx_lib2/94778.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/taylorsyoung%40gmail.com/sounds/94778/" target="_blank">Freesound・taylorsyoung@gmail.com</a>・CC0・<span class="fn">Punch_1-2.wav</span></div></div><div class="card" data-k="4E"><div class="top"><b>E</b><span class="dur"></span></div>
+<div class="why">0.56 秒・起音稍慢・中間・低音重</div><audio preload="auto" src="_sfx_lib2/490768.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/steveuk87/sounds/490768/" target="_blank">Freesound・steveuk87</a>・CC0・<span class="fn">punch 1 - loud slap.ogg</span></div></div><div class="card" data-k="4F"><div class="top"><b>F<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.17 秒・起音快・很低沉・低音重</div><audio preload="auto" src="_sfx_lib2/118513.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/thefsoundman/sounds/118513/" target="_blank">Freesound・thefsoundman</a>・CC0・<span class="fn">Punch_02.wav</span></div></div><div class="card" data-k="4G"><div class="top"><b>G<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.18 秒・起音很快・偏亮</div><audio preload="auto" src="_sfx_lib2/770176.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/G40X/sounds/770176/" target="_blank">Freesound・G40X</a>・CC0・<span class="fn">&quot;Kamen Rider&quot; style smack punch impact</span></div></div><div class="card" data-k="4H"><div class="top"><b>H<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.20 秒・起音稍慢・偏低・低音重</div><audio preload="auto" src="_sfx_lib2/496509.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/TheLittleCrow/sounds/496509/" target="_blank">Freesound・TheLittleCrow</a>・CC0・<span class="fn">bullet zip and hit.wav</span></div></div><div class="card" data-k="4I"><div class="top"><b>I<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.17 秒・起音很快・很低沉・低音重</div><audio preload="auto" src="_sfx_lib2/671321.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/adh.dreaming/sounds/671321/" target="_blank">Freesound・adh.dreaming</a>・CC0・<span class="fn">Dark Star Kick</span></div></div><div class="card" data-k="4J"><div class="top"><b>J<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.42 秒・起音稍慢・中間・低音重</div><audio preload="auto" src="_sfx_lib2/344394.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/soleilmadrid/sounds/344394/" target="_blank">Freesound・soleilmadrid</a>・CC0・<span class="fn">Foley_Punch_Edu_01.wav</span></div></div></div></section><section data-n="5"><h3><span class="no">5</span>命中（重）</h3><div class="tgt">目標（參考大亂鬥）：「轟」清脆爆裂＋很重的低音、一點迴響，0.5～1.5 秒（強攻擊命中）</div><div class="row"><div class="card" data-k="5A"><div class="top"><b>A</b><span class="dur"></span></div>
+<div class="why">0.64 秒・起音很快・偏低・低音重</div><audio preload="auto" src="_sfx_lib2/244983.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/ani_music/sounds/244983/" target="_blank">Freesound・ani_music</a>・CC0・<span class="fn">ANI Big Pipe Hit</span></div></div><div class="card" data-k="5B"><div class="top"><b>B</b><span class="dur"></span></div>
+<div class="why">1.00 秒・起音很快・偏低・低音重</div><audio preload="auto" src="_sfx_lib2/530486.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/Rickplayer/sounds/530486/" target="_blank">Freesound・Rickplayer</a>・CC0・<span class="fn">Metal Impact</span></div></div><div class="card" data-k="5C"><div class="top"><b>C</b><span class="dur"></span></div>
+<div class="why">0.69 秒・起音稍慢・偏亮</div><audio preload="auto" src="_sfx_lib2/547042.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/CogFireStudios/sounds/547042/" target="_blank">Freesound・CogFireStudios</a>・CC0・<span class="fn">Hit Impact Sword 3</span></div></div><div class="card" data-k="5D"><div class="top"><b>D</b><span class="dur"></span></div>
+<div class="why">0.43 秒・起音快・偏低・低音重</div><audio preload="auto" src="_sfx_lib2/276600.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/insanity54/sounds/276600/" target="_blank">Freesound・insanity54</a>・CC0・<span class="fn">body_hit.wav</span></div></div><div class="card" data-k="5E"><div class="top"><b>E</b><span class="dur"></span></div>
+<div class="why">0.35 秒・起音稍慢・中間・低音重</div><audio preload="auto" src="_sfx_lib2/104183.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/Ekokubza123/sounds/104183/" target="_blank">Freesound・Ekokubza123</a>・CC0・<span class="fn">punch.wav</span></div></div><div class="card" data-k="5F"><div class="top"><b>F<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.98 秒・起音稍慢・中間</div><audio preload="auto" src="_sfx_lib2/474557.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/zeteny_zpx/sounds/474557/" target="_blank">Freesound・zeteny_zpx</a>・CC0・<span class="fn">hit_ouch.wav</span></div></div><div class="card" data-k="5G"><div class="top"><b>G<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.49 秒・起音稍慢・中間・低音重</div><audio preload="auto" src="_sfx_lib2/274119.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/TROLlox_78/sounds/274119/" target="_blank">Freesound・TROLlox_78</a>・CC0・<span class="fn">hit someting</span></div></div><div class="card" data-k="5H"><div class="top"><b>H<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.50 秒・起音稍慢・偏低・低音重</div><audio preload="auto" src="_sfx_lib2/872155.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/CAT-FOX_ALEX/sounds/872155/" target="_blank">Freesound・CAT-FOX_ALEX</a>・CC0・<span class="fn">Sound Design Impact 2</span></div></div><div class="card" data-k="5I"><div class="top"><b>I<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.55 秒・起音稍慢・中間</div><audio preload="auto" src="_sfx_lib2/668993.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/vestibule-door/sounds/668993/" target="_blank">Freesound・vestibule-door</a>・CC0・<span class="fn">single big impact, industrial press.wav</span></div></div><div class="card" data-k="5J"><div class="top"><b>J<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.47 秒・起音稍慢・中間・低音重</div><audio preload="auto" src="_sfx_lib2/111739.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/thebondman/sounds/111739/" target="_blank">Freesound・thebondman</a>・CC0・<span class="fn">indiana-jones-style-punch.wav</span></div></div></div></section><section data-n="6"><h3><span class="no">6</span>刀光</h3><div class="tgt">目標（參考大亂鬥）：「咻鏘」刀刃劃過空氣的銳利聲，偏亮，0.2～0.6 秒（五隻角色之後調高低音分開）</div><div class="row"><div class="card" data-k="6A"><div class="top"><b>A</b><span class="dur"></span></div>
+<div class="why">0.25 秒・起音稍慢・很亮</div><audio preload="auto" src="_sfx_lib2/118792.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/lmbubec/sounds/118792/" target="_blank">Freesound・lmbubec</a>・CC0・<span class="fn">1_Knife_Slash_A.wav</span></div></div><div class="card" data-k="6B"><div class="top"><b>B</b><span class="dur"></span></div>
+<div class="why">0.32 秒・起音稍慢・偏亮</div><audio preload="auto" src="_sfx_lib2/420674.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/SypherZent/sounds/420674/" target="_blank">Freesound・SypherZent</a>・CC0・<span class="fn">Deep Cut / Slash / Gash</span></div></div><div class="card" data-k="6C"><div class="top"><b>C</b><span class="dur"></span></div>
+<div class="why">0.53 秒・起音快・中間・低音重</div><audio preload="auto" src="_sfx_lib2/370204.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/nekoninja/sounds/370204/" target="_blank">Freesound・nekoninja</a>・CC0・<span class="fn">samurai slash</span></div></div><div class="card" data-k="6D"><div class="top"><b>D</b><span class="dur"></span></div>
+<div class="why">0.25 秒・起音快・偏亮</div><audio preload="auto" src="_sfx_lib2/442903.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/qubodup/sounds/442903/" target="_blank">Freesound・qubodup</a>・CC0・<span class="fn">Slash</span></div></div><div class="card" data-k="6E"><div class="top"><b>E</b><span class="dur"></span></div>
+<div class="why">0.24 秒・起音很快・偏亮</div><audio preload="auto" src="_sfx_lib2/442769.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/qubodup/sounds/442769/" target="_blank">Freesound・qubodup</a>・CC0・<span class="fn">Sword Hit</span></div></div><div class="card" data-k="6F"><div class="top"><b>F<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.45 秒・起音稍慢・很亮</div><audio preload="auto" src="_sfx_lib2/35213.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/Abyssmal/sounds/35213/" target="_blank">Freesound・Abyssmal</a>・CC0・<span class="fn">slashkut.wav</span></div></div><div class="card" data-k="6G"><div class="top"><b>G<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.72 秒・起音稍慢・偏亮</div><audio preload="auto" src="_sfx_lib2/574821.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/Wenpire/sounds/574821/" target="_blank">Freesound・Wenpire</a>・CC0・<span class="fn">Slash1.ogg</span></div></div><div class="card" data-k="6H"><div class="top"><b>H<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.24 秒・起音稍慢・偏亮</div><audio preload="auto" src="_sfx_lib2/724716.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/greyfeather/sounds/724716/" target="_blank">Freesound・greyfeather</a>・CC0・<span class="fn">sword slash energy wave</span></div></div><div class="card" data-k="6I"><div class="top"><b>I<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.27 秒・起音稍慢・中間</div><audio preload="auto" src="_sfx_lib2/580307.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/colorsCrimsonTears/sounds/580307/" target="_blank">Freesound・colorsCrimsonTears</a>・CC0・<span class="fn">Slash - Rpg</span></div></div><div class="card" data-k="6J"><div class="top"><b>J<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.84 秒・起音稍慢・中間</div><audio preload="auto" src="_sfx_lib2/323526.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/Kreastricon62/sounds/323526/" target="_blank">Freesound・Kreastricon62</a>・CC0・<span class="fn">Bloody Blade 2.wav</span></div></div></div></section><section data-n="7"><h3><span class="no">7</span>12 連擊最後一下</h3><div class="tgt">目標（參考大亂鬥）：全場最大的一擊：爆裂＋低音轟＋殘響，1～2.5 秒</div><div class="row"><div class="card" data-k="7A"><div class="top"><b>A</b><span class="dur"></span></div>
+<div class="why">2.71 秒・起音快・中間・低音重</div><audio preload="auto" src="_sfx_lib2/460509.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/florianreichelt/sounds/460509/" target="_blank">Freesound・florianreichelt</a>・CC0・<span class="fn">Hitting in a Face</span></div></div><div class="card" data-k="7B"><div class="top"><b>B</b><span class="dur"></span></div>
+<div class="why">1.54 秒・起音稍慢・偏低・低音重</div><audio preload="auto" src="_sfx_lib2/587183.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/derplayer/sounds/587183/" target="_blank">Freesound・derplayer</a>・CC0・<span class="fn">explosion_03.wav</span></div></div><div class="card" data-k="7C"><div class="top"><b>C</b><span class="dur"></span></div>
+<div class="why">1.28 秒・起音稍慢・偏低・低音重</div><audio preload="auto" src="_sfx_lib2/47252.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/deleted_user_364925/sounds/47252/" target="_blank">Freesound・deleted_user_364925</a>・CC0・<span class="fn">bad explosion</span></div></div><div class="card" data-k="7D"><div class="top"><b>D</b><span class="dur"></span></div>
+<div class="why">1.08 秒・起音稍慢・偏低・低音重</div><audio preload="auto" src="_sfx_lib2/186951.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/ReadeOnly/sounds/186951/" target="_blank">Freesound・ReadeOnly</a>・CC0・<span class="fn">cannon_boom7.wav</span></div></div><div class="card" data-k="7E"><div class="top"><b>E</b><span class="dur"></span></div>
+<div class="why">1.07 秒・起音稍慢・偏低・低音重</div><audio preload="auto" src="_sfx_lib2/209772.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/Johnnyfarmer/sounds/209772/" target="_blank">Freesound・Johnnyfarmer</a>・CC0・<span class="fn">Metal Boom</span></div></div><div class="card" data-k="7F"><div class="top"><b>F<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">2.14 秒・起音快・很低沉・低音重</div><audio preload="auto" src="_sfx_lib2/523783.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/BennettFilmTeacher/sounds/523783/" target="_blank">Freesound・BennettFilmTeacher</a>・CC0・<span class="fn">Boom Explosion</span></div></div><div class="card" data-k="7G"><div class="top"><b>G<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.94 秒・起音快・偏低・低音重</div><audio preload="auto" src="_sfx_lib2/193429.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/unfa/sounds/193429/" target="_blank">Freesound・unfa</a>・CC0・<span class="fn">Projectile Hit</span></div></div><div class="card" data-k="7H"><div class="top"><b>H<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">1.53 秒・起音快・偏低・低音重</div><audio preload="auto" src="_sfx_lib2/350977.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/cabled_mess/sounds/350977/" target="_blank">Freesound・cabled_mess</a>・CC0・<span class="fn">Boom_C_06</span></div></div><div class="card" data-k="7I"><div class="top"><b>I<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">1.25 秒・起音稍慢・偏低・低音重</div><audio preload="auto" src="_sfx_lib2/755054.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/AudioPapkin/sounds/755054/" target="_blank">Freesound・AudioPapkin</a>・CC0・<span class="fn">Sound Design Elements Impact SFX PS 017</span></div></div><div class="card" data-k="7J"><div class="top"><b>J<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">2.24 秒・起音稍慢・偏低・低音重</div><audio preload="auto" src="_sfx_lib2/587184.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/derplayer/sounds/587184/" target="_blank">Freesound・derplayer</a>・CC0・<span class="fn">explosion_02.wav</span></div></div></div></section><h2>移動</h2><section data-n="8"><h3><span class="no">8</span>跳</h3><div class="tgt">目標（參考大亂鬥）：很短的起跳：衣服＋一點風，0.1～0.3 秒</div><div class="row"><div class="card" data-k="8A"><div class="top"><b>A</b><span class="dur"></span></div>
+<div class="why">0.20 秒・起音很快・偏低</div><audio preload="auto" src="_sfx_lib2/146726.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/Leszek_Szary/sounds/146726/" target="_blank">Freesound・Leszek_Szary</a>・CC0・<span class="fn">jumping</span></div></div><div class="card" data-k="8B"><div class="top"><b>B</b><span class="dur"></span></div>
+<div class="why">0.15 秒・起音快・偏低・低音重</div><audio preload="auto" src="_sfx_lib2/380471.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/acebrian/sounds/380471/" target="_blank">Freesound・acebrian</a>・CC0・<span class="fn">jump.wav</span></div></div><div class="card" data-k="8C"><div class="top"><b>C</b><span class="dur"></span></div>
+<div class="why">0.10 秒・起音稍慢・偏亮</div><audio preload="auto" src="_sfx_lib2/240875.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/unfa/sounds/240875/" target="_blank">Freesound・unfa</a>・CC0・<span class="fn">Anime jump / Loud Short SMS signal</span></div></div><div class="card" data-k="8D"><div class="top"><b>D</b><span class="dur"></span></div>
+<div class="why">0.17 秒・起音很快・中間</div><audio preload="auto" src="_sfx_lib2/369515.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/Lefty_Studios/sounds/369515/" target="_blank">Freesound・Lefty_Studios</a>・CC0・<span class="fn">Jumping SFX</span></div></div><div class="card" data-k="8E"><div class="top"><b>E</b><span class="dur"></span></div>
+<div class="why">0.34 秒・起音很快・偏低</div><audio preload="auto" src="_sfx_lib2/362328.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/Jofae/sounds/362328/" target="_blank">Freesound・Jofae</a>・CC0・<span class="fn">Platform Jump</span></div></div><div class="card" data-k="8F"><div class="top"><b>F<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.16 秒・起音稍慢・中間</div><audio preload="auto" src="_sfx_lib2/391670.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/jeckkech/sounds/391670/" target="_blank">Freesound・jeckkech</a>・CC0・<span class="fn">jump.wav</span></div></div><div class="card" data-k="8G"><div class="top"><b>G<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.17 秒・起音快・中間</div><audio preload="auto" src="_sfx_lib2/344502.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/jeremysykes/sounds/344502/" target="_blank">Freesound・jeremysykes</a>・CC0・<span class="fn">Jump03.wav</span></div></div><div class="card" data-k="8H"><div class="top"><b>H<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.20 秒・起音很快・偏低</div><audio preload="auto" src="_sfx_lib2/580309.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/colorsCrimsonTears/sounds/580309/" target="_blank">Freesound・colorsCrimsonTears</a>・CC0・<span class="fn">Jump - Platformer</span></div></div><div class="card" data-k="8I"><div class="top"><b>I<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.15 秒・起音很快・很亮</div><audio preload="auto" src="_sfx_lib2/751342.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/qubodup/sounds/751342/" target="_blank">Freesound・qubodup</a>・CC0・<span class="fn">Slime Jump 2</span></div></div><div class="card" data-k="8J"><div class="top"><b>J<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.14 秒・起音快・很亮</div><audio preload="auto" src="_sfx_lib2/751341.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/qubodup/sounds/751341/" target="_blank">Freesound・qubodup</a>・CC0・<span class="fn">Slime Jump 1</span></div></div></div></section><section data-n="9"><h3><span class="no">9</span>空中再跳（上升技）</h3><div class="tgt">目標（參考大亂鬥）：比起跳更輕盈有力的「呼」，有往上的感覺，0.2～0.5 秒</div><div class="row"><div class="card" data-k="9A"><div class="top"><b>A</b><span class="dur"></span></div>
+<div class="why">0.27 秒・起音稍慢・偏低</div><audio preload="auto" src="_sfx_lib2/331381.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/qubodup/sounds/331381/" target="_blank">Freesound・qubodup</a>・CC0・<span class="fn">Public Domain Jump Sound</span></div></div><div class="card" data-k="9B"><div class="top"><b>B</b><span class="dur"></span></div>
+<div class="why">0.21 秒・起音快・偏低</div><audio preload="auto" src="_sfx_lib2/172205.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/Leszek_Szary/sounds/172205/" target="_blank">Freesound・Leszek_Szary</a>・CC0・<span class="fn">jumping</span></div></div><div class="card" data-k="9C"><div class="top"><b>C</b><span class="dur"></span></div>
+<div class="why">0.27 秒・起音很快・偏亮</div><audio preload="auto" src="_sfx_lib2/353250.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/Zuzek06/sounds/353250/" target="_blank">Freesound・Zuzek06</a>・CC0・<span class="fn">SlimeJump.wav</span></div></div><div class="card" data-k="9D"><div class="top"><b>D</b><span class="dur"></span></div>
+<div class="why">0.14 秒・起音快・偏低</div><audio preload="auto" src="_sfx_lib2/420668.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/SypherZent/sounds/420668/" target="_blank">Freesound・SypherZent</a>・CC0・<span class="fn">Basic Melee Swing / Miss / Whoosh</span></div></div><div class="card" data-k="9E"><div class="top"><b>E</b><span class="dur"></span></div>
+<div class="why">0.14 秒・起音稍慢・偏低・低音重</div><audio preload="auto" src="_sfx_lib2/346373.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/denao270/sounds/346373/" target="_blank">Freesound・denao270</a>・CC0・<span class="fn">Throwing / Whip Effect</span></div></div><div class="card" data-k="9F"><div class="top"><b>F<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.50 秒・起音稍慢・中間・低音重</div><audio preload="auto" src="_sfx_lib2/789840.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/FartCTO/sounds/789840/" target="_blank">Freesound・FartCTO</a>・CC0・<span class="fn">Whoosh Short</span></div></div><div class="card" data-k="9G"><div class="top"><b>G<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.37 秒・起音快・偏亮</div><audio preload="auto" src="_sfx_lib2/529925.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/SciFiSounds/sounds/529925/" target="_blank">Freesound・SciFiSounds</a>・CC0・<span class="fn">Whip Crack.m4a</span></div></div><div class="card" data-k="9H"><div class="top"><b>H<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.29 秒・起音稍慢・偏低・低音重</div><audio preload="auto" src="_sfx_lib2/72191.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/snowflakes/sounds/72191/" target="_blank">Freesound・snowflakes</a>・CC0・<span class="fn">whip03.wav</span></div></div><div class="card" data-k="9I"><div class="top"><b>I<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.21 秒・起音很快・偏低・低音重</div><audio preload="auto" src="_sfx_lib2/803773.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/Logicogonist/sounds/803773/" target="_blank">Freesound・Logicogonist</a>・CC0・<span class="fn">whoosh 1 short</span></div></div><div class="card" data-k="9J"><div class="top"><b>J<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.35 秒・起音稍慢・中間・低音重</div><audio preload="auto" src="_sfx_lib2/496188.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/JonasTisell/sounds/496188/" target="_blank">Freesound・JonasTisell</a>・CC0・<span class="fn">Whoosh (Clothing Drag)</span></div></div></div></section><section data-n="10" class="done"><h3><span class="no">10</span>落地<span class="ok">已選好，不用再選</span></h3><div class="row"><div class="card chosen" data-k="10✓"><div class="top"><b>已選</b><span class="dur"></span></div>
+<div class="why">用 17 空中下墜重擊落地的 H：身體落地悶響</div><audio preload="auto" src="_sfx_lib2/417994.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button></div>
+<div class="src">Freesound・DylanTheFish「Body fall.wav」・CC0・<span class="fn">417994.mp3</span></div></div></div><details><summary>想換的話，再看這 10 個</summary><div class="tgt">目標（參考大亂鬥）：「咚」短的落地＋一點塵土，0.1～0.4 秒</div><div class="row"><div class="card" data-k="10A"><div class="top"><b>A</b><span class="dur"></span></div>
+<div class="why">0.14 秒・起音很快・偏低・低音重</div><audio preload="auto" src="_sfx_lib2/215162.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/OtisJames/sounds/215162/" target="_blank">Freesound・OtisJames</a>・CC0・<span class="fn">thud.wav</span></div></div><div class="card" data-k="10B"><div class="top"><b>B</b><span class="dur"></span></div>
+<div class="why">0.23 秒・起音很快・偏低・低音重</div><audio preload="auto" src="_sfx_lib2/405539.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/nebulasnails/sounds/405539/" target="_blank">Freesound・nebulasnails</a>・CC0・<span class="fn">Thud1.wav</span></div></div><div class="card" data-k="10C"><div class="top"><b>C</b><span class="dur"></span></div>
+<div class="why">0.41 秒・起音快・很低沉・低音重</div><audio preload="auto" src="_sfx_lib2/275160.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/Bird_man/sounds/275160/" target="_blank">Freesound・Bird_man</a>・CC0・<span class="fn">Thud.wav</span></div></div><div class="card" data-k="10D"><div class="top"><b>D</b><span class="dur"></span></div>
+<div class="why">0.34 秒・起音快・很低沉・低音重</div><audio preload="auto" src="_sfx_lib2/332668.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/Reitanna/sounds/332668/" target="_blank">Freesound・Reitanna</a>・CC0・<span class="fn">big thud2.wav</span></div></div><div class="card" data-k="10E"><div class="top"><b>E</b><span class="dur"></span></div>
+<div class="why">0.25 秒・起音很快・中間</div><audio preload="auto" src="_sfx_lib2/96138.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/BMacZero/sounds/96138/" target="_blank">Freesound・BMacZero</a>・CC0・<span class="fn">Thud3.wav</span></div></div><div class="card" data-k="10F"><div class="top"><b>F<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.21 秒・起音很快・偏低・低音重</div><audio preload="auto" src="_sfx_lib2/540272.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/zepurple/sounds/540272/" target="_blank">Freesound・zepurple</a>・CC0・<span class="fn">land a jump.wav</span></div></div><div class="card" data-k="10G"><div class="top"><b>G<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.15 秒・起音快・偏低・低音重</div><audio preload="auto" src="_sfx_lib2/638616.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/CaptainYulef/sounds/638616/" target="_blank">Freesound・CaptainYulef</a>・CC0・<span class="fn">thudfall.wav</span></div></div><div class="card" data-k="10H"><div class="top"><b>H<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.12 秒・起音很快・很低沉・低音重</div><audio preload="auto" src="_sfx_lib2/146981.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/JWMalahy/sounds/146981/" target="_blank">Freesound・JWMalahy</a>・CC0・<span class="fn">Thud1.wav</span></div></div><div class="card" data-k="10I"><div class="top"><b>I<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.23 秒・起音很快・很低沉・低音重</div><audio preload="auto" src="_sfx_lib2/464896.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/SnowblindSoundDepot/sounds/464896/" target="_blank">Freesound・SnowblindSoundDepot</a>・CC0・<span class="fn">Loud Thud</span></div></div><div class="card" data-k="10J"><div class="top"><b>J<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.43 秒・起音快・中間</div><audio preload="auto" src="_sfx_lib2/96137.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/BMacZero/sounds/96137/" target="_blank">Freesound・BMacZero</a>・CC0・<span class="fn">Thud2.wav</span></div></div></div></details></section><section data-n="11"><h3><span class="no">11</span>突進</h3><div class="tgt">目標（參考大亂鬥）：「嗖——」快速衝刺的風聲＋腳底摩擦，0.3～0.7 秒</div><div class="row"><div class="card" data-k="11A"><div class="top"><b>A</b><span class="dur"></span></div>
+<div class="why">0.29 秒・起音快・偏低</div><audio preload="auto" src="_sfx_lib2/372899.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/FairhavenCollection/sounds/372899/" target="_blank">Freesound・FairhavenCollection</a>・CC0・<span class="fn">Quick Swhooshing Noise</span></div></div><div class="card" data-k="11B"><div class="top"><b>B</b><span class="dur"></span></div>
+<div class="why">0.28 秒・起音稍慢・中間</div><audio preload="auto" src="_sfx_lib2/507466.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/Danjocross/sounds/507466/" target="_blank">Freesound・Danjocross</a>・CC0・<span class="fn">Clean fast Swoosh.aiff</span></div></div><div class="card" data-k="11C"><div class="top"><b>C</b><span class="dur"></span></div>
+<div class="why">0.64 秒・起音稍慢・很低沉・低音重</div><audio preload="auto" src="_sfx_lib2/742717.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/ArTiX.0/sounds/742717/" target="_blank">Freesound・ArTiX.0</a>・CC0・<span class="fn">Dash Sound Effect</span></div></div><div class="card" data-k="11D"><div class="top"><b>D</b><span class="dur"></span></div>
+<div class="why">0.71 秒・慢慢變大聲・中間・低音重</div><audio preload="auto" src="_sfx_lib2/688551.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/d4nhardt/sounds/688551/" target="_blank">Freesound・d4nhardt</a>・CC0・<span class="fn">DashNoise.wav</span></div></div><div class="card" data-k="11E"><div class="top"><b>E</b><span class="dur"></span></div>
+<div class="why">0.15 秒・起音快・中間</div><audio preload="auto" src="_sfx_lib2/521999.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/Kastenfrosch/sounds/521999/" target="_blank">Freesound・Kastenfrosch</a>・CC0・<span class="fn">Whoosh / Dash</span></div></div><div class="card" data-k="11F"><div class="top"><b>F<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.28 秒・起音稍慢・偏亮</div><audio preload="auto" src="_sfx_lib2/779808.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/UriahJabez/sounds/779808/" target="_blank">Freesound・UriahJabez</a>・CC0・<span class="fn">Swoosh</span></div></div><div class="card" data-k="11G"><div class="top"><b>G<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.32 秒・起音稍慢・很亮</div><audio preload="auto" src="_sfx_lib2/475136.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/bolkmar/sounds/475136/" target="_blank">Freesound・bolkmar</a>・CC0・<span class="fn">FX - Swoosh - Knife (High Pitch)</span></div></div><div class="card" data-k="11H"><div class="top"><b>H<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.18 秒・起音快・中間</div><audio preload="auto" src="_sfx_lib2/658859.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/D4XX/sounds/658859/" target="_blank">Freesound・D4XX</a>・CC0・<span class="fn">Quick Swoosh</span></div></div><div class="card" data-k="11I"><div class="top"><b>I<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.20 秒・起音稍慢・中間</div><audio preload="auto" src="_sfx_lib2/718076.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/CrazyGreenFluff/sounds/718076/" target="_blank">Freesound・CrazyGreenFluff</a>・CC0・<span class="fn">whoosh / phew sound effect</span></div></div><div class="card" data-k="11J"><div class="top"><b>J<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.14 秒・起音快・很低沉・低音重</div><audio preload="auto" src="_sfx_lib2/719636.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/zapsplat.com/sounds/719636/" target="_blank">Freesound・zapsplat.com</a>・CC0・<span class="fn">Fast whoosh, bamboo swoosh through air, version 1</span></div></div></div></section><section data-n="12" class="done"><h3><span class="no">12</span>翻滾<span class="ok">已選好，不用再選</span></h3><div class="row"><div class="card chosen" data-k="12✓"><div class="top"><b>已選</b><span class="dur"></span></div>
+<div class="why">你在第一版選的 A：衣服摩擦</div><audio preload="auto" src="_sfx_lib/kenney_rpg__cloth3.ogg"></audio>
+<div class="btns"><button class="play">▶ 播放</button></div>
+<div class="src">Kenney RPG Audio・CC0・<span class="fn">kenney_rpg__cloth3.ogg</span></div></div></div><details><summary>想換的話，再看這 10 個</summary><div class="tgt">目標（參考大亂鬥）：「唰」衣服快速翻動＋地面摩擦，0.2～0.5 秒</div><div class="row"><div class="card" data-k="12A"><div class="top"><b>A</b><span class="dur"></span></div>
+<div class="why">0.40 秒・起音稍慢・偏亮</div><audio preload="auto" src="_sfx_lib2/507756.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/Johnny2810/sounds/507756/" target="_blank">Freesound・Johnny2810</a>・CC0・<span class="fn">cloth_rip.mp3</span></div></div><div class="card" data-k="12B"><div class="top"><b>B</b><span class="dur"></span></div>
+<div class="why">0.43 秒・起音稍慢・偏低・低音重</div><audio preload="auto" src="_sfx_lib2/789038.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/Mediasaur/sounds/789038/" target="_blank">Freesound・Mediasaur</a>・CC0・<span class="fn">Fabric_Foley_1</span></div></div><div class="card" data-k="12C"><div class="top"><b>C</b><span class="dur"></span></div>
+<div class="why">0.27 秒・起音稍慢・中間・低音重</div><audio preload="auto" src="_sfx_lib2/494797.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/brandondelehoy/sounds/494797/" target="_blank">Freesound・brandondelehoy</a>・CC0・<span class="fn">Jacket/Cloth Rustle 9</span></div></div><div class="card" data-k="12D"><div class="top"><b>D</b><span class="dur"></span></div>
+<div class="why">0.14 秒・起音稍慢・偏低・低音重</div><audio preload="auto" src="_sfx_lib2/496187.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/JonasTisell/sounds/496187/" target="_blank">Freesound・JonasTisell</a>・CC0・<span class="fn">Light Body thud (on clothing)</span></div></div><div class="card" data-k="12E"><div class="top"><b>E</b><span class="dur"></span></div>
+<div class="why">0.40 秒・起音稍慢・偏低・低音重</div><audio preload="auto" src="_sfx_lib2/389170.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/akennedybrewer/sounds/389170/" target="_blank">Freesound・akennedybrewer</a>・CC0・<span class="fn">Fabric Flap.wav</span></div></div><div class="card" data-k="12F"><div class="top"><b>F<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.24 秒・起音稍慢・偏亮・低音重</div><audio preload="auto" src="_sfx_lib2/172629.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/klangkonserve/sounds/172629/" target="_blank">Freesound・klangkonserve</a>・CC0・<span class="fn">RippingCloth5.wav</span></div></div><div class="card" data-k="12G"><div class="top"><b>G<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.53 秒・起音稍慢・偏亮</div><audio preload="auto" src="_sfx_lib2/778518.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/BlondPanda/sounds/778518/" target="_blank">Freesound・BlondPanda</a>・CC0・<span class="fn">Denim_And_Cloth_Step_Foley_16</span></div></div><div class="card" data-k="12H"><div class="top"><b>H<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.32 秒・起音很快・偏低・低音重</div><audio preload="auto" src="_sfx_lib2/641893.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/colorsCrimsonTears/sounds/641893/" target="_blank">Freesound・colorsCrimsonTears</a>・CC0・<span class="fn">Dodge - [Rpg] 1</span></div></div><div class="card" data-k="12I"><div class="top"><b>I<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.39 秒・起音稍慢・偏低・低音重</div><audio preload="auto" src="_sfx_lib2/789039.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/Mediasaur/sounds/789039/" target="_blank">Freesound・Mediasaur</a>・CC0・<span class="fn">Fabric_Foley_2</span></div></div><div class="card" data-k="12J"><div class="top"><b>J<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.38 秒・起音快・很低沉・低音重</div><audio preload="auto" src="_sfx_lib2/737238.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/Sadiquecat/sounds/737238/" target="_blank">Freesound・Sadiquecat</a>・CC0・<span class="fn">Gritty woosh</span></div></div></div></details></section><section data-n="13"><h3><span class="no">13</span>爬上平台</h3><div class="tgt">目標（參考大亂鬥）：「喀」手抓住邊緣的短促聲＋拉上去，0.1～0.5 秒</div><div class="row"><div class="card" data-k="13A"><div class="top"><b>A</b><span class="dur"></span></div>
+<div class="why">0.48 秒・起音稍慢・中間・低音重</div><audio preload="auto" src="_sfx_lib2/787456.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/nottooloud_1/sounds/787456/" target="_blank">Freesound・nottooloud_1</a>・CC0・<span class="fn">hand_on_table</span></div></div><div class="card" data-k="13B"><div class="top"><b>B</b><span class="dur"></span></div>
+<div class="why">0.12 秒・起音很快・偏低・低音重</div><audio preload="auto" src="_sfx_lib2/478054.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/deleted_user_10023915/sounds/478054/" target="_blank">Freesound・deleted_user_10023915</a>・CC0・<span class="fn">ladderclimb2.wav</span></div></div><div class="card" data-k="13C"><div class="top"><b>C</b><span class="dur"></span></div>
+<div class="why">0.47 秒・起音快・中間</div><audio preload="auto" src="_sfx_lib2/669473.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/CJspellsfish/sounds/669473/" target="_blank">Freesound・CJspellsfish</a>・CC0・<span class="fn">Plastic Grab</span></div></div><div class="card" data-k="13D"><div class="top"><b>D</b><span class="dur"></span></div>
+<div class="why">0.35 秒・起音稍慢・中間</div><audio preload="auto" src="_sfx_lib2/395333.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/ihitokage/sounds/395333/" target="_blank">Freesound・ihitokage</a>・CC0・<span class="fn">Grab 2</span></div></div><div class="card" data-k="13E"><div class="top"><b>E</b><span class="dur"></span></div>
+<div class="why">0.27 秒・起音快・很亮</div><audio preload="auto" src="_sfx_lib2/592005.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/uEffects/sounds/592005/" target="_blank">Freesound・uEffects</a>・CC0・<span class="fn">Climbing Express Gear</span></div></div><div class="card" data-k="13F"><div class="top"><b>F<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.36 秒・起音稍慢・偏亮・低音重</div><audio preload="auto" src="_sfx_lib2/321810.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/mmasonghi/sounds/321810/" target="_blank">Freesound・mmasonghi</a>・CC0・<span class="fn">Blocking Arm With Hand</span></div></div><div class="card" data-k="13G"><div class="top"><b>G<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.15 秒・起音快・偏低・低音重</div><audio preload="auto" src="_sfx_lib2/514989.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/ToastHatter/sounds/514989/" target="_blank">Freesound・ToastHatter</a>・CC0・<span class="fn">BallCatch.wav</span></div></div><div class="card" data-k="13H"><div class="top"><b>H<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.14 秒・起音很快・偏亮</div><audio preload="auto" src="_sfx_lib2/337148.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/MrDrPrFr/sounds/337148/" target="_blank">Freesound・MrDrPrFr</a>・CC0・<span class="fn">Slap.wav</span></div></div><div class="card" data-k="13I"><div class="top"><b>I<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.18 秒・起音稍慢・偏亮</div><audio preload="auto" src="_sfx_lib2/706116.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/RandomWizKid/sounds/706116/" target="_blank">Freesound・RandomWizKid</a>・CC0・<span class="fn">SnapPunchCatch.mp3</span></div></div><div class="card" data-k="13J"><div class="top"><b>J<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.06 秒・起音很快・偏亮</div><audio preload="auto" src="_sfx_lib2/534292.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/bouncyballblue/sounds/534292/" target="_blank">Freesound・bouncyballblue</a>・CC0・<span class="fn">slap.wav</span></div></div></div></section><h2>防守和蓄力</h2><section data-n="14"><h3><span class="no">14</span>彈反成功</h3><div class="tgt">目標（參考大亂鬥）：「叮——」很亮的金屬聲，乾淨清脆有餘韻，0.3～1 秒（完美防禦那種）</div><div class="row"><div class="card" data-k="14A"><div class="top"><b>A</b><span class="dur"></span></div>
+<div class="why">0.33 秒・起音快・偏亮</div><audio preload="auto" src="_sfx_lib2/56253.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/Q.K./sounds/56253/" target="_blank">Freesound・Q.K.</a>・CC0・<span class="fn">Metal_03.wav</span></div></div><div class="card" data-k="14B"><div class="top"><b>B</b><span class="dur"></span></div>
+<div class="why">0.34 秒・起音很快・很亮</div><audio preload="auto" src="_sfx_lib2/220179.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/GameAudio/sounds/220179/" target="_blank">Freesound・GameAudio</a>・CC0・<span class="fn">Click Metal Ting</span></div></div><div class="card" data-k="14C"><div class="top"><b>C</b><span class="dur"></span></div>
+<div class="why">0.52 秒・起音很快・偏亮</div><audio preload="auto" src="_sfx_lib2/275159.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/Bird_man/sounds/275159/" target="_blank">Freesound・Bird_man</a>・CC0・<span class="fn">Sword Clash.wav</span></div></div><div class="card" data-k="14D"><div class="top"><b>D</b><span class="dur"></span></div>
+<div class="why">0.42 秒・起音快・偏亮・低音重</div><audio preload="auto" src="_sfx_lib2/334169.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/loudernoises/sounds/334169/" target="_blank">Freesound・loudernoises</a>・CC0・<span class="fn">Sword Clash</span></div></div><div class="card" data-k="14E"><div class="top"><b>E</b><span class="dur"></span></div>
+<div class="why">0.56 秒・起音稍慢・很亮</div><audio preload="auto" src="_sfx_lib2/30248.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/Streety/sounds/30248/" target="_blank">Freesound・Streety</a>・CC0・<span class="fn">sword7.flac</span></div></div><div class="card" data-k="14F"><div class="top"><b>F<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.47 秒・起音快・偏亮</div><audio preload="auto" src="_sfx_lib2/351372.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/wilhellboy/sounds/351372/" target="_blank">Freesound・wilhellboy</a>・CC0・<span class="fn">LightRingingClang.mp3</span></div></div><div class="card" data-k="14G"><div class="top"><b>G<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.54 秒・起音稍慢・偏亮</div><audio preload="auto" src="_sfx_lib2/37596.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/hello_flowers/sounds/37596/" target="_blank">Freesound・hello_flowers</a>・CC0・<span class="fn">Sword.wav</span></div></div><div class="card" data-k="14H"><div class="top"><b>H<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.36 秒・起音很快・中間</div><audio preload="auto" src="_sfx_lib2/184343.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/jashstudios/sounds/184343/" target="_blank">Freesound・jashstudios</a>・CC0・<span class="fn">Metal Clang</span></div></div><div class="card" data-k="14I"><div class="top"><b>I<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.49 秒・起音稍慢・很亮</div><audio preload="auto" src="_sfx_lib2/52458.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/audione/sounds/52458/" target="_blank">Freesound・audione</a>・CC0・<span class="fn">sword-01.wav</span></div></div><div class="card" data-k="14J"><div class="top"><b>J<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.21 秒・起音稍慢・偏亮・低音重</div><audio preload="auto" src="_sfx_lib2/568170.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/Merrick079/sounds/568170/" target="_blank">Freesound・Merrick079</a>・CC0・<span class="fn">Sword sound 1.wav</span></div></div></div></section><section data-n="15"><h3><span class="no">15</span>蓄力（持續）</h3><div class="tgt">目標（參考大亂鬥）：越來越高的嗡嗡聲／能量聚集，1～4 秒</div><div class="row"><div class="card" data-k="15A"><div class="top"><b>A</b><span class="dur"></span></div>
+<div class="why">1.09 秒・慢慢變大聲・偏低</div><audio preload="auto" src="_sfx_lib2/588242.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/magnuswaker/sounds/588242/" target="_blank">Freesound・magnuswaker</a>・CC0・<span class="fn">Laser Charge Up</span></div></div><div class="card" data-k="15B"><div class="top"><b>B</b><span class="dur"></span></div>
+<div class="why">2.48 秒・慢慢變大聲・偏低・低音重</div><audio preload="auto" src="_sfx_lib2/375925.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/Glitchedtones/sounds/375925/" target="_blank">Freesound・Glitchedtones</a>・CC0・<span class="fn">Machine Charge.wav</span></div></div><div class="card" data-k="15C"><div class="top"><b>C</b><span class="dur"></span></div>
+<div class="why">1.37 秒・慢慢變大聲・偏低・低音重</div><audio preload="auto" src="_sfx_lib2/555060.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/magnuswaker/sounds/555060/" target="_blank">Freesound・magnuswaker</a>・CC0・<span class="fn">Charge Up</span></div></div><div class="card" data-k="15D"><div class="top"><b>D</b><span class="dur"></span></div>
+<div class="why">1.41 秒・慢慢變大聲・偏低・低音重</div><audio preload="auto" src="_sfx_lib2/701702.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/StavSounds/sounds/701702/" target="_blank">Freesound・StavSounds</a>・CC0・<span class="fn">laser-charge.wav</span></div></div><div class="card" data-k="15E"><div class="top"><b>E</b><span class="dur"></span></div>
+<div class="why">2.54 秒・慢慢變大聲・偏低・低音重</div><audio preload="auto" src="_sfx_lib2/843330.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/gulfstreamav/sounds/843330/" target="_blank">Freesound・gulfstreamav</a>・CC0・<span class="fn">Power_Up</span></div></div><div class="card" data-k="15F"><div class="top"><b>F<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">1.08 秒・慢慢變大聲・偏亮</div><audio preload="auto" src="_sfx_lib2/592573.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/magnuswaker/sounds/592573/" target="_blank">Freesound・magnuswaker</a>・CC0・<span class="fn">Laser Charge Up (Stronger)</span></div></div><div class="card" data-k="15G"><div class="top"><b>G<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">2.42 秒・慢慢變大聲・中間</div><audio preload="auto" src="_sfx_lib2/685256.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/syntheffects/sounds/685256/" target="_blank">Freesound・syntheffects</a>・CC0・<span class="fn">Riser sound effect short.wav</span></div></div><div class="card" data-k="15H"><div class="top"><b>H<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">3.00 秒・慢慢變大聲・偏亮</div><audio preload="auto" src="_sfx_lib2/676451.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/TheLittleCrow/sounds/676451/" target="_blank">Freesound・TheLittleCrow</a>・CC0・<span class="fn">Anime Charge Sound.wav</span></div></div><div class="card" data-k="15I"><div class="top"><b>I<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">1.19 秒・慢慢變大聲・很低沉・低音重</div><audio preload="auto" src="_sfx_lib2/558679.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/Hemplock/sounds/558679/" target="_blank">Freesound・Hemplock</a>・CC0・<span class="fn">Sci-Fi Charge Up.wav</span></div></div><div class="card" data-k="15J"><div class="top"><b>J<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">1.49 秒・慢慢變大聲・中間</div><audio preload="auto" src="_sfx_lib2/787675.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/Lyubomir_Ikonomov/sounds/787675/" target="_blank">Freesound・Lyubomir_Ikonomov</a>・CC0・<span class="fn">Energy fully charged.</span></div></div></div></section><section data-n="16"><h3><span class="no">16</span>蓄力放開</h3><div class="tgt">目標（參考大亂鬥）：能量一口氣放出去的「轟／咻」，0.5～1.5 秒</div><div class="row"><div class="card" data-k="16A"><div class="top"><b>A</b><span class="dur"></span></div>
+<div class="why">0.75 秒・起音快・偏亮・低音重</div><audio preload="auto" src="_sfx_lib2/500912.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/Bertsz/sounds/500912/" target="_blank">Freesound・Bertsz</a>・CC0・<span class="fn">Squish impact</span></div></div><div class="card" data-k="16B"><div class="top"><b>B</b><span class="dur"></span></div>
+<div class="why">0.72 秒・起音快・偏亮</div><audio preload="auto" src="_sfx_lib2/90143.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/pengo_au/sounds/90143/" target="_blank">Freesound・pengo_au</a>・CC0・<span class="fn">steam_burst.wav</span></div></div><div class="card" data-k="16C"><div class="top"><b>C</b><span class="dur"></span></div>
+<div class="why">1.10 秒・起音快・中間・低音重</div><audio preload="auto" src="_sfx_lib2/167242.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/nfrae/sounds/167242/" target="_blank">Freesound・nfrae</a>・CC0・<span class="fn">fireworkblast.wav</span></div></div><div class="card" data-k="16D"><div class="top"><b>D</b><span class="dur"></span></div>
+<div class="why">1.50 秒・起音快・中間・低音重</div><audio preload="auto" src="_sfx_lib2/473941.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/sangnamsa/sounds/473941/" target="_blank">Freesound・sangnamsa</a>・CC0・<span class="fn">impact_.wav</span></div></div><div class="card" data-k="16E"><div class="top"><b>E</b><span class="dur"></span></div>
+<div class="why">0.72 秒・起音稍慢・偏低・低音重</div><audio preload="auto" src="_sfx_lib2/528816.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/magnuswaker/sounds/528816/" target="_blank">Freesound・magnuswaker</a>・CC0・<span class="fn">Sci-Fi Bass Blast</span></div></div><div class="card" data-k="16F"><div class="top"><b>F<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.62 秒・起音稍慢・偏低・低音重</div><audio preload="auto" src="_sfx_lib2/523088.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/magnuswaker/sounds/523088/" target="_blank">Freesound・magnuswaker</a>・CC0・<span class="fn">Energy Bounce 1</span></div></div><div class="card" data-k="16G"><div class="top"><b>G<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.58 秒・起音快・偏低・低音重</div><audio preload="auto" src="_sfx_lib2/581176.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/MountLava/sounds/581176/" target="_blank">Freesound・MountLava</a>・CC0・<span class="fn">Plasma blast.mp3</span></div></div><div class="card" data-k="16H"><div class="top"><b>H<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">1.57 秒・起音稍慢・偏低・低音重</div><audio preload="auto" src="_sfx_lib2/187541.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/qubodup/sounds/187541/" target="_blank">Freesound・qubodup</a>・CC0・<span class="fn">Noisy Whooshes.flac</span></div></div><div class="card" data-k="16I"><div class="top"><b>I<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.32 秒・起音稍慢・中間</div><audio preload="auto" src="_sfx_lib2/146733.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/Leszek_Szary/sounds/146733/" target="_blank">Freesound・Leszek_Szary</a>・CC0・<span class="fn">energy</span></div></div><div class="card" data-k="16J"><div class="top"><b>J<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">1.79 秒・慢慢變大聲・很低沉・低音重</div><audio preload="auto" src="_sfx_lib2/447941.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/Breviceps/sounds/447941/" target="_blank">Freesound・Breviceps</a>・CC0・<span class="fn">Blast + Flamethrower cooldown</span></div></div></div></section><section data-n="17"><h3><span class="no">17</span>空中下墜重擊落地</h3><div class="tgt">目標（參考大亂鬥）：很重的砸地「轟」＋地面震動，0.8～2 秒</div><div class="row"><div class="card" data-k="17A"><div class="top"><b>A</b><span class="dur"></span></div>
+<div class="why">0.51 秒・起音稍慢・很低沉・低音重</div><audio preload="auto" src="_sfx_lib2/431174.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/Blankened/sounds/431174/" target="_blank">Freesound・Blankened</a>・CC0・<span class="fn">Fireball Explosion.wav</span></div></div><div class="card" data-k="17B"><div class="top"><b>B</b><span class="dur"></span></div>
+<div class="why">0.81 秒・起音稍慢・很低沉・低音重</div><audio preload="auto" src="_sfx_lib2/339114.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/xggw/sounds/339114/" target="_blank">Freesound・xggw</a>・CC0・<span class="fn">thud.wav</span></div></div><div class="card" data-k="17C"><div class="top"><b>C</b><span class="dur"></span></div>
+<div class="why">0.65 秒・起音稍慢・偏低・低音重</div><audio preload="auto" src="_sfx_lib2/395331.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/ihitokage/sounds/395331/" target="_blank">Freesound・ihitokage</a>・CC0・<span class="fn">Body falling on the ground 1</span></div></div><div class="card" data-k="17D"><div class="top"><b>D</b><span class="dur"></span></div>
+<div class="why">0.77 秒・起音稍慢・中間・低音重</div><audio preload="auto" src="_sfx_lib2/641040.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/magnuswaker/sounds/641040/" target="_blank">Freesound・magnuswaker</a>・CC0・<span class="fn">GROSS IMPACT</span></div></div><div class="card" data-k="17E"><div class="top"><b>E</b><span class="dur"></span></div>
+<div class="why">0.44 秒・起音稍慢・很低沉・低音重</div><audio preload="auto" src="_sfx_lib2/364690.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/alegemaate/sounds/364690/" target="_blank">Freesound・alegemaate</a>・CC0・<span class="fn">Human Impact on Ground</span></div></div><div class="card" data-k="17F"><div class="top"><b>F<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.93 秒・起音很快・很低沉・低音重</div><audio preload="auto" src="_sfx_lib2/794196.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/CVLTIV8R/sounds/794196/" target="_blank">Freesound・CVLTIV8R</a>・CC0・<span class="fn">kicks bass impacts subs by CVLTIV8R 99.wav</span></div></div><div class="card" data-k="17G"><div class="top"><b>G<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.72 秒・起音稍慢・很低沉・低音重</div><audio preload="auto" src="_sfx_lib2/442958.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/qubodup/sounds/442958/" target="_blank">Freesound・qubodup</a>・CC0・<span class="fn">Explosion</span></div></div><div class="card" data-k="17H"><div class="top"><b>H<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.91 秒・慢慢變大聲・很低沉・低音重</div><audio preload="auto" src="_sfx_lib2/417994.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/DylanTheFish/sounds/417994/" target="_blank">Freesound・DylanTheFish</a>・CC0・<span class="fn">Body fall.wav</span></div></div><div class="card" data-k="17I"><div class="top"><b>I<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">1.17 秒・慢慢變大聲・中間</div><audio preload="auto" src="_sfx_lib2/504626.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/leonelmail/sounds/504626/" target="_blank">Freesound・leonelmail</a>・CC0・<span class="fn">BODY FALL - V HVY - DIRT</span></div></div><div class="card" data-k="17J"><div class="top"><b>J<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.54 秒・起音稍慢・中間</div><audio preload="auto" src="_sfx_lib2/513694.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/kasparsj/sounds/513694/" target="_blank">Freesound・kasparsj</a>・CC0・<span class="fn">impact-stone-heavy.wav</span></div></div></div></section><h2>擂台</h2><section data-n="18"><h3><span class="no">18</span>平台被踩斜</h3><div class="tgt">目標（參考大亂鬥）：大石塊微微移動的「嘎／隆」，0.5～1.5 秒</div><div class="row"><div class="card" data-k="18A"><div class="top"><b>A</b><span class="dur"></span></div>
+<div class="why">1.21 秒・起音稍慢・偏低・低音重</div><audio preload="auto" src="_sfx_lib2/522099.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/magnuswaker/sounds/522099/" target="_blank">Freesound・magnuswaker</a>・CC0・<span class="fn">Concrete SMASH 2</span></div></div><div class="card" data-k="18B"><div class="top"><b>B</b><span class="dur"></span></div>
+<div class="why">0.85 秒・起音稍慢・偏低</div><audio preload="auto" src="_sfx_lib2/389618.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/_stubb/sounds/389618/" target="_blank">Freesound・_stubb</a>・CC0・<span class="fn">Rock Tumble 2.wav</span></div></div><div class="card" data-k="18C"><div class="top"><b>C</b><span class="dur"></span></div>
+<div class="why">0.44 秒・慢慢變大聲・中間・低音重</div><audio preload="auto" src="_sfx_lib2/347149.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/Mediaman57/sounds/347149/" target="_blank">Freesound・Mediaman57</a>・CC0・<span class="fn">Stone,Block,Drag,Wood,Grind.wav</span></div></div><div class="card" data-k="18D"><div class="top"><b>D</b><span class="dur"></span></div>
+<div class="why">0.33 秒・起音快・中間</div><audio preload="auto" src="_sfx_lib2/364711.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/alegemaate/sounds/364711/" target="_blank">Freesound・alegemaate</a>・CC0・<span class="fn">Stone dropping</span></div></div><div class="card" data-k="18E"><div class="top"><b>E</b><span class="dur"></span></div>
+<div class="why">0.62 秒・慢慢變大聲・很低沉・低音重</div><audio preload="auto" src="_sfx_lib2/232137.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/yottasounds/sounds/232137/" target="_blank">Freesound・yottasounds</a>・CC0・<span class="fn">rock falling 010.wav</span></div></div><div class="card" data-k="18F"><div class="top"><b>F<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.77 秒・起音稍慢・偏亮</div><audio preload="auto" src="_sfx_lib2/95001.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/j1987/sounds/95001/" target="_blank">Freesound・j1987</a>・CC0・<span class="fn">cinderblockmove2.wav</span></div></div><div class="card" data-k="18G"><div class="top"><b>G<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.66 秒・慢慢變大聲・偏低・低音重</div><audio preload="auto" src="_sfx_lib2/319229.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/worthahep88/sounds/319229/" target="_blank">Freesound・worthahep88</a>・CC0・<span class="fn">Single Rock hit dirt 2.wav</span></div></div><div class="card" data-k="18H"><div class="top"><b>H<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">1.03 秒・慢慢變大聲・很低沉・低音重</div><audio preload="auto" src="_sfx_lib2/558254.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/msavioti/sounds/558254/" target="_blank">Freesound・msavioti</a>・CC0・<span class="fn">Heavy Stone Push</span></div></div><div class="card" data-k="18I"><div class="top"><b>I<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.21 秒・起音快・很低沉・低音重</div><audio preload="auto" src="_sfx_lib2/197781.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/sgossner/sounds/197781/" target="_blank">Freesound・sgossner</a>・CC0・<span class="fn">Footstep on Stone 4</span></div></div><div class="card" data-k="18J"><div class="top"><b>J<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.53 秒・慢慢變大聲・中間</div><audio preload="auto" src="_sfx_lib2/669449.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/EricsSoundschmiede/sounds/669449/" target="_blank">Freesound・EricsSoundschmiede</a>・CC0・<span class="fn">SFX_stone_scrap_massive_01.wav</span></div></div></div></section><section data-n="19"><h3><span class="no">19</span>神像吃重時的石頭摩擦</h3><div class="tgt">目標（參考大亂鬥）：石頭磨石頭的長摩擦聲，1～3 秒</div><div class="row"><div class="card" data-k="19A"><div class="top"><b>A</b><span class="dur"></span></div>
+<div class="why">2.98 秒・起音稍慢・中間</div><audio preload="auto" src="_sfx_lib2/530988.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/patchytherat/sounds/530988/" target="_blank">Freesound・patchytherat</a>・CC0・<span class="fn">moving stone platform.wav</span></div></div><div class="card" data-k="19B"><div class="top"><b>B</b><span class="dur"></span></div>
+<div class="why">1.40 秒・起音稍慢・中間</div><audio preload="auto" src="_sfx_lib2/530987.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/patchytherat/sounds/530987/" target="_blank">Freesound・patchytherat</a>・CC0・<span class="fn">stone door close.wav</span></div></div><div class="card" data-k="19C"><div class="top"><b>C</b><span class="dur"></span></div>
+<div class="why">1.17 秒・慢慢變大聲・中間・低音重</div><audio preload="auto" src="_sfx_lib2/667284.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/alegemaate/sounds/667284/" target="_blank">Freesound・alegemaate</a>・CC0・<span class="fn">Stone Scrape</span></div></div><div class="card" data-k="19D"><div class="top"><b>D</b><span class="dur"></span></div>
+<div class="why">2.27 秒・慢慢變大聲・偏低・低音重</div><audio preload="auto" src="_sfx_lib2/321488.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/dslrguide/sounds/321488/" target="_blank">Freesound・dslrguide</a>・CC0・<span class="fn">Scraping Stone </span></div></div><div class="card" data-k="19E"><div class="top"><b>E</b><span class="dur"></span></div>
+<div class="why">1.16 秒・慢慢變大聲・很低沉・低音重</div><audio preload="auto" src="_sfx_lib2/159419.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/Evan%20Cruder/sounds/159419/" target="_blank">Freesound・Evan Cruder</a>・CC0・<span class="fn">120619 10 Single Rock.WAV</span></div></div><div class="card" data-k="19F"><div class="top"><b>F<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">1.25 秒・慢慢變大聲・中間・低音重</div><audio preload="auto" src="_sfx_lib2/473582.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/Nox_Sound/sounds/473582/" target="_blank">Freesound・Nox_Sound</a>・CC0・<span class="fn">Foley_Rock_Movement_Friction_Mono_01.wav</span></div></div><div class="card" data-k="19G"><div class="top"><b>G<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">1.35 秒・慢慢變大聲・偏亮・低音重</div><audio preload="auto" src="_sfx_lib2/667283.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/alegemaate/sounds/667283/" target="_blank">Freesound・alegemaate</a>・CC0・<span class="fn">Stone Scrape 2</span></div></div><div class="card" data-k="19H"><div class="top"><b>H<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.77 秒・慢慢變大聲・很低沉・低音重</div><audio preload="auto" src="_sfx_lib2/465807.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/PaceHeart/sounds/465807/" target="_blank">Freesound・PaceHeart</a>・CC0・<span class="fn">big stone door suddenly slamming shut</span></div></div><div class="card" data-k="19I"><div class="top"><b>I<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">1.05 秒・慢慢變大聲・中間</div><audio preload="auto" src="_sfx_lib2/641247.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/CaptainYulef/sounds/641247/" target="_blank">Freesound・CaptainYulef</a>・CC0・<span class="fn">grind-stone.wav</span></div></div><div class="card" data-k="19J"><div class="top"><b>J<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">0.94 秒・慢慢變大聲・中間・低音重</div><audio preload="auto" src="_sfx_lib2/568423.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/Sheyvan/sounds/568423/" target="_blank">Freesound・Sheyvan</a>・CC0・<span class="fn">Friction: Small Stone 1 (2)</span></div></div></div></section><section data-n="20" class="done"><h3><span class="no">20</span>神像塌陷跪下<span class="ok">已選好，不用再選</span></h3><div class="row"><div class="card chosen" data-k="20✓"><div class="top"><b>已選</b><span class="dur"></span></div>
+<div class="why">你在第一版選的 C：低沉爆炸轟隆</div><audio preload="auto" src="_sfx_lib/kenney_scifi__lowFrequency_explosion_000.ogg"></audio>
+<div class="btns"><button class="play">▶ 播放</button></div>
+<div class="src">Kenney Sci-fi Sounds・CC0・<span class="fn">kenney_scifi__lowFrequency_explosion_000.ogg</span></div></div></div><details><summary>想換的話，再看這 10 個</summary><div class="tgt">目標（參考大亂鬥）：石頭崩落＋低沉轟隆，1.5～4 秒</div><div class="row"><div class="card" data-k="20A"><div class="top"><b>A</b><span class="dur"></span></div>
+<div class="why">3.69 秒・起音快・中間・低音重</div><audio preload="auto" src="_sfx_lib2/567249.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/iwanPlays/sounds/567249/" target="_blank">Freesound・iwanPlays</a>・CC0・<span class="fn">Bricks/Stones/Rocks/Gravel Falling</span></div></div><div class="card" data-k="20B"><div class="top"><b>B</b><span class="dur"></span></div>
+<div class="why">1.52 秒・起音很快・中間・低音重</div><audio preload="auto" src="_sfx_lib2/158468.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/SoundCollectah/sounds/158468/" target="_blank">Freesound・SoundCollectah</a>・CC0・<span class="fn">rock falls with ambience BG sound.mp3</span></div></div><div class="card" data-k="20C"><div class="top"><b>C</b><span class="dur"></span></div>
+<div class="why">2.58 秒・慢慢變大聲・中間</div><audio preload="auto" src="_sfx_lib2/426318.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/MTJohnson/sounds/426318/" target="_blank">Freesound・MTJohnson</a>・CC0・<span class="fn">Rocks Falling.wav</span></div></div><div class="card" data-k="20D"><div class="top"><b>D</b><span class="dur"></span></div>
+<div class="why">2.88 秒・慢慢變大聲・偏亮</div><audio preload="auto" src="_sfx_lib2/385358.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/savataivanov/sounds/385358/" target="_blank">Freesound・savataivanov</a>・CC0・<span class="fn">ROCK_FALLING_ONE.wav</span></div></div><div class="card" data-k="20E"><div class="top"><b>E</b><span class="dur"></span></div>
+<div class="why">2.48 秒・慢慢變大聲・中間・低音重</div><audio preload="auto" src="_sfx_lib2/452622.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/kyles/sounds/452622/" target="_blank">Freesound・kyles</a>・CC0・<span class="fn">flashlight big chunky plastic emergency light fall on gritty concrete cellar floor and bounce and rock close nice impact.wav</span></div></div><div class="card" data-k="20F"><div class="top"><b>F<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">1.62 秒・起音很快・中間・低音重</div><audio preload="auto" src="_sfx_lib2/109360.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/SoundCollectah/sounds/109360/" target="_blank">Freesound・SoundCollectah</a>・CC0・<span class="fn">stone falls and breaks low pitch.aiff</span></div></div><div class="card" data-k="20G"><div class="top"><b>G<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">3.21 秒・起音稍慢・偏低・低音重</div><audio preload="auto" src="_sfx_lib2/703247.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/xkeril/sounds/703247/" target="_blank">Freesound・xkeril</a>・CC0・<span class="fn">Big falling debris (crash)</span></div></div><div class="card" data-k="20H"><div class="top"><b>H<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">2.91 秒・起音稍慢・中間・低音重</div><audio preload="auto" src="_sfx_lib2/703248.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/xkeril/sounds/703248/" target="_blank">Freesound・xkeril</a>・CC0・<span class="fn">Fall debris (crash)</span></div></div><div class="card" data-k="20I"><div class="top"><b>I<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">1.30 秒・起音稍慢・很低沉・低音重</div><audio preload="auto" src="_sfx_lib2/536803.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/egomassive/sounds/536803/" target="_blank">Freesound・egomassive</a>・CC0・<span class="fn">Stone.ogg</span></div></div><div class="card" data-k="20J"><div class="top"><b>J<i class=new>新</i></b><span class="dur"></span></div>
+<div class="why">2.58 秒・慢慢變大聲・偏亮</div><audio preload="auto" src="_sfx_lib2/328936.mp3"></audio>
+<div class="btns"><button class="play">▶ 播放</button><button class="pick">選這個</button></div>
+<div class="src"><a href="https://freesound.org/people/oscaraudiogeek/sounds/328936/" target="_blank">Freesound・oscaraudiogeek</a>・CC0・<span class="fn">hand brush small rocks_short</span></div></div></div></details></section>
+<div id="bar"><span>你的選擇：</span><span id="out">（還沒選）</span><button id="copy">複製</button><button id="clear">清除</button></div>
+<script>
+const DONE=[10, 12, 20], PRE='10＝17H 12A（第一版） 20C（第一版）';
+const KEY='sumo_sfx_pick_v2', sel=JSON.parse(localStorage.getItem(KEY)||'{}');
+const out=document.getElementById('out'), N=17;
+function show(){ document.querySelectorAll('.card').forEach(c=>c.classList.toggle('on', sel[c.dataset.k.slice(0,-1)]===c.dataset.k.slice(-1)));
+  const ks=Object.keys(sel).map(Number).sort((a,b)=>a-b); const kn=ks.filter(k=>!DONE.includes(k)).length; out.textContent=(ks.length?ks.map(k=>k+sel[k]).join(' ')+'（'+kn+'/'+N+'）':'（還沒選）')+'　已定：'+PRE;
+  localStorage.setItem(KEY, JSON.stringify(sel)); }
+let cur=null;
+function play(c){ const a=c.querySelector('audio'); if(cur&&cur!==a){cur.pause();cur.closest('.card').classList.remove('playing');}
+  a.currentTime=0; a.play(); cur=a; c.classList.add('playing'); a.onended=()=>c.classList.remove('playing'); }
+document.querySelectorAll('.card').forEach(c=>{ const a=c.querySelector('audio');
+  a.addEventListener('loadedmetadata',()=>{ c.querySelector('.dur').textContent=a.duration.toFixed(2)+' 秒'; });
+  a.addEventListener('error',()=>{ c.querySelector('.dur').textContent='這個瀏覽器放不了'; });
+  c.addEventListener('click',e=>{ if(e.target.closest('a'))return; const k=c.dataset.k, no=k.slice(0,-1), L=k.slice(-1); if(L==='✓'){ play(c); return; }
+    if(e.target.classList.contains('pick')){ if(sel[no]===L) delete sel[no]; else sel[no]=L; show(); return; } play(c); }); });
+document.getElementById('copy').onclick=()=>navigator.clipboard.writeText('【共用音效 第二版】'+out.textContent).then(()=>{document.getElementById('copy').textContent='已複製';setTimeout(()=>document.getElementById('copy').textContent='複製',1200);});
+document.getElementById('clear').onclick=()=>{ for(const k in sel) delete sel[k]; show(); };
+show();
+</script><script type="module" src="sfx_copybtn.js"></script>
+</body></html>
