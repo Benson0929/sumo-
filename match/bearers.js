@@ -8,6 +8,7 @@ import { P, BEAR_K, UNDER, sz, CHAR_SCALE as CS } from "../game/params.js";
 import { S } from "../game/state.js";
 import { puff } from "../fx/particles.js";
 import { debrisAtCorner } from '../fx/debris.js';
+import { emit } from '../game/events.js';   // 2026-12-16 角落塌陷發事件（audio/sfx.js 播神像塌陷聲）
 // 從 sumo.html 傳進來的東西（bindBearers(...) 一次設定）
 let FLOOR, STAGE, camera, fighters, fill, fromUV, game, platform, scene, tilt, toU, toV;
 export function bindBearers(o) { ({ FLOOR = FLOOR, STAGE = STAGE, camera = camera, fighters = fighters, fill = fill, fromUV = fromUV, game = game, platform = platform, scene = scene, tilt = tilt, toU = toU, toV = toV } = o); }
@@ -193,6 +194,7 @@ export function hurtBearers(x, z, amt) {
   }
 }
 function collapse(c) {
+  emit('collapse', { c });                        // 2026-12-16 音效：神像塌陷跪下
   STAGE.flash = P.colFlash;                       // 光板閃一下冷白光
   c.p = 100; c.down = P.collapseTime;
   // 瞬間往那一角倒：直接給平台一個很大的角速度

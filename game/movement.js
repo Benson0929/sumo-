@@ -9,6 +9,7 @@ import { ROLL_A_FROM, ROLL_A_LAG } from '../ui/tutorial.js';
 import { sinkAt } from '../match/bearers.js';
 import { ghostStep } from '../fx/koDissolve.js';
 import { ko, land, releaseLedgeVisual, respawn, startMove, stepMove, tilt, tryLedge } from './combat.js';
+import { emit } from './events.js';   // 2026-12-16 音效：翻滾
 // 從 sumo.html 傳進來的東西（bindMovement(...) 一次設定）
 let game, rhombus;
 export function bindMovement(o) { ({ game, rhombus } = o); }
@@ -78,8 +79,8 @@ export function stepFighter(f, c, dt, active) {
     if (ready && L.queue === 'jump') {   // W：從邊緣跳上來
       releaseLedgeVisual(f);
       f.ledge = null; f.ledgeCd = 0.5; f.y = Math.max(f.y, LEDGE_Y) + 0.01;
-      f.vy = P.jumpPower * 1.1; f.vx = L.nx * 2.5; f.vz = L.nz * 2.5;
-    } else if (ready) { L.climb = true; L.ct = 0; L.getup = L.queue === 'atk' ? 'atk' : L.queue === 'roll' ? 'roll' : null; }
+      f.vy = P.jumpPower * 1.1; f.vx = L.nx * 2.5; f.vz = L.nz * 2.5; emit('jump', { f, air: false });   // 從邊緣跳上來
+    } else if (ready) { L.climb = true; L.ct = 0; L.getup = L.queue === 'atk' ? 'atk' : L.queue === 'roll' ? 'roll' : null; emit('climb', { f, getup: L.getup }); }   // 2026-12-16 音效：爬上平台
     else if (L.t > 0.25 && inward < -0.5) { releaseLedgeVisual(f); f.ledge = null; f.ledgeCd = 0.6; f.vy = -1; }   // 往外按：放手（隨時可以）
     return;
   }
@@ -125,7 +126,7 @@ export function stepFighter(f, c, dt, active) {
       }
       else if (c.take('atk')) startMove(f, 'jab1');
       else if (c.take('taunt')) startMove(f, 'taunt');
-      else if (c.take('jump')) { f.vy = P.jumpPower; f.ground = false; f.y = 0.001; }
+      else if (c.take('jump')) { f.vy = P.jumpPower; f.ground = false; f.y = 0.001; emit('jump', { f, air: false }); }
       else if (c.take('roll')) {         // 翻滾閃避：往連按的方向（或正在按的方向）；都沒有就往面朝的方向
         let dx = c.rollDir ? c.rollDir.x : c.mx, dz = c.rollDir ? c.rollDir.z : c.mz, l = Math.hypot(dx, dz);
         if (l < 0.3) { dx = Math.sin(f.yaw); dz = Math.cos(f.yaw); l = 1; }
@@ -136,7 +137,7 @@ export function stepFighter(f, c, dt, active) {
       if (c.take('strong')) startMove(f, 'slam');
       else if (c.take('atk')) startMove(f, 'air');
       else if (c.take('jump')) {         // 空中再按一次跳躍鍵 = 上升技（落地或抓邊後才能再用）
-        if (!f.specUsed) { startMove(f, 'upSpec'); puff(f.x, f.y, f.z, { size: 0.3, life: 0.25, grow: 5, opacity: 0.5 }); }
+        if (!f.specUsed) { startMove(f, 'upSpec'); emit('jump', { f, air: true }); puff(f.x, f.y, f.z, { size: 0.3, life: 0.25, grow: 5, opacity: 0.5 }); }
       }
     }
   } else if (active && !stunned && !f.ground && (f.helpless || (f.move && f.move.id !== 'slam') || f.dodge)) {
@@ -153,7 +154,8 @@ export function stepFighter(f, c, dt, active) {
   // ---- 移動積分 ----
   const px = f.x, pz = f.z, py = f.y;
   if (f.roll) {                          // 翻滾：固定路徑、中段無敵
-    const r = f.roll; r.t += dt;
+    const r = f.roll; if (!r.t) emit('roll', { f });   // 翻滾第一格（三個地方開始翻滾都會經過這裡）
+    r.t += dt;
     const s = 14 * Math.max(0, 1 - r.t / 0.38);
     f.vx = r.dx * s; f.vz = r.dz * s;
     if (r.t > ROLL_A_FROM && c.take('strong')) r.strong = true;          // 翻滾途中就按了 A：記下來，翻完馬上接

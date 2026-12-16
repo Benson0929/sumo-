@@ -269,6 +269,7 @@ import { animateBearers, bearerCorner, bearers, buildBearers, collapseTilt, corn
 import { human, human2, keys, updateHuman, bindInput } from './game/input.js';
 import { TWO_P } from './game/params.js';   // 2026-12-11 雙人同機模式（?p2=1）
 import { bindRumble } from './game/rumble.js';   // 2026-12-11 手把震動
+import { bindSfx } from './audio/sfx.js';   // 2026-12-16 戰鬥音效（聽 game/events.js 的事件；?sfx=off 關）
 // 物理與戰鬥：出招、命中、擊飛、掛邊、平台傾斜、集滿演出（連打對決） → game/combat.js
 import { LEAN_H, QUAKE, STAGE, applyHit, isArmored, isInvuln, ko, land, ledgeClipTime, moveTune, processHits, quake, releaseLedgeVisual, respawn, saved, someoneHanging, startClash, startMove, stepClash, stepMove, stepStage, stepTilt, tilt, tryLedge, vigEl, bindCombat } from './game/combat.js';
 // 身體尺寸 → fighters/_common/body.js
@@ -317,6 +318,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 bindMatch({ cpu, fighters, fromUV, player, setPaused, charKeys: () => [CHAR_MODE, FOE_MODE] });
+bindSfx({ charOf: f => (f === player ? CHAR_MODE : FOE_MODE) });   // 2026-12-16 角色專屬音效（KAI 的跳、J）要知道誰是誰
 
 bindBearers({ FLOOR, camera, fill, fromUV, platform, scene, toU, toV, fighters });
 initBearers();

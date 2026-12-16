@@ -1,6 +1,7 @@
 // 2026-12-01 從 sumo.html 搬出來（內容沒改）
 // 物理與戰鬥：出招、命中、擊飛、掛邊、平台傾斜、集滿演出（連打對決）
 import { comboBreak, comboHit } from './combo.js';
+import { emit } from './events.js';   // 2026-12-16 戰鬥音效（audio/sfx.js 聽）
 import { koPillar, PILLAR_ON } from '../fx/koPillar.js';
 import { gameOverStamp, FINAL } from '../ui/gameOverBrush.js';
 import * as THREE from 'three';
@@ -107,6 +108,7 @@ function enterActive(f, c) {
   const m = f.move, d = m.def;
   m.phase = 'active'; m.pt = 0;
   slashFx(f, m.id, d, m.charge);                                     // 月牙殘影（fx/slash.js）
+  emit('swing', { f, id: m.id, charge: m.charge || 0 });            // 出手的那一刻（音效：重擊揮空聲）
   if (m.id === 'strong' && f.ground) {
     if (Math.hypot(c.mx, c.mz) > 0.3) f.yaw = Math.atan2(c.mx, c.mz);   // 不額外往前衝，保持「D 比 A 打得遠」
   }
@@ -142,7 +144,7 @@ export function stepMove(f, c, dt) {
     turnTo(f, Math.atan2(c.mx, c.mz), 10, dt);
   if (m.phase === 'startup') {
     if (m.pt >= d.startup + (m.su || 0)) {
-      if (d.chargeMax && c.strongHeld) { m.phase = 'charge'; m.pt = 0; } else enterActive(f, c);
+      if (d.chargeMax && c.strongHeld) { m.phase = 'charge'; m.pt = 0; emit('chargeStart', { f, m }); } else enterActive(f, c);   // chargeStart：音效（KAI 蓄力聲一路響到蓄滿）
     }
   } else if (m.phase === 'charge') {
     m.charge = Math.min(1, m.pt / d.chargeMax);
@@ -185,6 +187,7 @@ export const isArmored = f => f.move && f.move.id === 'strong' && f.move.phase =
 export function applyHit(a, t, d, dirx, dirz, charge) {
   comboHit(a, t);                         // 連擊計數（game/combo.js）
   const dmg = (d.dmgMax ? d.dmg + (d.dmgMax - d.dmg) * charge : d.dmg) * P.dmgScale * (a.move && a.move.def === d && a.move.dmgK || 1);   // dmgK：一段打兩拳的每拳傷害減半
+  emit('hit', { a, t, fin: d === MOVES.clashFinish, light: !!d.light, dmg, id: a.move && a.move.def === d ? a.move.id : d === MOVES.shake ? 'shake' : a.move && a.move.id === 'throwRec' ? 'throw' : null, charge: (a.move && a.move.def === d && a.move.charge) || 0 });   // 音效：輕／重命中、12 連擊最後一下
   const row = gaugeRow(t);               // 被打之前已經集滿幾欄（決定跨欄加成）
   addDamage(t, dmg);
   // 這一擊剛好把一欄集滿：不擊飛，進入連打對決（對手要在平台上才會觸發；在場外就先停在差一點集滿）
@@ -291,6 +294,7 @@ export function stepClash(dt) {
     const m = a.move; if (!m || !m.def.side || m.landed) return false;
     m.landed = true;
     k.hits++; comboHit(a, v); v.hitSeq++; v.hitKind = 'heavy'; v.hitT = 1; v.hitX = dirx * 3; v.hitZ = dirz * 3;
+    emit('comboPunch', { a, v, n: k.hits, last: k.hits >= CLASH_NEED });   // 音效：12 連擊每一拳（第 12 下由最後一擊的 hit 播）
     v.hitSide = m.def.side;                                                          // 左拳、右拳：被打的人往不同邊倒
     camImpact(dirx, dirz, 6); S.shake = Math.max(S.shake, 0.24); S.hitStop = Math.max(S.hitStop, 0.05);
     { const b = k.hits / CLASH_NEED; rumble(v, 0.5 + 0.35 * b, 0.8, 100); rumble(a, 0.3 + 0.25 * b, 0.55, 80); }   // 每一拳兩人都短震，越後面越強
@@ -308,6 +312,7 @@ export function stepClash(dt) {
     const idxOf = i => i < H.length ? i : H.length - 2 + ((i - H.length) % 2);          // 連段打完後，最後兩拳（左、右）一直循環
     const land = side => {
       k.hits++; comboHit(a, v); v.hitSeq++; v.hitKind = 'heavy'; v.hitT = 1; v.hitX = dirx * 3; v.hitZ = dirz * 3; v.hitSide = side;
+      emit('comboPunch', { a, v, n: k.hits, last: k.hits >= CLASH_NEED });
       camImpact(dirx, dirz, 8); S.shake = Math.max(S.shake, 0.3); S.hitStop = Math.max(S.hitStop, CLASH_STOP);
       hitContact(a, v, 0.62);
       const sx = -dirz * side * 0.12, sz = dirx * side * 0.12;
@@ -477,6 +482,7 @@ function parryHit(a, t, d, m, dirx, dirz) {
   a.flashAt = performance.now() / 1000;
   t.parry = null; t.parryOk = 0.4; t.lag = 0;                 // 不給無敵（無敵會讓角色閃爍，看不到彈反的姿勢）；對手被彈開後有硬直，來不及馬上再打
   S.hitStop = 0.13; S.shake = Math.max(S.shake, 0.32);
+  emit('parry', { f: t, a });   // 2026-12-16 音效：彈反成功（f＝彈的人）
   camImpact(-dirx, -dirz, PARRY_PUSH);
   impactFx(t.x - dirx * 0.5, t.y + 1.2 * CS, t.z - dirz * 0.5, -dirx, -dirz, 8, 0xbfe3ff);
   spark(t.x - dirx * 0.5, t.y + 1.2 * CS, t.z - dirz * 0.5, 10, 0xbfe3ff);
@@ -490,6 +496,7 @@ function breakShield(f) {                // 破防：彈起後暈眩
 
 export function land(f) {
   const impact = Math.min(1.5, -f.vy / 10);
+  emit('land', { f, impact, slam: !!(f.move && f.move.id === 'slam'), intro: game.state === 'intro' });   // 音效：一般落地／下墜重擊砸地
   f.y = 0; f.vy = 0; f.ground = true;
   f.airJumps = 1; f.specUsed = false; f.dodgeUsed = false; f.helpless = false; f.launched = false; f.dodge = null;
   f.landT = Math.min(1, impact);

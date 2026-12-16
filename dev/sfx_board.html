@@ -1,0 +1,774 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><title>SUMO77 音效管理</title>
+<style>
+  :root { --red: #d8261b; --line: #2a2a2a; --dim: #8a8a8a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0b0b0b; color: #f2f2f2; font: 15px/1.5 -apple-system, "PingFang TC", sans-serif; }
+  header { padding: 22px 28px 10px; }
+  h1 { font-size: 22px; margin: 0 0 4px; letter-spacing: .04em; }
+  h1 b { color: var(--red); }
+  .sub { color: var(--dim); margin: 0; }
+  .sub a { color: #f2f2f2; }
+  #sum { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; padding: 12px 28px; }
+  .card { border: 1px solid var(--line); padding: 10px 12px; }
+  .card h3 { margin: 0 0 4px; font-size: 16px; letter-spacing: .06em; }
+  .card .n { font-size: 13px; color: var(--dim); }
+  .card .n b { color: #fff; font-size: 15px; }
+  .card .n b.r { color: var(--red); }
+  .card a { color: var(--dim); font-size: 12px; margin-right: 8px; }
+  .bar { padding: 4px 28px 10px; color: var(--dim); font-size: 13px; display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+  .legend span { margin-right: 12px; }
+  .wrap { padding: 0 28px 28px; overflow-x: auto; }
+  table { border-collapse: separate; border-spacing: 0; width: 100%; min-width: 1180px; }
+  th, td { border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); vertical-align: top; padding: 8px 9px; }
+  thead th { position: sticky; top: 0; background: #111; z-index: 2; font-size: 15px; letter-spacing: .06em; text-align: left; }
+  tbody th, thead th:first-child { position: sticky; left: 0; z-index: 1; }
+  thead th:first-child { z-index: 3; }
+  tbody th { text-align: left; font-weight: 600; width: 180px; min-width: 180px; background: #0e0e0e; }
+  tbody th small { display: block; color: var(--dim); font-weight: 400; font-size: 12px; }
+  tr.grp th { background: #151515; color: var(--dim); font-size: 12px; letter-spacing: .1em; padding: 5px 9px; }
+  td { width: 18%; min-width: 200px; font-size: 13px; }
+  td.none { background: #0b0b0b; color: #555; }
+  td.common { background: #121212; }
+  td.own { background: #1a0d0c; }
+  .top { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+  .pill { font-size: 11px; padding: 1px 7px; border: 1px solid #555; color: #aaa; letter-spacing: .05em; }
+  td.own .pill { border-color: var(--red); color: #fff; background: var(--red); }
+  td.common .pill { border-color: #ddd; color: #ddd; }
+  button { font: inherit; cursor: pointer; }
+  .play { background: #fff; color: #000; border: 0; padding: 2px 10px; font-size: 13px; }
+  .play:hover { background: var(--red); color: #fff; }
+  .play.on { background: var(--red); color: #fff; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { display: flex; gap: 6px; align-items: baseline; padding: 1px 0; }
+  li .s { background: none; border: 1px solid #444; color: #ccc; font-size: 11px; padding: 0 5px; line-height: 16px; }
+  li .s:hover { border-color: var(--red); color: #fff; }
+  li.mine .lab { color: #fff; }
+  li.mine .lab::before { content: '● '; color: var(--red); }
+  li .v { color: var(--dim); font-size: 11px; white-space: nowrap; }
+  .note { color: #555; font-size: 12px; }
+  h2 { padding: 6px 28px 0; font-size: 18px; letter-spacing: .04em; }
+  #files { padding: 0 28px 40px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .file { border: 1px solid var(--line); padding: 8px 10px; display: flex; gap: 10px; align-items: baseline; }
+  .file .u { color: var(--dim); font-size: 12px; }
+  .file .nm { color: #666; font-size: 11px; }
+  .file.unused { opacity: .55; }
+  body.missing tr.hasown { display: none; }
+  #paste, #mine { margin: 6px 28px 14px; border: 1px solid var(--red); padding: 4px 16px 14px; }
+  #mine { border-color: var(--line); }
+  #paste h2, #mine h2 { padding: 8px 0 0; margin: 0 0 4px; }
+  #paste .sub, #mine .sub { font-size: 13px; }
+  .prow { display: flex; gap: 12px; align-items: stretch; margin-top: 8px; flex-wrap: wrap; }
+  textarea { flex: 1; min-width: 320px; min-height: 64px; background: #000; color: #fff; border: 1px solid #444; font: 13px/1.5 ui-monospace, monospace; padding: 8px; }
+  .pctl { display: flex; flex-direction: column; gap: 8px; justify-content: center; font-size: 13px; color: var(--dim); }
+  select { background: #000; color: #fff; border: 1px solid #444; font: inherit; font-size: 12px; padding: 2px 4px; }
+  .big { padding: 6px 18px; font-size: 14px; }
+  table.pv { min-width: 0; margin-top: 10px; }
+  table.pv td, table.pv th { width: auto; min-width: 0; font-size: 13px; position: static; background: none; }
+  table.pv th { color: var(--dim); font-weight: 400; }
+  .bad { color: var(--red); font-size: 12px; }
+  #pmsg { margin-top: 8px; font-size: 14px; }
+  #pmsg.ok { color: #fff; } #pmsg.ok::before { content: '✓ '; color: var(--red); }
+  .del { background: none; border: 1px solid #444; color: #aaa; font-size: 12px; padding: 1px 8px; }
+  .del:hover { border-color: var(--red); color: #fff; }
+  .mi { border-top: 1px solid var(--line); padding: 10px 0 8px; }
+  .mi .hd { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 14px; }
+  .mi .hd b { font-weight: 600; } .mi .hd .who { color: var(--dim); font-size: 13px; }
+  .mi .sl { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 4px 18px; margin-top: 8px; }
+  .mi .sl label { display: grid; grid-template-columns: 58px 1fr 58px; align-items: center; gap: 6px; font-size: 12px; color: var(--dim); }
+  .mi .sl output { color: #fff; text-align: right; font-variant-numeric: tabular-nums; }
+  input[type=range] { accent-color: var(--red); width: 100%; }
+  .mi.rep .sl .onlyadd { opacity: 1; }
+  .hint2 { color: var(--dim); font-size: 12px; }
+  li .lab { cursor: pointer; border-bottom: 1px dotted #555; }
+  li .lab:hover { color: #fff; border-bottom-color: var(--red); }
+  li.open .lab { color: #fff; border-bottom-color: var(--red); }
+  li.tuned .v::after { content: ' 已調'; color: var(--red); }
+  td .top { flex-wrap: wrap; row-gap: 4px; } td .top button, td .top .pill { white-space: nowrap; }
+  button.csave { margin-left: auto; background: var(--red); color: #fff; border: 1px solid var(--red); font-weight: 600; font-size: 13px; padding: 2px 12px; cursor: pointer; }
+  button.csave.flash { background: #fff; color: #000; border-color: #fff; }
+  button.pst { margin-left: 6px; background: #000; color: #fff; border: 1px solid var(--red); font-size: 12px; padding: 1px 9px; cursor: pointer; }
+  button.pst:hover, button.pst.on { background: var(--red); }
+  .pf { border: 1px solid var(--red); background: #000; padding: 7px 8px; margin: 5px 0 6px; font-size: 12px; display: grid; gap: 5px; }
+  .pf label { display: grid; grid-template-columns: 34px 1fr; gap: 5px; align-items: center; color: var(--dim); }
+  .pf select { width: 100%; font-size: 12px; }
+  .pf .btnrow { display: flex; gap: 6px; flex-wrap: wrap; }
+  .pf .note { color: var(--dim); font-size: 11px; }
+  #histBox { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 12px; color: var(--dim); margin: 8px 0; }
+  #histBox select { font-size: 12px; }
+  #clipBar { position: sticky; top: 0; z-index: 40; background: #000; border: 1px solid var(--red); padding: 7px 10px; margin: 8px 0; display: none; gap: 10px; align-items: center; font-size: 13px; flex-wrap: wrap; }
+  #clipBar.on { display: flex; }
+  #clipBar b { color: #fff; }
+  /* 每一行：▶｜名稱（下一行數值）｜儲存；名稱不要被擠成一個字一行 */
+  li[data-tk] { display: grid; grid-template-columns: auto 1fr auto; column-gap: 6px; row-gap: 1px; align-items: start; padding: 3px 0; }
+  li[data-tk] > .s { grid-column: 1; grid-row: 1 / span 2; }
+  li[data-tk] > .lab { grid-column: 2; justify-self: start; line-height: 1.3; }
+  li[data-tk] > .v { grid-column: 2; white-space: normal; line-height: 1.3; }
+  li[data-tk] > .sv { grid-column: 3; grid-row: 1 / span 2; }
+  li .sv { font-size: 11px; line-height: 16px; padding: 0 7px; background: var(--red); color: #fff; border: 1px solid var(--red); font-weight: 600; cursor: pointer; white-space: nowrap; }
+  li .sv:disabled { background: transparent; color: #666; border-color: #333; font-weight: 400; cursor: default; }
+  .mi.dirty .hd b::after { white-space: nowrap; content: ' 未儲存'; color: #fff; background: var(--red); padding: 0 4px; margin-left: 4px; font-size: 11px; }
+  button.save { background: var(--red); color: #fff; border: 1px solid var(--red); font-weight: 600; cursor: pointer; padding: 2px 10px; }
+  button.save:disabled { background: transparent; color: var(--dim); border-color: #444; font-weight: 400; cursor: default; }
+  #draftBar { position: fixed; right: 14px; bottom: 14px; z-index: 50; background: #000; border: 1px solid var(--red); padding: 8px 10px; display: none; gap: 8px; align-items: center; font-size: 13px; }
+  #draftBar.on { display: flex; }
+  li.tp { display: block; border: 1px solid var(--red); padding: 6px 7px; margin: 3px 0 6px; background: #000; }
+  li.tp label { display: grid; grid-template-columns: 52px 1fr 54px; gap: 4px; align-items: center; font-size: 11px; color: var(--dim); }
+  li.tp output { color: #fff; text-align: right; font-size: 11px; }
+  li.tp .row2 { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 5px; font-size: 11px; color: var(--dim); }
+  li.tp .row2 label { display: flex; gap: 4px; }
+  /* 2026-12-16 每隻角色每一招的影片（遊戲逐格錄的）：按 ▶ 播＝影片跟聲音一起，聲音照遊戲裡出現的時間 */
+  th .pt { display: block; width: 64px; height: 64px; object-fit: cover; margin-bottom: 4px; border: 1px solid var(--line); }
+  .vid { position: relative; margin: 2px 0 6px; background: #000; aspect-ratio: 4 / 3; cursor: pointer; }
+  .vid video { width: 100%; height: 100%; display: block; object-fit: cover; }
+  .vid .vt { position: absolute; left: 6px; bottom: 5px; font-size: 11px; color: #fff; background: rgba(0,0,0,.6); padding: 0 5px; }
+  body.novid .vid, body.novid th .pt { display: none; }
+  body:has(#clipBar.on) thead th { top: 44px; }   /* 「已複製」那一條也黏在上面：表頭往下讓 */
+  /* 2026-12-16 線上版：大家都可以聽，只有作者能改（body.ro＝唯讀）；挑選頁那些只在這台電腦（body.online 藏起來） */
+  #modeNote { margin: 8px 0 0; font-size: 13px; color: var(--dim); }
+  #modeNote b { color: #fff; }
+  #modeNote button { margin-left: 8px; }
+  body.online .localonly, body.online #clipBar, body.online .card a { display: none !important; }
+  body.ro .csave, body.ro .pst, body.ro #histBox, body.ro #draftBar, body.ro #copyMine, body.ro [data-tall], body.ro [data-tcopy], body.ro [data-tpaste], body.ro [data-treset], body.ro [data-tundo], body.ro [data-msave], body.ro [data-mdel], body.ro #mine .del { display: none !important; }
+  body.ro input[type=range], body.ro select, body.ro input[type=checkbox] { pointer-events: none; opacity: .45; }
+</style></head><body>
+<header>
+  <h1>SUMO77 <b>音效管理</b></h1>
+  <p class="sub">五隻角色 × 每個技能：有沒有接好音效、用哪個聲音、按 ▶ 直接聽（跟遊戲裡同樣的音量和疊法）。這頁是直接問遊戲的音效程式，遊戲改了這頁就跟著變，不用另外更新。<br>
+  第一次按 ▶ 之前先點一下頁面。<span class="localonly">挑選頁：<a href="sfx_pick2.html">共用</a>　<a href="sfx_kai.html">KAI 1</a>　<a href="sfx_kai2.html">KAI 2</a>　<a href="sfx_kai3.html">KAI 3（打中）</a>　<a href="sfx_azra.html">AZRA</a>　<a href="vox_pick.html">配音</a></span></p>
+  <p id="modeNote"></p>
+</header>
+<section id="paste" class="localonly">
+  <h2>貼上挑選結果 → 按儲存就用進遊戲</h2>
+  <p class="sub">在挑選頁按「複製」，貼在下面（好幾頁可以一起貼，一頁一行）→ 按「讀取」→ 看一下每個聲音給誰、用在哪、要疊上去還是取代 → 按「儲存」。<br>
+  存好之後，這台電腦用 localhost 打開的遊戲就會用這些聲音（已經開著的遊戲分頁也會自動換上，不用重新整理）。線上版不受影響，要上線時按下面「複製設定給 Claude」貼給我。</p>
+  <div class="prow"><textarea id="pasteBox" placeholder="例如：【KAI 挑選 3】61→J 打中（輕）　88→突進打中（2 個）"></textarea>
+    <div class="pctl"><label>這是哪一頁 <select id="pagePick"></select></label><button id="parseBtn" class="play big">讀取</button></div></div>
+  <div id="preview"></div>
+  <div id="pmsg"></div>
+</section>
+<section id="mine">
+  <h2>你自己配的聲音</h2>
+  <p class="sub">存在這台電腦的瀏覽器。滑桿放開會自動播一次「疊起來」的樣子（跟遊戲裡一樣：原本的聲音＋你配的），但還沒存：調好按紅色「儲存」才確定、遊戲才用；「不存，還原」回到存好的樣子。表格裡每個聲音點名稱打開的滑桿也一樣。<br>
+  <b>音量</b>：這一層多大聲　<b>延後</b>：晚一點才出來（疊在原本的聲音後面）　<b>剪掉開頭</b>：跳過前面醞釀的部分，讓它早一點「打到」　<b>長度</b>：只播前面幾秒（最右邊＝整段）　<b>音高</b>：越右越高越短</p>
+  <div id="mineList"></div>
+  <p><button id="copyMine" class="del">複製設定給 Claude（要上線時貼給我）</button></p>
+</section>
+<section id="sum"></section>
+<div class="bar">
+  <span class="legend"><span class="pill" style="background:var(--red);border-color:var(--red);color:#fff">專屬</span> 這隻角色自己的聲音　<span class="pill" style="border-color:#ddd;color:#ddd">共用</span> 只有大家共用的聲音　<span class="pill">沒聲音</span></span>
+  <label><input type="checkbox" id="missing"> 只看還沒有專屬聲音的技能</label>
+  <label><input type="checkbox" id="showVid" checked> 顯示動作影片</label>
+  <span id="state"></span>
+</div>
+<div class="wrap"><table id="tb"></table></div>
+<h2>全部聲音檔</h2>
+<div id="files"></div>
+<script type="module">
+import { emit } from '../game/events.js';
+import { bindSfx, probe, probeSlots, LABEL, SLOTS, userItems, saveUser, userLoaded, userTune, preview, savedUser, draftUser, USER_KEY, ALT, localSaved, bakedUser } from '../audio/sfx.js';
+
+const CHARS = [
+  { id: 'fighter1', name: 'BULK', links: [] },
+  { id: 'fighter2', name: 'RYZEN', links: [] },
+  { id: 'fighter3', name: 'KAI', links: [['sfx_kai.html', '挑選 1'], ['sfx_kai2.html', '挑選 2'], ['sfx_kai3.html', '挑選 3']] },
+  { id: 'fighter4', name: 'CORVUS', links: [] },
+  { id: 'fighter5', name: 'AZRA', links: [['sfx_azra.html', '挑選']] },
+];
+const FT = {}; for (const c of CHARS) FT[c.id] = { mode: c.id, move: null };
+const BASE = { mode: null, move: null };     // 沒有專屬聲音的角色＝共用的聲音
+const FOE = { mode: '__foe', move: null };   // 被打的人
+bindSfx({ charOf: f => f.mode });
+// 2026-12-16 使用者：「上 GitHub 放在遊戲裡，但只有我可以更改」
+//   這台電腦（localhost）＝作者；線上版預設唯讀（可以聽、不能改），作者用解鎖連結（#owner=…，只給作者）打開才能調
+//   真正的設定在 GitHub 上的 audio/sfx_settings.js：線上調的只存在那個瀏覽器，要讓大家聽到得放上 GitHub（只有作者的帳號能放）
+const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+const OWNER_H = '2de03ad68eeb8f25235e279324b0dd1afa6371faa83664bb2243fa443c5d3e58', OWNER_K = 'sumo_sfx_owner_v1';
+async function sha(t) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); }
+const hk = (location.hash.match(/owner=([\w-]+)/) || [])[1];
+if (hk && crypto.subtle && await sha(hk) === OWNER_H) { localStorage.setItem(OWNER_K, hk); history.replaceState(null, '', location.pathname + location.search); }
+const OWNER = LOCAL || !!(crypto.subtle && localStorage.getItem(OWNER_K) && await sha(localStorage.getItem(OWNER_K)) === OWNER_H);
+document.body.classList.toggle('online', !LOCAL); document.body.classList.toggle('ro', !OWNER);
+// 這台電腦：每次存檔（和打開這頁）都把設定送一份給 Claude 的收檔程式（只在這台電腦，沒開就算了）→ 不用再手動複製貼上
+function syncOut() {
+  if (!LOCAL || localStorage.getItem('sumo_sfx_nosync')) return;   // nosync：Claude 測試用的瀏覽器（不要把測試資料當成使用者的設定）
+  for (const [k, n] of [[USER_KEY, 'sfx_user_settings.json'], ['sumo_sfx_user_hist_v2', 'sfx_user_hist.json']]) { const b = localStorage.getItem(k); if (b) fetch('http://127.0.0.1:8790/' + n, { method: 'POST', body: b }).catch(() => {}); }
+}
+function drawMode() {
+  const e = document.getElementById('modeNote'), diff = localSaved() && !sameSt(savedUser(), bakedUser());
+  const back = diff ? `<button class="del" data-baked>改回 GitHub 上的設定</button>` : '';
+  e.innerHTML = !OWNER ? '<b>唯讀</b>：這是 SUMO77 遊戲現在用的音效，可以按 ▶ 聽，不能改（只有作者能改）。'
+    : LOCAL ? `${diff ? '<b>這台電腦的設定跟 GitHub 上的不一樣</b>（存了還沒上線）。' : '這台電腦的設定＝GitHub 上的。'}${back}`
+    : `<b>作者模式</b>：在這裡存的只會用在這個瀏覽器的遊戲；要讓大家都聽到，按下面「複製設定給 Claude」貼給 Claude 放上 GitHub。${back}`;
+}
+document.getElementById('modeNote').addEventListener('click', async e => {
+  if (!e.target.closest('[data-baked]')) return;
+  if (!confirm('改回 GitHub 上的設定？\n現在這台電腦的設定會先留一份在儲存紀錄裡，之後還找得回來。')) return;
+  pushHist(savedUser(), '改回 GitHub 前'); localStorage.removeItem(USER_KEY);
+  for (const k of Object.keys(DRAFT)) delete DRAFT[k];
+  await syncDraft(); render(); renderMine(); drawHist(); drawMode(); syncOut();
+});
+
+// 每個技能在遊戲裡會送出的事件（[延遲毫秒, 事件, 內容]；'charge' = 按住 L 蓄力這段時間）
+const hitL = (f, dmg, id) => ['hit', { a: f, t: FOE, fin: false, light: true, dmg, id }];
+const hitH = (f, dmg, id, charge = 0) => ['hit', { a: f, t: FOE, fin: false, light: false, dmg, id, charge }];
+const ROWS = [
+  { grp: '普攻' },
+  { name: 'J 第一下', key: '按 J，打中', ev: f => [[0, 'swing', { f, id: 'jab1', charge: 0 }], [40, ...hitL(f, 4, 'jab1')]] },
+  { name: 'J 第二下', key: '連按 J，打中', ev: f => [[0, 'swing', { f, id: 'jab2', charge: 0 }], [40, ...hitL(f, 4, 'jab2')]] },
+  { name: 'J 第三下', key: '連按 J，打中', ev: f => [[0, 'swing', { f, id: 'jab3', charge: 0 }], [40, ...hitL(f, 7, 'jab3')]] },
+  { name: 'J 揮空', key: '按 J 沒打到', ev: f => [[0, 'swing', { f, id: 'jab1', charge: 0 }]] },
+  { name: '空中 J（迴旋踢）', key: '跳起來按 J，打中', ev: f => [[0, 'swing', { f, id: 'air', charge: 0 }], [60, ...hitL(f, 7, 'air')]] },
+  { name: '突進', key: '同方向快按兩下＋J', ev: f => [[0, 'swing', { f, id: 'dash', charge: 0 }], [60, ...hitL(f, 6, 'dash')]] },
+  { grp: '12 連擊' },
+  { name: '12 連擊前 11 下', key: '對拳時狂按（每一拳）', ev: f => [[0, 'comboPunch', { a: f, v: FOE, n: 3, last: false }], [160, 'comboPunch', { a: f, v: FOE, n: 4, last: false }], [160, 'comboPunch', { a: f, v: FOE, n: 5, last: false }]] },
+  { name: '12 連擊最後一下', key: '第 12 下把人打飛', ev: f => [[0, 'hit', { a: f, t: FOE, fin: true, light: false, dmg: 0, id: 'clashFinish' }]] },
+  { grp: '重擊 L' },
+  { name: 'L 點一下', key: '按 L 馬上放，打中', ev: f => [[0, 'swing', { f, id: 'strong', charge: 0 }], [50, ...hitH(f, 11, 'strong')]] },
+  { name: 'L 按住蓄力', key: '按住 L 到蓄滿（1.75 秒）再打出去', ev: f => [[0, 'charge', 1750], [0, 'swing', { f, id: 'strong', charge: 1 }], [50, ...hitH(f, 17, 'strong', 1)]] },
+  { name: '跳＋L 下墜重擊', key: '空中按 L，砸地打中', ev: f => [[0, 'swing', { f, id: 'slam', charge: 0 }], [380, 'land', { f, impact: 1, slam: true, intro: false }], [0, ...hitH(f, 12, 'slam')]] },
+  { grp: '移動' },
+  { name: '跳', key: '空白鍵', ev: f => [[0, 'jump', { f, air: false }]] },
+  { name: '空中再跳（上升技）', key: '空中再按空白鍵（打中）', ev: f => [[0, 'jump', { f, air: true }], [0, 'swing', { f, id: 'upSpec', charge: 0 }], [80, ...hitL(f, 6, 'upSpec')]] },
+  { name: '一般落地', key: '跳完落地', ev: f => [[0, 'land', { f, impact: 1, slam: false, intro: false }]] },
+  { name: '開場從天而降', key: '比賽開始落到擂台', ev: f => [[0, 'land', { f, impact: 1, slam: false, intro: true }]] },
+  { name: '翻滾', key: 'K', ev: f => [[0, 'roll', { f }]] },
+  { name: '爬上平台', key: '掛邊後爬上來', ev: f => [[0, 'climb', { f }]] },
+  { grp: '其他招式' },
+  { name: '抓投', key: '抓住後丟出去', ev: f => [[0, 'swing', { f, id: 'grab', charge: 0 }], [300, ...hitH(f, 8, 'throw')]] },
+  { name: '爬上來反擊', key: '從邊緣爬上來同時出一擊', ev: f => [[0, 'swing', { f, id: 'getupAtk', charge: 0 }], [50, ...hitL(f, 7, 'getupAtk')]] },
+  { name: '下墜重擊震飛掛邊的人', key: '對手被震飛', ev: f => [[0, ...hitH(f, 15, 'shake')]] },
+  { name: '彈反成功', key: 'I，抓準被打到的瞬間', ev: f => [[0, 'parry', { f, a: FOE }]] },
+  { name: '嘲諷', key: 'P', ev: f => [[0, 'swing', { f, id: 'taunt', charge: 0 }]] },
+  { name: '刀光', key: '每次出招（月牙殘影）；只列「刀光」用途的聲音', ev: f => [[0, 'swing', { f, id: 'jab1', charge: 0 }]], only: 'slash' },
+];
+const SCENE = [{ name: '神像塌陷跪下', ev: () => [[0, 'collapse', { c: {} }]] }];
+
+// 只查不播：算出這隻角色做這個技能會播哪些聲音
+const dry = (f, ev, only) => !ev ? [] : probe(() => {
+  for (const [, n, d] of ev(f)) { if (n === 'charge') emit('chargeStart', { f, m: { phase: 'charge', charge: 0 } }); else emit(n, d); }
+}).filter(x => !only || x.slot === only).filter((x, i, a) => a.findIndex(y => y.n === x.n && y.slot === x.slot && y.mv === x.mv) === i);   // 同一個聲音、同一個用途、同一招只列一次（12 連擊示範打三拳）
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const state = () => window.__sfx ? window.__sfx() : { state: 'none', loaded: [] };
+async function ready() { for (let i = 0; i < 20 && state().state !== 'running'; i++) await sleep(50); }
+// 真的播：照遊戲的順序送事件（蓄力那段會真的等 1.75 秒，蓄力進度一路往上）
+async function run(f, ev, btn) {
+  await ready(); if (btn) btn.classList.add('on');
+  for (const [ms, n, d] of ev(f)) {
+    await sleep(ms);
+    if (n === 'charge') {
+      const m = { phase: 'charge', charge: 0 }; f.move = m; emit('chargeStart', { f, m });
+      const t0 = performance.now();
+      while (performance.now() - t0 < d) { m.charge = Math.min(1, (performance.now() - t0) / d); await sleep(30); }
+      m.phase = 'active'; f.move = null;
+    } else emit(n, d);
+  }
+  setTimeout(() => btn && btn.classList.remove('on'), 400);
+}
+async function one(n) { await ready(); window.__sfx(n); }
+// ===== 2026-12-16 使用者：「每個角色每個動作預覽動畫在音效頁面裡」=====
+//   assets/sfxclips/：遊戲逐格錄的影片（dev/_sfxclips.js）＋錄的時候這招送出音效事件的時間（毫秒）
+//   按 ▶ 播：影片從頭播，聲音照影片的時間送（跟遊戲裡同一個時間點），只送這一列會用到的事件（例如「跳」不送落地）
+const VDIR = '../assets/sfxclips/';
+let VIDX = {};
+const ROWCLIP = { '一般落地': 'jump', '刀光': 'j1' };   // 沒有自己影片的列借別的（只送這一列的事件）
+function clipOf(r, cid) { const cl = VIDX[cid] && VIDX[cid].clips; if (!cl || !r || !r.name) return null; return Object.values(cl).find(x => x.row === r.name) || (ROWCLIP[r.name] && cl[ROWCLIP[r.name]]) || null; }
+function vidHtml(ri, r, c) { const cl = clipOf(r, c.id); return cl ? `<div class="vid" data-v="${ri}|${c.id}" title="按一下：播影片＋聲音"><video src="${VDIR}${cl.mp4}" poster="${VDIR}${cl.poster}" preload="none" muted playsinline></video><span class="vt">▶ ${cl.dur.toFixed(1)} 秒</span></div>` : ''; }
+function playRow(ri, cid, btn) {
+  const r = ROWS[+ri], v = document.querySelector(`.vid[data-v="${ri}|${cid}"] video`), cl = clipOf(r, cid);
+  if (v && cl && document.getElementById('showVid').checked) return runVid(FT[cid], r, cl, v, btn);
+  return run(FT[cid], r.ev, btn);
+}
+async function runVid(f, r, cl, v, btn) {
+  await ready(); if (btn) btn.classList.add('on');
+  const names = new Set(r.ev(f).map(([, n]) => n === 'charge' ? 'chargeStart' : n)), evs = cl.ev.filter(e => names.has(e.n));
+  const tok = v._tok = {}; let i = 0, m = null;
+  const fire = e => {
+    if (e.n === 'chargeStart') { m = { phase: 'charge', charge: 0, t0: e.t }; f.move = m; emit('chargeStart', { f, m }); return; }
+    if (m && e.n === 'swing') { m.phase = 'active'; f.move = null; m = null; }
+    if (e.n === 'swing') emit('swing', { f, id: e.id, charge: e.charge || 0 });
+    else if (e.n === 'hit') emit('hit', { a: f, t: FOE, fin: !!e.fin, light: !!e.light, dmg: e.dmg ?? 5, id: e.id ?? null, charge: e.charge || 0 });
+    else if (e.n === 'comboPunch') emit('comboPunch', { a: f, v: FOE, n: e.k, last: !!e.last });
+    else if (e.n === 'land') emit('land', { f, impact: e.impact ?? 1, slam: !!e.slam, intro: !!e.intro });
+    else if (e.n === 'jump') emit('jump', { f, air: !!e.air });
+    else if (e.n === 'parry') emit('parry', { f, a: FOE });
+    else emit(e.n, { f });
+  };
+  v.pause(); v.currentTime = 0; let ok = true; try { await v.play(); } catch (er) { ok = false; }
+  if (!ok) { if (btn) btn.classList.remove('on'); return run(f, r.ev, btn); }   // 影片放不出來：只放聲音
+  const T0 = performance.now(), lim = cl.dur * 1000 + 4000;
+  await new Promise(done => {
+    const tick = () => {
+      if (v._tok !== tok || performance.now() - T0 > lim) { if (m) { m.phase = 'active'; f.move = null; } return done(); }   // 又按了一次（這一輪停）／卡住
+      const t = v.currentTime * 1000;
+      while (i < evs.length && evs[i].t <= t + 8) fire(evs[i++]);
+      if (m) m.charge = Math.min(1, (t - m.t0) / 1750);
+      if (v.ended || (v.paused && v.currentTime > 0)) { while (i < evs.length) fire(evs[i++]); if (m) { m.phase = 'active'; f.move = null; } return done(); }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+  setTimeout(() => btn && btn.classList.remove('on'), 300);
+}
+
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const lab = n => LABEL[n] || n;
+// ===== 2026-12-16 使用者：「為什麼沒滑桿」→ 表格裡每個聲音點名稱就打開五條滑桿 =====
+// 2026-12-16 使用者：「我剛剛調我的 J 第三下後按下儲存，結果 J 第二下的也被覆蓋了」→ 每一格（角色 × 招）各存各的：
+//   TUNE['角色|招|用途|聲音']（勾「這一招五隻角色都用」→ 角色 '*'）；舊的 TUNE['角色|用途|聲音'] 只當沒調過的招的預設，不再寫入
+//   自己配的聲音也一樣存在 TUNE（這一格有自己的數值就整組用它）；下面「你自己配的聲音」清單改的是那一筆的基本設定
+let OPEN = null;   // 打開的是哪一個：'列|角色|用途|招|聲音'
+const TSL = [   // [欄位, 名稱, 最小, 最大, 一格, 預設, 顯示]（跟下面「你自己配的聲音」一樣）
+  ['vol', '音量', 0, 2, 0.05, 1, v => Math.round(v * 100) + '%'],
+  ['delay', '延後', 0, 300, 5, 0, v => v ? v + 'ms' : '不延後'],
+  ['trim', '剪開頭', 0, 500, 5, 0, v => v ? v + 'ms' : '不剪'],
+  ['len', '長度', 50, 3000, 50, 3000, v => v >= 3000 ? '整段' : (v / 1000).toFixed(2) + '秒'],
+  ['pitch', '音高', 0.5, 2, 0.01, 1, v => '×' + (+v).toFixed(2)],
+];
+const isU = n => n.startsWith('u:');
+const mvOf = (sl, mv) => sl === 'slash' ? '' : (mv || '');   // 刀光每一招共用
+const MVNAME = { jab1: 'J 第一下', jab2: 'J 第二下', jab3: 'J 第三下', air: '空中 J', dash: '突進', strong: 'L 點一下', strongC: 'L 蓄力', slam: '跳＋L', combo: '12 連擊前 11 下', fin: '12 連擊最後一下',
+  jump: '跳', jump2: '空中再跳', land: '一般落地', intro: '開場從天而降', roll: '翻滾', climb: '爬上平台', parry: '彈反成功', grab: '抓投', throw: '抓投', getupAtk: '爬上來反擊', shake: '震飛', taunt: '嘲諷', upSpec: '上升技', collapse: '神像塌陷' };
+// 這一格用的是哪一筆「自己配的聲音」（跟遊戲 itemsFor 一樣的挑法）
+function itemOf(items, ch, sl, mv, n) { const src = n.slice(2), ok = x => x.src === src && x.slot === sl && (!x.mv || x.mv === mv); return items.find(x => ok(x) && x.ch === ch) || items.find(x => ok(x) && x.ch === '*') || null; }
+// 這一格現在的數值（跟遊戲 audio/sfx.js 的 tuneOf／uTuneOf 一模一樣的查法）→ [數值, 從哪來：own 這隻角色這一招／old 以前共用的／all 全部角色這一招／item 那一筆的基本設定／none]
+function tKeysB(ch, m, sl, n) {
+  const s2 = ALT[sl], r = [];
+  for (const c of ch && ch !== '*' ? [ch, '*'] : ['*']) { const who = c === '*' && ch !== '*' ? 'all' : 'own';
+    r.push([`${c}|${m}|${sl}|${n}`, who]); if (s2) r.push([`${c}|${m}|${s2}|${n}`, who]); if (!isU(n)) r.push([`${c}|${sl}|${n}`, 'old']); }
+  return r;
+}
+function effOf(tune, items, ch, mv, sl, n) {
+  const m = mvOf(sl, mv);
+  for (const [k, who] of tKeysB(ch, m, sl, n)) if (tune[k]) return [tune[k], who];
+  if (isU(n)) return [itemOf(items, ch, sl, m, n) || {}, 'item'];
+  return [{}, 'none'];
+}
+// 比對兩份設定是不是一樣（不管 key 的順序、預設值有沒有寫出來）
+const DEFV = { vol: 1, delay: 0, trim: 0, len: 0, pitch: 1 };
+function canon(v) { if (Array.isArray(v)) return '[' + v.map(canon).join(',') + ']'; if (v && typeof v === 'object') return '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}'; return JSON.stringify(v); }
+const normSt = st => ({ items: (st.items || []).map(x => { const o = {}; for (const k of Object.keys(x)) if (!(k in DEFV && (x[k] == null || x[k] === DEFV[k]))) o[k] = x[k]; return o; }), tune: st.tune || {} });
+const sameSt = (a, b) => canon(normSt(a)) === canon(normSt(b));
+let SHARE = {};   // 草稿 key → 用到它的技能（同一組數值出現在好幾格時，面板上要講清楚）
+const tkOf = (ri, ch, x) => `${ri}|${ch}|${x.slot || ''}|${mvOf(x.slot, x.mv)}|${x.n}`;
+function tkParts(tk) { const [ri, ch, sl, mv, ...rest] = tk.split('|'); return { ri, ch, sl, mv, n: rest.join('|') }; }
+const tuned = (ch, x) => !!x.slot && Object.keys(cleanVals(effOf(userTune(), userItems(), ch, x.mv, x.slot, x.n)[0])).length > 0;
+function rowName(ri) { return ri === 's0' ? SCENE[0].name : ROWS[+ri].name; }
+function liTune(ri, ch, x, html) {
+  const tk = tkOf(ri, ch, x); if (OPEN !== tk) return html;
+  if (!x.slot) return html + '<li class="tp"><span class="note">這個聲音沒有用途資料，不能調</span></li>';
+  const [v, from] = effOf(userTune(), userItems(), ch, x.mv, x.slot, x.n), all = from === 'all' || (from === 'own' && !!v.all);
+  const val = (k, d) => k === 'len' ? (v.len || 3000) : (v[k] ?? d), dirty = !!DRAFT[dkey(ch, x.mv, x.slot, x.n)];
+  const where = x.slot === 'slash' ? '刀光（每一招共用）' : `${ch === '*' ? '五隻角色' : chName(ch)}・${rowName(ri)}`;
+  return html.replace('<li class="', '<li class="open ') + `<li class="tp" data-tk="${esc(tk)}">` +
+    TSL.map(([k, name, mn, mx, st, d, fmt]) => `<label>${name}<input type="range" data-k="${k}" min="${mn}" max="${mx}" step="${st}" value="${val(k, d)}"><output>${fmt(val(k, d))}</output></label>`).join('') +
+    `<div class="row2">${ch === '*' ? '' : `<label title="其他角色這一招沒有自己調過的，也用這組；自己調過的不受影響"><input type="checkbox" data-all ${all ? 'checked' : ''}>其他角色沒調過的也用這組</label>`}
+      <button class="play" data-tdemo>▶ 疊起來聽</button><button class="del" data-treset>歸零</button>
+      ${dirty ? '<button class="del" data-tundo>不存，還原</button>' : ''}</div>
+    <div class="row2">${(() => { const sh = [...(SHARE[dkey(ch, x.mv, x.slot, x.n)] || [])].filter(nm => nm !== rowName(ri)); return sh.length ? `<b style="color:#fff">注意：這組數值跟「${esc(sh.join('、'))}」是同一組</b>（遊戲裡是同一個時機${x.slot === 'slash' ? '：刀光每一招共用' : '：出拳那一下還不知道會不會打中'}），改了會一起變。` : `只改「${esc(where)}」這一格，不會動到別的招。`; })()}調好按這一格上面的紅色「儲存」。${from === 'old' ? '（現在顯示的是以前共用的數值，存了之後這一格就有自己的）' : from === 'all' ? '（現在用的是「全部角色」的數值）' : ''}</div>
+    <div class="row2"><button class="del" data-tcopy>複製數值</button>${COPYBUF ? `<button class="del" data-tpaste title="把複製的數值貼到這裡">貼上（${esc(COPYBUF.from)}）</button>` : ''}<button class="del" data-tall title="表格裡每一格有這個聲音的地方都改成這組數值（會直接存）">表格裡每個「${esc(lab(x.n).replace('（共用）', ''))}」都用這組</button></div></li>`;
+}
+function tDemo(tk, btn) { const { ri, ch } = tkParts(tk); if (ri === 's0') run(BASE, SCENE[0].ev, btn); else if (ch === '*') run(BASE, ROWS[+ri].ev, btn); else playRow(ri, ch, btn); }
+// 2026-12-16 使用者：「像這樣選一個音效，我應該要有一個可以複製的按鈕，我可以把它複製到某個角色的某一招上」
+//   挑選頁卡片的「複製」（dev/sfx_copybtn.js）存在 localStorage → 這裡每一格出現「貼上」→ 選用在哪、給誰、疊上或取代 → 加上並儲存
+const CLIP_KEY = 'sumo_sfx_clip_v1';
+let CLIP = null, PST = null;   // PST：打開貼上表單的那一格 '列|角色'
+const readClip = () => { try { CLIP = JSON.parse(localStorage.getItem(CLIP_KEY) || 'null'); } catch (e) { CLIP = null; } };
+// 每個技能（表格的列）會用到哪些用途：貼上時先列這些
+const ROW_SLOTS = {
+  'J 第一下': ['jab', 'jabHit', 'hitLight', 'hitAny'], 'J 第二下': ['jab', 'jabHit', 'hitLight', 'hitAny'], 'J 第三下': ['jab', 'jabHit', 'hitMid', 'hitAny'],
+  'J 揮空': ['whiffLight', 'jab'], '空中 J（迴旋踢）': ['airHit', 'hitMid', 'hitAny'], '突進': ['dash', 'dashHit', 'hitAny'],
+  '12 連擊前 11 下': ['comboEach'], '12 連擊最後一下': ['comboFin'],
+  'L 點一下': ['strong', 'strongHit', 'hitHeavy', 'hitAny'], 'L 按住蓄力': ['charge', 'chargeRelease', 'fullHit', 'strong', 'hitHeavy'],
+  '跳＋L 下墜重擊': ['slam', 'slamHit'], '跳': ['jump'], '空中再跳（上升技）': ['jump2'], '一般落地': ['land'], '開場從天而降': ['intro'],
+  '翻滾': ['roll'], '爬上平台': ['climb'], '彈反成功': ['parry'], '刀光': ['slash'], '神像塌陷跪下': ['collapse'],
+};
+// 這一招（這隻角色）真的會經過哪些用途 → { 用途: 招 }：照遊戲跑一次；再一個一個假裝加了聲音跑，看「加了之後才會走」的用途（例如空中 J 打中、中命中）
+function rowSlots(r, cid) {
+  const f = cid === '*' ? BASE : FT[cid], go = extra => r.ev ? probeSlots(() => { for (const [, n, d] of r.ev(f)) { if (n === 'charge') emit('chargeStart', { f, m: { phase: 'charge', charge: 0 } }); else emit(n, d); } }, extra) : [];
+  const mvs = {}; for (const p of go()) if (!(p.slot in mvs)) mvs[p.slot] = p.mv;
+  if (r.ev) for (const k of Object.keys(SLOTS)) if (!(k in mvs)) { const p = go([{ ch: cid === '*' ? '*' : cid, slot: k, mode: 'add', src: '__probe__', label: '' }]).find(q => q.slot === k); if (p) mvs[k] = p.mv; }
+  return mvs;
+}
+function pasteForm(ri, c, res) {
+  const r = ri === 's0' ? SCENE[0] : ROWS[+ri], mvs = rowSlots(r, c.id);
+  const main = [...new Set([...(ROW_SLOTS[r.name] || []), ...res.map(x => x.slot).filter(Boolean), ...Object.keys(mvs)])].filter(k => SLOTS[k] && k in mvs);
+  if (!main.length) return `<div class="pf" data-pf="${ri}|${c.id}"><div>「${esc(r.name)}」在遊戲裡還沒有放聲音的時機，所以沒辦法貼在這一招（貼了也不會響）。要這一招有聲音，跟 Claude 說，要先在遊戲程式加上。</div><div class="btnrow"><button class="del" data-pfx>關掉</button></div></div>`;
+  const guess = (CLIP.use && USE2SLOT[CLIP.use]) || (CLIP.sec && SEC2SLOT[CLIP.sec]) || null, def = main.includes(guess) ? guess : main[0];
+  const opt = k => `<option value="${k}"${k === def ? ' selected' : ''}>${esc(SLOTS[k][0])}</option>`;
+  return `<div class="pf" data-pf="${ri}|${c.id}" data-mvs="${esc(JSON.stringify(mvs))}"><div>把 <b>${esc(CLIP.label)}</b> 加到 <b>${esc(c.name)}・${esc(r.name)}</b> <button class="s" data-pfraw title="只聽複製的這個聲音">▶</button></div>
+    <label>用在<select data-pfslot>${main.map(opt).join('')}</select></label>
+    ${c.id === '*' ? '' : `<label>給誰<select data-pfch><option value="${c.id}">只有 ${esc(c.name)}</option><option value="*">五隻角色都用</option></select></label>`}
+    <label>方式<select data-pfmode>${modeOpts(SLOTS[def] ? SLOTS[def][3] : 'add')}</select></label>
+    <div class="btnrow"><button class="save" data-pfok>加上並儲存</button><button class="del" data-pfx>取消</button></div>
+    <div class="note">只加在「${esc(r.name)}」這一招，不會加到別的招（刀光例外：每一招共用）。加上之後可以點名稱打開滑桿調。</div></div>`;
+}
+let CLIPMSG = '';
+function drawClip() {
+  let b = document.getElementById('clipBar');
+  if (!b) { b = document.createElement('div'); b.id = 'clipBar'; const t = document.getElementById('tb'), w = t.closest('.wrap') || t; w.parentNode.insertBefore(b, w); }
+  b.classList.toggle('on', !!CLIP);
+  b.innerHTML = CLIP ? `<span>已複製：<b>${esc(CLIP.label)}</b></span><button class="s" data-clipraw>▶ 聽</button><span class="note">在下面某個角色某一招那一格按「貼上」</span><button class="del" data-clipx>清掉</button>${CLIPMSG ? `<span style="color:#fff;flex-basis:100%">✓ ${esc(CLIPMSG)}</span>` : ''}` : '';
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.hasAttribute('data-clipraw') || b.hasAttribute('data-pfraw')) { e.stopPropagation(); if (CLIP) playRaw(CLIP.src); return; }
+  if (b.hasAttribute('data-clipx')) { localStorage.removeItem(CLIP_KEY); CLIP = null; PST = null; drawClip(); render(); return; }
+  if (b.dataset.pst) { e.stopPropagation(); PST = PST === b.dataset.pst ? null : b.dataset.pst; render(); return; }
+  if (b.hasAttribute('data-pfx')) { PST = null; render(); return; }
+  if (b.hasAttribute('data-pfok') && CLIP) {
+    const pf = b.closest('.pf'), [ri, cid] = pf.dataset.pf.split('|');
+    const slot = pf.querySelector('[data-pfslot]').value, ch = pf.querySelector('[data-pfch]')?.value || '*', mode = pf.querySelector('[data-pfmode]').value;
+    const mvs = JSON.parse(pf.dataset.mvs || '{}'); if (!(slot in mvs)) return;   // 這一招不會經過的用途不能選
+    const mv = mvOf(slot, mvs[slot]), st = savedUser(), same = o => o.ch === ch && o.slot === slot && o.src === CLIP.src && (o.mv || '') === mv;
+    const old = st.items.find(same), it = old ? { ...old, mode, label: CLIP.label } : { ch, slot, mode, vol: 1, src: CLIP.src, label: CLIP.label }; if (mv) it.mv = mv;   // mv：只加在這一招；本來就有的：原本調的數值保留
+    st.items = st.items.filter(o => !same(o)).concat([it]);
+    b.disabled = true; b.textContent = '儲存中…';
+    await saveH(st.items, st.tune); await syncDraft(); PST = null; render(); renderMine();
+    CLIPMSG = `${old ? '這一格本來就有' : '已把'}「${CLIP.label}」${old ? '，原本調好的數值保留、只更新方式，' : '加到 '}${ch === '*' ? '五隻角色' : chName(ch)}・${mv ? (MVNAME[mv] || mv) + '・' : ''}${SLOTS[slot][0]}（${mode === 'replace' ? '取代原本的' : '疊在原本的上面'}），已儲存、遊戲已經在用了；正在播一次給你聽。`; drawClip();
+    if (ri === 's0') run(BASE, SCENE[0].ev, null); else run(cid === '*' ? BASE : FT[cid], ROWS[+ri].ev, null);
+  }
+}, true);
+document.addEventListener('change', e => {   // 換用途：方式跟著換成那個用途的預設
+  const s = e.target.closest('[data-pfslot]'); if (!s) return; const m = s.closest('.pf').querySelector('[data-pfmode]'); m.innerHTML = modeOpts(SLOTS[s.value][3]);
+});
+addEventListener('storage', e => { if (e.key === CLIP_KEY) { readClip(); if (!CLIP) PST = null; drawClip(); render(); } });
+readClip();
+
+// 2026-12-16 使用者：「每個音效有一個存取紐，我固定好就可以按存取確定下來」
+//   拉滑桿＝草稿：只有這一頁聽得到（draftUser），按「儲存」才寫進 localStorage、遊戲才用；「不存，還原」丟掉草稿
+//   草稿的 key：'T|角色|招|用途|聲音'（表格裡的一格；自己配的聲音也是）、'U|角色|用途|招|檔案'（下面「你自己配的聲音」清單那一筆的基本設定）
+const DRAFT = {};
+// 2026-12-16 使用者：「你害我原本設定好的沒了」→ 儲存紀錄：每次儲存之前先把存好的樣子留一份；按「復原」之前也把現在的樣子留一份
+//   紀錄只會加、不會刪（超過 100 份才丟最舊的），所以不管怎麼復原都找得回來
+const HIST_KEY = 'sumo_sfx_user_hist_v2';
+function hist() {
+  try { const h = JSON.parse(localStorage.getItem(HIST_KEY) || 'null'); if (Array.isArray(h)) return h; } catch (e) {}
+  try { const o = JSON.parse(localStorage.getItem('sumo_sfx_user_hist_v1') || '[]'); if (Array.isArray(o)) return o.map(e => ({ t: e.t, d: e.d, why: '儲存前' })); } catch (e) {}   // 舊版紀錄搬過來（舊的不刪）
+  return [];
+}
+function putHist(h) { while (h.length > 100) h.shift(); for (;;) { try { localStorage.setItem(HIST_KEY, JSON.stringify(h)); return; } catch (e) { if (h.length <= 1) return; h.splice(0, Math.ceil(h.length / 4)); } } }
+function pushHist(st, why) { const h = hist(), t = Math.max(Date.now(), h.length ? h[h.length - 1].t + 1 : 0); h.push({ t, d: JSON.stringify({ v: 1, items: st.items, tune: st.tune }), why }); putHist(h); }
+let UNDO_T = null;   // 連按「復原上一次儲存」：下一次要回到比這個時間更早的那份
+function saveH(items, tune) {
+  if (!OWNER) return Promise.resolve();   // 唯讀
+  const prev = savedUser();
+  if (sameSt(prev, { items, tune })) { drawHist(); return Promise.resolve(); }   // 沒有變：不存、不多一份紀錄
+  pushHist(prev, '儲存前'); UNDO_T = null;
+  const r = saveUser(items, tune); drawHist(); drawMode(); syncOut(); return r;
+}
+async function restoreTo(t, what) {
+  if (!OWNER) return false;
+  const h = hist(), e = h.find(x => x.t === t); if (!e) return;
+  if (!confirm(`${what}：回到「${new Date(e.t).toLocaleString()}　${e.why}」的樣子？\n現在的樣子會先留一份在紀錄裡，之後還找得回來。${Object.keys(DRAFT).length ? '\n還沒儲存的調整會丟掉。' : ''}`)) return false;
+  pushHist(savedUser(), '復原前');
+  localStorage.setItem(USER_KEY, e.d);
+  for (const k of Object.keys(DRAFT)) delete DRAFT[k];
+  await syncDraft(); render(); renderMine(); drawHist(); drawMode(); syncOut(); return true;
+}
+async function undoOnce() {
+  const h = hist().filter(e => e.why !== '復原前' && (UNDO_T == null || e.t < UNDO_T));
+  const cur = savedUser(), e = [...h].reverse().find(x => { try { return !sameSt(JSON.parse(x.d), cur); } catch (er) { return false; } });
+  if (!e) { alert('沒有更早的儲存紀錄了'); return; }
+  if (await restoreTo(e.t, '復原上一次儲存')) UNDO_T = e.t;
+}
+function drawHist() {
+  let b = document.getElementById('histBox');
+  if (!b) { b = document.createElement('div'); b.id = 'histBox'; const t = document.getElementById('tb'), w = t.closest('.wrap') || t; w.parentNode.insertBefore(b, w);
+    b.onclick = e => { const x = e.target.closest('button'); if (!x) return; if (x.dataset.h === 'undo') undoOnce(); else if (x.dataset.h === 'go') restoreTo(+b.querySelector('select').value, '回到這個時間點').then(ok => { if (ok) UNDO_T = null; }); }; }
+  const h = hist();
+  b.innerHTML = `<span>儲存紀錄（每次儲存、復原之前都會先留一份，只會加不會刪）：</span>
+    <button class="del" data-h="undo" ${h.length ? '' : 'disabled'}>復原上一次儲存（可以連按往前）</button>
+    ${h.length ? `<select>${[...h].reverse().map(e => `<option value="${e.t}">${new Date(e.t).toLocaleString()}　${esc(e.why || '儲存前')}</option>`).join('')}</select><button class="del" data-h="go">回到這個時間點</button>` : '<span class="note">還沒有紀錄</span>'}`;
+}
+const ZERO = { vol: 1, delay: 0, trim: 0, len: 0, pitch: 1 };
+function dkey(ch, mv, sl, n) { return sl ? `T|${ch}|${mvOf(sl, mv)}|${sl}|${n}` : null; }
+function applyDraft(st, key, d) {
+  const [kind, ch, a2, a3, ...r] = key.split('|'), rest = r.join('|');
+  if (kind === 'U') { const sl = a2, mv = a3; const x = st.items.find(x => x.src === rest && x.slot === sl && x.ch === ch && (x.mv || '') === mv); if (x) Object.assign(x, ZERO, d.vals); return; }
+  const mv = a2, sl = a3, n = rest, s2 = ALT[sl], c = cleanVals(d.vals);
+  delete st.tune[`${ch}|${mv}|${sl}|${n}`]; if (s2) delete st.tune[`${ch}|${mv}|${s2}|${n}`];
+  if (d.all && ch !== '*') {   // 其他角色這一招沒調過的也用（調過的不受影響）
+    st.tune[`*|${mv}|${sl}|${n}`] = c; if (s2) delete st.tune[`*|${mv}|${s2}|${n}`];
+    if (effOf(st.tune, st.items, ch, mv, sl, n)[1] !== 'all') st.tune[`${ch}|${mv}|${sl}|${n}`] = { ...c, all: 1 };   // 這隻角色有以前共用的數值擋著：自己也寫一份（all＝勾著「全部」）
+    return; }
+  const [fb, who] = effOf(st.tune, st.items, ch, mv, sl, n);   // 拿掉之後會退回哪組
+  if (who === 'all' || canon(c) !== canon(cleanVals(fb))) st.tune[`${ch}|${mv}|${sl}|${n}`] = c;   // 原本跟著「全部角色」的：取消勾選＝變成自己的一份
+}
+// 2026-12-16 使用者：「我是要像這樣每一格有一個獨立儲存按鈕」→ 表格裡每一個聲音那一行右邊都有自己的儲存鈕
+function flash(b) { b.classList.add('flash'); setTimeout(() => b.classList.remove('flash'), 450); }   // 按了有反應就好，不顯示「已儲存」
+async function syncDraft() { const st = savedUser(); for (const [k, d] of Object.entries(DRAFT)) applyDraft(st, k, d); await draftUser(st.items, st.tune); drawBar(); }
+async function setDraft(key, d) {   // 跟存好的一樣就不算草稿
+  if (!OWNER) return;
+  const st = savedUser(); applyDraft(st, key, d);
+  if (sameSt(st, savedUser())) delete DRAFT[key]; else DRAFT[key] = d;
+  await syncDraft(); render(); renderMine();
+}
+async function commit(keys) {
+  if (!keys.some(k => DRAFT[k])) { render(); return; }   // 這一格沒有改：不用存（也不要多一份紀錄）
+  const st = savedUser(); for (const k of keys) if (DRAFT[k]) { applyDraft(st, k, DRAFT[k]); delete DRAFT[k]; }
+  await saveH(st.items, st.tune); await syncDraft(); render(); renderMine();
+}
+async function discard(keys) { for (const k of keys) delete DRAFT[k]; await syncDraft(); render(); renderMine(); }
+function drawBar() {
+  let b = document.getElementById('draftBar');
+  if (!b) { b = document.createElement('div'); b.id = 'draftBar'; document.body.appendChild(b);
+    b.onclick = e => { if (e.target.dataset.all === 'save') commit(Object.keys(DRAFT)); else if (e.target.dataset.all === 'undo' && confirm('全部還原成存好的樣子？')) discard(Object.keys(DRAFT)); }; }
+  const n = Object.keys(DRAFT).length; b.classList.toggle('on', n > 0);
+  b.innerHTML = `<span>${n} 個調整還沒儲存（遊戲還沒用）</span><button class="save" data-all="save">全部儲存</button><button class="del" data-all="undo">全部還原</button>`;
+}
+addEventListener('beforeunload', e => { if (Object.keys(DRAFT).length) { e.preventDefault(); e.returnValue = ''; } });
+
+// 2026-12-16 使用者：「加一個複製按鈕，讓我可以把我調過的數值複製到其他同一個音效上」
+let COPYBUF = null;   // { from: 從哪裡複製的（顯示用）, vals }
+const cleanVals = o => { const r = {}; if (o.vol != null && o.vol !== 1) r.vol = o.vol; for (const k of ['delay', 'trim', 'len']) if (o[k]) r[k] = o[k]; if (o.pitch && o.pitch !== 1) r.pitch = o.pitch; return r; };
+function panelVals(panel) { const v = {}; for (const r of panel.querySelectorAll('input[type=range]')) { const k = r.dataset.k, x = +r.value; v[k] = k === 'len' ? (x >= 3000 ? 0 : x) : x; } return v; }
+async function tCopyPaste(tk, panel, what) {
+  const { ri, ch, sl, mv, n } = tkParts(tk);
+  if (what === 'copy') { COPYBUF = { from: `${ch === '*' ? '全部' : chName(ch)}・${rowName(ri)}・${lab(n).replace('（共用）', '')}`, vals: panelVals(panel) }; render(); return; }
+  if (what === 'paste') { if (!COPYBUF) return; await setDraft(dkey(ch, mv, sl, n), { vals: { ...ZERO, ...COPYBUF.vals }, all: !!panel.querySelector('[data-all]')?.checked }); tDemo(tk, null); return; }   // 貼上也是草稿，要按儲存
+  if (what === 'all') {   // 表格裡有這個聲音的每一格：各自寫一份（會直接存，按之前有問）
+    const st = savedUser(), vals = cleanVals(panelVals(panel));
+    for (const k of Object.keys(st.tune)) if (k.startsWith('*|') && k.endsWith('|' + n) && k.slice(2, k.length - n.length - 1).split('|').length === 2) delete st.tune[k];   // *|招|用途|聲音
+    for (const li of document.querySelectorAll('#tb li[data-tk]:not(.tp)')) { const p = tkParts(li.dataset.tk); if (p.n !== n || !p.sl) continue; st.tune[`${p.ch}|${p.mv}|${p.sl}|${n}`] = { ...vals }; }
+    for (const k of Object.keys(DRAFT)) if (k.startsWith('T|') && k.endsWith('|' + n)) delete DRAFT[k];   // 這個聲音的草稿被蓋掉
+    await saveH(st.items, st.tune); await syncDraft(); render(); renderMine(); tDemo(tk, null);
+  }
+}
+async function tSave(tk, panel, reset) {   // 滑桿放開／歸零：先當草稿（按儲存才存）
+  const { ch, sl, mv, n } = tkParts(tk), key = dkey(ch, mv, sl, n); if (!key) return;
+  await setDraft(key, { vals: reset ? { ...ZERO } : panelVals(panel), all: !!panel.querySelector('[data-all]')?.checked });
+}
+let usage = {};   // 聲音檔 → 用在哪些技能、哪些角色
+function render() {
+  usage = {}; SHARE = {};
+  const RES = {};
+  ROWS.forEach((r, ri) => { if (r.grp) return; for (const c of CHARS) { const res = RES[ri + '|' + c.id] = dry(FT[c.id], r.ev, r.only); for (const x of res) { const k = dkey(c.id, x.mv, x.slot, x.n); if (k) (SHARE[k] || (SHARE[k] = new Set())).add(r.name); } } });
+  const tb = document.getElementById('tb');
+  let h = '<thead><tr><th>技能</th>' + CHARS.map(c => `<th>${VIDX[c.id] && VIDX[c.id].portrait ? `<img class="pt" src="${VDIR}${VIDX[c.id].portrait}" alt="">` : ''}${c.name}</th>`).join('') + '</tr></thead><tbody>';
+  const cnt = Object.fromEntries(CHARS.map(c => [c.id, { all: 0, snd: 0, own: 0 }]));
+  ROWS.forEach((r, ri) => {
+    if (r.grp) { h += `<tr class="grp"><th colspan="6">${r.grp}</th></tr>`; return; }
+    const base = dry(BASE, r.ev, r.only);
+    let rowHasOwn = false, cells = '';
+    for (const c of CHARS) {
+      const res = RES[ri + '|' + c.id], C = cnt[c.id]; C.all++;
+      const mine = res.filter(x => !base.some(b => b.n === x.n));
+      const st = !res.length ? 'none' : mine.length ? 'own' : 'common';
+      if (res.length) C.snd++; if (mine.length) { C.own++; rowHasOwn = true; }
+      for (const x of res) { const u = usage[x.n] || (usage[x.n] = {}); (u[r.name] || (u[r.name] = new Set())).add(c.name); }
+      const items = res.map(x => liTune(ri, c.id, x, `<li class="${mine.includes(x) ? 'mine' : ''}${tuned(c.id, x) ? ' tuned' : ''}${DRAFT[dkey(c.id, x.mv, x.slot, x.n)] ? ' dirty' : ''}" data-tk="${esc(tkOf(ri, c.id, x))}"><button class="s" data-pv="1" title="只播這一個（套用滑桿）">▶</button><span class="lab" title="點一下打開滑桿">${esc(lab(x.n).replace('（共用）', ''))}</span><span class="v">音量 ${x.vol.toFixed(2)}${x.rate !== 1 ? '・音高 ×' + x.rate.toFixed(2) : ''}${x.ex && x.ex.when ? '・延後 ' + Math.round(x.ex.when * 1000) + 'ms' : ''}${x.ex && x.ex.off ? '・剪頭 ' + Math.round(x.ex.off * 1000) + 'ms' : ''}${x.ex && x.ex.len ? '・只播 ' + x.ex.len.toFixed(2) + ' 秒' : ''}${x.mode ? '・' + x.mode : ''}</span></li>`)).join('');
+      cells += `<td class="${st}"><div class="top">${res.length ? `<button class="play" data-r="${ri}" data-c="${c.id}">▶ 播</button>` : ''}<span class="pill">${st === 'own' ? '專屬' : st === 'common' ? '共用' : '沒聲音'}</span>${res.length ? `<button class="csave" data-csave="1" title="把這一格（${c.name}・${esc(r.name)}）調好的混音存起來，遊戲就用這個">儲存</button>` : ''}${CLIP ? `<button class="pst${PST === ri + '|' + c.id ? ' on' : ''}" data-pst="${ri}|${c.id}" title="把複製的聲音加到 ${c.name} 的「${esc(r.name)}」">貼上</button>` : ''}</div>${PST === ri + '|' + c.id ? pasteForm(ri, c, res) : ''}${vidHtml(ri, r, c)}${res.length ? `<ul>${items}</ul>` : `<div class="note">${r.ev ? '還沒接聲音' : '遊戲還沒送這個事件，要接聲音得先在程式加'}</div>`}</td>`;
+    }
+    h += `<tr class="${rowHasOwn ? 'hasown' : ''}"><th>${r.name}<small>${r.key}</small></th>${cells}</tr>`;
+  });
+  for (const s of SCENE) {
+    const res = dry(BASE, s.ev);
+    for (const x of res) { const u = usage[x.n] || (usage[x.n] = {}); (u[s.name] || (u[s.name] = new Set())).add('場景'); }
+    h += `<tr class="grp"><th colspan="6">場景（不分角色）</th></tr><tr><th>${s.name}<small>擂台被打到、扛擂台的神像跪下</small></th><td class="common" colspan="5"><div class="top"><button class="play" data-scene="0">▶ 播</button><span class="pill">共用</span><button class="csave" data-csave="1">儲存</button>${CLIP ? `<button class="pst${PST === 's0|*' ? ' on' : ''}" data-pst="s0|*">貼上</button>` : ''}</div>${PST === 's0|*' ? pasteForm('s0', { id: '*', name: '場景' }, res) : ''}<ul>${res.map(x => liTune('s0', '*', x, `<li class="${tuned('*', x) ? 'tuned' : ''}${DRAFT[dkey('*', x.mv, x.slot, x.n)] ? ' dirty' : ''}" data-tk="${esc(tkOf('s0', '*', x))}"><button class="s" data-pv="1">▶</button><span class="lab" title="點一下打開滑桿">${esc(lab(x.n))}</span><span class="v">音量 ${x.vol.toFixed(2)}</span></li>`)).join('')}</ul></td></tr>`;
+  }
+  tb.innerHTML = h + '</tbody>';
+  document.getElementById('sum').innerHTML = CHARS.map(c => { const C = cnt[c.id]; return `<div class="card"><h3>${c.name}</h3><div class="n">有聲音 <b>${C.snd}</b> / ${C.all} 個技能　專屬 <b class="r">${C.own}</b></div>${c.links.map(([u, t]) => `<a href="${u}">${t}</a>`).join('')}${c.links.length ? '' : '<span class="n">還沒有專屬挑選頁</span>'}</div>`; }).join('');
+  const names = Object.keys(LABEL);
+  document.getElementById('files').innerHTML = names.map(n => {
+    const u = usage[n]; const where = u ? Object.entries(u).map(([row, set]) => row + (set.has('場景') || set.size === CHARS.length ? '' : '（' + [...set].join('、') + '）')).join('、') : '目前沒用到';
+    return `<div class="file ${u ? '' : 'unused'}"><button class="s play" data-n="${n}">▶</button><div><div>${esc(lab(n))} <span class="nm">${n.startsWith('u:') ? '你配的・' + esc(n.slice(2)) : n + '.wav'}</span></div><div class="u">用在：${esc(where)}</div></div></div>`;
+  }).join('');
+}
+VIDX = await fetch(VDIR + 'index.json').then(r => r.ok ? r.json() : {}).catch(() => ({}));
+render();
+
+// ===== 2026-12-16 使用者：「從 kai、azra 或其他角色的頁面直接複製回這個頁面貼上，然後按儲存就是成功使用」=====
+//   挑選頁「複製」會在前面加【頁名】；聲音檔和名字直接讀挑選頁本身（不用另外抄一份）
+const PAGES = [
+  { id: 'kai1', tag: 'KAI 挑選 1', file: 'sfx_kai.html', ch: 'fighter3' },
+  { id: 'kai2', tag: 'KAI 挑選 2', file: 'sfx_kai2.html', ch: 'fighter3' },
+  { id: 'kai3', tag: 'KAI 挑選 3', file: 'sfx_kai3.html', ch: 'fighter3' },
+  { id: 'azra', tag: 'AZRA 挑選', file: 'sfx_azra.html', ch: 'fighter5' },
+  { id: 'pick2', tag: '共用音效 第二版', file: 'sfx_pick2.html', ch: '*', letter: true },
+];
+// 挑選頁選單上的字 → 用途（SLOTS）；null = 遊戲還沒有這個時機
+const USE2SLOT = {
+  'J 出拳': 'jab', 'L 重擊': 'strong', '跳＋L 下墜': 'slam', '刀光': 'slash', '突進': 'dash', '跳': 'jump', '空中再跳': 'jump2', '翻滾': 'roll',
+  '打中對手': 'hitAny', '12 連擊': 'comboEach', '蓄力': 'charge', '出場／勝利': 'intro',
+  'J 打中（輕）': 'jabHit', 'L 打中（重）': 'strongHit', '蓄滿 L 打中': 'fullHit', '12 連擊每一拳': 'comboEach', '12 連擊最後一下': 'comboFin',
+  '空中 J 打中': 'airHit', '跳＋L 砸中': 'slamHit', '突進打中': 'dashHit', '疊在打中聲上（每一下都加）': 'hitAny', '其他': null,
+};
+// 共用音效第二版：第幾題 → 用途
+const SEC2SLOT = { 1: 'whiffLight', 2: 'strong', 3: 'hitLight', 4: 'hitMid', 5: 'hitHeavy', 6: 'slash', 7: 'comboFin', 8: 'jump', 9: 'jump2', 10: 'land', 11: 'dash', 12: 'roll', 13: 'climb', 14: 'parry', 15: 'charge', 16: 'chargeRelease', 17: 'slam', 18: null, 19: null, 20: 'collapse' };
+const CHOPT = [['*', '全部角色'], ...CHARS.map(c => [c.id, c.name])];
+const chName = id => (CHOPT.find(x => x[0] === id) || [, id])[1];
+const meta = {};
+async function pageMeta(pg) {
+  if (meta[pg.id]) return meta[pg.id];
+  const html = await (await fetch(pg.file, { cache: 'no-store' })).text();
+  const doc = new DOMParser().parseFromString(html, 'text/html'), m = {};
+  for (const c of doc.querySelectorAll('.card')) {
+    const k = c.dataset.n || c.dataset.k, a = c.querySelector('audio'); if (!k || !a) continue;
+    const sp = c.querySelectorAll('.src span'); m[k] = { src: 'dev/' + a.getAttribute('src'), name: sp.length ? sp[sp.length - 1].textContent.trim() : '' };
+  }
+  for (const s of doc.querySelectorAll('section[data-n]')) { const h = s.querySelector('h3'); if (h) m['sec' + s.dataset.n] = h.textContent.replace(/^\s*\d+/, '').trim(); }
+  return (meta[pg.id] = m);
+}
+const pagePick = document.getElementById('pagePick');
+pagePick.innerHTML = '<option value="">自動判斷</option>' + PAGES.map(p => `<option value="${p.id}">${p.tag}</option>`).join('');
+function parseLine(line, forced) {
+  line = line.trim(); if (!line || line === '（還沒選）') return null;
+  let pg = null; const tm = line.match(/^【([^】]+)】/);
+  if (tm) {
+    line = line.slice(tm[0].length); pg = PAGES.find(p => p.tag === tm[1]);
+    if (!pg) return { err: tm[1] === '配音' ? '配音還不能直接接：要先決定每個喊聲在什麼時候出現，先貼給 Claude' : `不認得「${tm[1]}」這一頁` };
+  }
+  if (!pg && forced) pg = PAGES.find(p => p.id === forced);
+  if (!pg) {
+    if (!line.includes('→') && /\d+[A-J]/.test(line)) pg = PAGES.find(p => p.letter);
+    else {
+      const nums = [...line.matchAll(/(\d+)→/g)].map(x => +x[1]);
+      if (!nums.length) return { err: '看不懂這一行：' + line.slice(0, 40) };
+      if (nums.every(n => n > 60)) pg = PAGES[2]; else if (nums.every(n => n > 30 && n <= 60)) pg = PAGES[1];
+      else return { err: '1～30 號 KAI 挑選 1 和 AZRA 都有，請在右邊「這是哪一頁」選一下再讀取' };
+    }
+  }
+  const out = [];
+  if (pg.letter) { const body = line.split('已定')[0].replace(/（[^）]*）/g, ' '); for (const m of body.matchAll(/(\d+)([A-J])/g)) out.push({ pg, key: m[1] + m[2], sec: +m[1] }); }
+  else { const body = line.replace(/（\d+ 個）\s*$/, ''); for (const part of body.split('　')) { const m = part.match(/^\s*(\d+)→(.+)$/); if (m) out.push({ pg, key: m[1], use: m[2].trim() }); } }
+  return { pg, out };
+}
+let PV = [];
+const slotOpts = cur => '<option value="">（不接）</option>' + Object.entries(SLOTS).map(([k, v]) => `<option value="${k}"${k === cur ? ' selected' : ''}>${v[0]}</option>`).join('');
+const chOpts = cur => CHOPT.map(([k, v]) => `<option value="${k}"${k === cur ? ' selected' : ''}>${v}</option>`).join('');
+const modeOpts = cur => [['add', '疊在原本的上面'], ['replace', '取代原本的']].map(([k, v]) => `<option value="${k}"${k === cur ? ' selected' : ''}>${v}</option>`).join('');
+const volOpts = cur => [0.25, 0.5, 0.75, 1, 1.25, 1.5].map(v => `<option value="${v}"${v === cur ? ' selected' : ''}>${Math.round(v * 100)}%</option>`).join('');
+let rawAudio = null;
+function playRaw(src) { if (rawAudio) rawAudio.pause(); rawAudio = new Audio('../' + src); rawAudio.play(); }
+function msg(t, ok) { const e = document.getElementById('pmsg'); e.textContent = t; e.className = ok ? 'ok' : ''; }
+document.getElementById('parseBtn').onclick = async () => {
+  PV = []; const errs = [];
+  for (const line of document.getElementById('pasteBox').value.split(/\n+/)) {
+    const r = parseLine(line, pagePick.value); if (!r) continue;
+    if (r.err) { errs.push(r.err); continue; }
+    const m = await pageMeta(r.pg).catch(() => null); if (!m) { errs.push('讀不到 ' + r.pg.file); continue; }
+    for (const e of r.out) {
+      const info = m[e.key]; if (!info) { errs.push(`${r.pg.tag} 沒有 ${e.key} 號`); continue; }
+      const sl = r.pg.letter ? SEC2SLOT[e.sec] : USE2SLOT[e.use];
+      const use = r.pg.letter ? (m['sec' + e.sec] || e.sec + ' 號題') : e.use;
+      PV.push({ ch: r.pg.ch, slot: sl || '', mode: sl ? SLOTS[sl][3] : 'add', vol: 1, src: info.src, label: `${r.pg.tag.replace('挑選 ', '').replace(' 挑選', '')} ${e.key} ${info.name}`.trim(), use, noSlot: !sl });
+    }
+  }
+  renderPV(); msg(errs.join('；'), false);
+};
+function renderPV() {
+  const el = document.getElementById('preview');
+  if (!PV.length) { el.innerHTML = ''; return; }
+  el.innerHTML = `<table class="pv"><tr><th></th><th>聲音</th><th>挑選頁上選的</th><th>給誰</th><th>用在</th><th>疊上去／取代</th><th>音量</th><th></th></tr>` +
+    PV.map((x, i) => `<tr><td><button class="s play" data-raw="${esc(x.src)}">▶</button></td><td>${esc(x.label)}</td><td>${esc(x.use)}</td>
+      <td><select data-i="${i}" data-f="ch">${chOpts(x.ch)}</select></td><td><select data-i="${i}" data-f="slot">${slotOpts(x.slot)}</select>${x.noSlot ? '<div class="bad">遊戲還沒有這個時機，跟 Claude 說要用在哪</div>' : ''}${x.slot && savedUser().items.some(o => !o.mv && o.ch === x.ch && o.slot === x.slot && o.src === x.src) ? '<div class="note">本來就有了：保留原本調好的，不會重設</div>' : ''}</td>
+      <td><select data-i="${i}" data-f="mode">${modeOpts(x.mode)}</select></td><td><select data-i="${i}" data-f="vol">${volOpts(x.vol)}</select></td><td><button class="del" data-drop="${i}">不要</button></td></tr>`).join('') +
+    `</table><p><button id="saveBtn" class="play big">儲存（${PV.filter(x => x.slot).length} 個）</button></p>`;
+}
+document.getElementById('preview').addEventListener('change', e => {
+  const s = e.target.closest('select'); if (!s) return; const x = PV[+s.dataset.i], f = s.dataset.f;
+  x[f] = f === 'vol' ? +s.value : s.value; if (f === 'slot' && s.value) { x.mode = SLOTS[s.value][3]; x.noSlot = false; } renderPV();
+});
+document.getElementById('preview').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.raw) { e.stopPropagation(); playRaw(b.dataset.raw); return; }
+  if (b.dataset.drop) { PV.splice(+b.dataset.drop, 1); renderPV(); return; }
+  if (b.id === 'saveBtn') {
+    const st = savedUser(), had = a => st.items.some(o => !o.mv && o.ch === a.ch && o.slot === a.slot && o.src === a.src);
+    const all = PV.filter(x => x.slot), add = all.filter(a => !had(a)).map(({ ch, slot, mode, vol, src, label }) => ({ ch, slot, mode, vol, src, label }));   // 本來就有的：不動（原本調好的數值、方式都保留）
+    await saveH(st.items.concat(add), st.tune); await syncDraft(); PV = []; renderPV(); document.getElementById('pasteBox').value = '';
+    render(); renderMine();
+    msg(`已儲存 ${add.length} 個新的${all.length > add.length ? `；${all.length - add.length} 個本來就有，原本調好的保留沒動（要改去下面「你自己配的聲音」）` : ''}，遊戲已經在用了。表格裡紅點 ● 的就是；按 ▶ 播可以聽疊起來的樣子。`, true);
+  }
+});
+// 每個「用途」拿哪一列的事件來示範「疊起來」的聲音
+const SLOT2ROW = { jab: 'J 第一下', whiffLight: 'J 揮空', slash: '刀光', jabHit: 'J 第一下', airHit: '空中 J（迴旋踢）', dash: '突進', dashHit: '突進', strong: 'L 點一下', chargeRelease: 'L 按住蓄力',
+  strongHit: 'L 點一下', fullHit: 'L 按住蓄力', charge: 'L 按住蓄力', slam: '跳＋L 下墜重擊', slamHit: '跳＋L 下墜重擊', comboEach: '12 連擊前 11 下', comboFin: '12 連擊最後一下',
+  hitLight: 'J 第一下', hitMid: 'J 第三下', hitHeavy: 'L 點一下', hitAny: 'J 第一下', jump: '跳', jump2: '空中再跳（上升技）', land: '一般落地', intro: '開場從天而降', roll: '翻滾', climb: '爬上平台', parry: '彈反成功' };
+function demo(x, btn) {
+  const f = x.ch === '*' ? BASE : FT[x.ch];
+  if (x.slot === 'collapse') return run(BASE, SCENE[0].ev, btn);
+  const r = ROWS.find(r => r.name === SLOT2ROW[x.slot]); if (r && r.ev) run(f, r.ev, btn);
+}
+// 滑桿：[欄位, 名稱, 最小, 最大, 一格, 預設, 顯示]
+const SL = [
+  ['vol', '音量', 0, 2, 0.05, 1, v => Math.round(v * 100) + '%'],
+  ['delay', '延後', 0, 300, 5, 0, v => v ? v + ' 毫秒' : '不延後'],
+  ['trim', '剪掉開頭', 0, 500, 5, 0, v => v ? v + ' 毫秒' : '不剪'],
+  ['len', '長度', 50, 3000, 50, 3000, v => v >= 3000 ? '整段' : (v / 1000).toFixed(2) + ' 秒'],
+  ['pitch', '音高', 0.5, 2, 0.01, 1, v => '×' + (+v).toFixed(2)],
+];
+const slVal = (x, k, d) => k === 'len' ? (x.len || 3000) : (x[k] ?? d);
+function renderMine() {
+  const it = userItems(), el = document.getElementById('mineList');
+  if (!it.length) { el.innerHTML = '<p class="note">還沒有。在上面貼上挑選結果、按儲存就會出現在這裡。</p>'; return; }
+  el.innerHTML = it.map((x, i) => { const dk = `U|${x.ch}|${x.slot}|${x.mv || ''}|${x.src}`, dirty = !!DRAFT[dk]; return `<div class="mi ${x.mode}${dirty ? ' dirty' : ''}" data-m="${i}" data-dk="${esc(dk)}"><div class="hd">
+      <button class="s play" data-n="u:${esc(x.src)}" title="只聽這一個">▶ 這一個</button><button class="play" data-demo="${i}" title="跟遊戲一樣：原本的聲音＋你配的">▶ 疊起來聽</button>
+      <b>${esc(x.label)}</b><span class="who">${chName(x.ch)}・${x.mv ? esc(MVNAME[x.mv] || x.mv) + '・' : ''}${esc((SLOTS[x.slot] || [x.slot])[0])}${x.mv ? '' : '（這個用途的每一招都有）'}</span>
+      <select data-f="mode">${modeOpts(x.mode)}</select><button class="del" data-rm="${i}">刪除</button>
+      <button class="del" data-reset="${i}">滑桿歸零</button><button class="save" data-msave>儲存</button>${dirty ? '<button class="del" data-mundo>不存，還原</button>' : ''}</div>
+    <div class="sl">${SL.map(([k, name, mn, mx, st, d, fmt]) => { const v = slVal(x, k, d); return `<label>${name}<input type="range" data-k="${k}" min="${mn}" max="${mx}" step="${st}" value="${v}"><output>${fmt(v)}</output></label>`; }).join('')}</div></div>`; }).join('');
+}
+const mineEl = document.getElementById('mineList');
+mineEl.addEventListener('input', e => {   // 拖的時候只更新數字
+  const r = e.target.closest('input[type=range]'); if (!r) return; const sp = SL.find(z => z[0] === r.dataset.k); r.nextElementSibling.textContent = sp[6](+r.value);
+});
+mineEl.addEventListener('change', async e => {   // 滑桿放開：當草稿（按儲存才存）、播一次疊起來的樣子；疊上／取代：直接存
+  const box = e.target.closest('.mi'); if (!box) return; const i = +box.dataset.m, x = userItems()[i];
+  const r = e.target.closest('input[type=range]'), s = e.target.closest('select');
+  if (r) await setDraft(box.dataset.dk, { vals: panelVals(box) });
+  else if (s) { const st = savedUser(), y = st.items.find(o => o.src === x.src && o.slot === x.slot && o.ch === x.ch && (o.mv || '') === (x.mv || '')); if (y) y[s.dataset.f] = s.value; await saveH(st.items, st.tune); await syncDraft(); render(); renderMine(); }
+  else return;
+  demo(userItems()[i], null);
+});
+mineEl.addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.demo) { demo(userItems()[+b.dataset.demo], b); return; }
+  const box = b.closest('.mi');
+  if (b.dataset.reset) { await setDraft(box.dataset.dk, { vals: { ...ZERO } }); demo(userItems()[+b.dataset.reset], null); return; }
+  if (b.hasAttribute('data-msave')) { flash(b); commit([box.dataset.dk]); return; }
+  if (b.hasAttribute('data-mundo')) { const i = +box.dataset.m; await discard([box.dataset.dk]); demo(userItems()[i], null); return; }
+  if (!b.dataset.rm) return;
+  const x = userItems()[+b.dataset.rm];
+  if (!confirm(`刪除「${x.label}」（${chName(x.ch)}・${(SLOTS[x.slot] || [x.slot])[0]}）？`)) return;
+  const st = savedUser(); st.items = st.items.filter(o => !(o.src === x.src && o.slot === x.slot && o.ch === x.ch && (o.mv || '') === (x.mv || ''))); delete DRAFT[`U|${x.ch}|${x.slot}|${x.mv || ''}|${x.src}`];
+  await saveH(st.items, st.tune); await syncDraft(); render(); renderMine();
+});
+document.getElementById('copyMine').onclick = e => navigator.clipboard.writeText(JSON.stringify(savedUser())).then(() => { e.target.textContent = '已複製'; setTimeout(() => e.target.textContent = '複製設定給 Claude（要上線時貼給我）', 1200); });
+userLoaded().then(() => { render(); renderMine(); drawClip(); drawHist(); });
+renderMine();
+drawMode(); syncOut();
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.n) one(b.dataset.n);
+  else if (b.dataset.scene) run(BASE, SCENE[+b.dataset.scene].ev, b);
+  else if (b.dataset.r) playRow(b.dataset.r, b.dataset.c, b);
+});
+document.getElementById('tb').addEventListener('click', e => { const v = e.target.closest('.vid'); if (v) { const [ri, cid] = v.dataset.v.split('|'); playRow(ri, cid, v.closest('td').querySelector('button.play[data-r]')); } });
+document.getElementById('showVid').checked = localStorage.getItem('sumo_sfx_board_novid') !== '1'; document.body.classList.toggle('novid', !document.getElementById('showVid').checked);
+document.getElementById('showVid').onchange = e => { localStorage.setItem('sumo_sfx_board_novid', e.target.checked ? '0' : '1'); document.body.classList.toggle('novid', !e.target.checked); };
+document.getElementById('tb').addEventListener('click', e => {
+  const cs = e.target.closest('button[data-csave]');
+  if (cs) { e.stopPropagation(); const td = cs.closest('td'); const keys = [...td.querySelectorAll('li[data-tk]:not(.tp)')].map(li => { const p = tkParts(li.dataset.tk); return dkey(p.ch, p.mv, p.sl, p.n); }).filter(Boolean);
+    const bt = cs.closest('tr').querySelector('th')?.firstChild?.textContent, idx = [...cs.closest('tr').children].indexOf(td);
+    commit(keys).then(() => { const tr = [...document.querySelectorAll('#tb tbody tr')].find(t => t.querySelector('th')?.firstChild?.textContent === bt); const b2 = tr && tr.children[idx] && tr.children[idx].querySelector('[data-csave]'); if (b2) flash(b2); }); return; }
+  const lab = e.target.closest('li[data-tk] .lab'), pv = e.target.closest('button[data-pv]'), li = e.target.closest('li[data-tk]');
+  if (pv && li) { e.stopPropagation(); const { ch, sl, mv, n } = tkParts(li.dataset.tk); ready().then(() => preview(n, ch === '*' ? null : ch, sl || null, mv)); return; }
+  if (lab && li && !li.classList.contains('tp')) { OPEN = OPEN === li.dataset.tk ? null : li.dataset.tk; render(); return; }
+  const tp = e.target.closest('li.tp'); if (!tp) return;
+  if (e.target.closest('[data-tdemo]')) tDemo(tp.dataset.tk, e.target.closest('button'));
+  else if (e.target.closest('[data-treset]')) tSave(tp.dataset.tk, tp, true).then(() => tDemo(tp.dataset.tk, null));
+  else if (e.target.closest('[data-tsave]')) { const { ch, sl, mv, n } = tkParts(tp.dataset.tk); commit([dkey(ch, mv, sl, n)]); }
+  else if (e.target.closest('[data-tundo]')) { const { ch, sl, mv, n } = tkParts(tp.dataset.tk); discard([dkey(ch, mv, sl, n)]).then(() => tDemo(tp.dataset.tk, null)); }
+  else if (e.target.closest('[data-tcopy]')) tCopyPaste(tp.dataset.tk, tp, 'copy');
+  else if (e.target.closest('[data-tpaste]')) tCopyPaste(tp.dataset.tk, tp, 'paste');
+  else if (e.target.closest('[data-tall]')) { if (confirm('表格裡每一格有這個聲音的地方（每隻角色、每一招）都改成這組數值，並且直接儲存？（存之前的樣子可以用「復原上一次儲存」找回來）')) tCopyPaste(tp.dataset.tk, tp, 'all'); }
+});
+document.getElementById('tb').addEventListener('input', e => { const r = e.target.closest('li.tp input[type=range]'); if (!r) return; const sp = TSL.find(z => z[0] === r.dataset.k); r.nextElementSibling.textContent = sp[6](+r.value); });
+document.getElementById('tb').addEventListener('change', e => { const tp = e.target.closest('li.tp'); if (!tp) return; const tk = tp.dataset.tk; tSave(tk, tp, false).then(() => tDemo(tk, null)); });
+document.getElementById('missing').onchange = e => document.body.classList.toggle('missing', e.target.checked);
+setInterval(() => { const s = state(); document.getElementById('state').textContent = s.state === 'running' ? `聲音已開啟（載入 ${s.loaded.length} / ${Object.keys(LABEL).length} 個檔）` : '聲音還沒開啟：點一下頁面'; }, 400);
+</script>
+</body></html>

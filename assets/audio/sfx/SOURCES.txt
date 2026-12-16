@@ -1,0 +1,25 @@
+戰鬥音效來源（全部 CC0：可以商用、不用標作者）。2026-12-16 使用者在 dev/sfx_pick2.html 挑的。
+
+whiff_heavy.wav　2 揮空（重）　2G　Freesound #475135「FX - Swoosh - Low Pitch」by bolkmar　https://freesound.org/s/475135/
+hit_light.wav　3 命中（輕）＋12 連擊前 11 下　3D　Freesound #368298「slap.wav」by radioactive_blueberry　https://freesound.org/s/368298/
+hit_heavy.wav　5 命中（重）　5H　Freesound #872155「Sound Design Impact 2」by CAT-FOX_ALEX　https://freesound.org/s/872155/
+combo_fin.wav　7 12 連擊最後一下　7F　Freesound #523783「Boom Explosion」by BennettFilmTeacher　https://freesound.org/s/523783/
+land_10d.wav　10 落地 D（?land=10d 對照）　10D　Freesound #332668「big thud2.wav」by Reitanna　https://freesound.org/s/332668/
+slam_land.wav　17 空中下墜重擊落地　17F　Freesound #794196「kicks bass impacts subs by CVLTIV8R 99.wav」by CVLTIV8R　https://freesound.org/s/794196/
+land.wav　10 一般落地（用 17 的 H）　17H　Freesound #417994「Body fall.wav」by DylanTheFish　https://freesound.org/s/417994/
+roll.wav　12 翻滾　第一版 A　Kenney RPG Audio「cloth3.ogg」　https://kenney.nl/assets/rpg-audio
+collapse.wav　20 神像塌陷跪下　第一版 C　Kenney Sci-fi Sounds「lowFrequency_explosion_000.ogg」　https://kenney.nl/assets/sci-fi-sounds
+
+Freesound 的是試聽高音質版（128k mp3）轉的；上線前要換成原始檔（要登入下載）。
+處理：轉單聲道、剪掉開頭空白讓最大聲對齊動作、尾巴淡出、最大聲調到 -1 dB（scratchpad 的處理程式）。
+
+# 角色專屬（2026-12-16，全部 Freesound CC0；目前是試聽高音質 mp3 轉的，上線前要換原始檔）
+kai_jump.wav      KAI 頁 29  Freesound 545238 "Item Sparkle"（9 kHz 以上壓 9 dB）
+kai_j.wav         KAI 頁 12  Freesound 150950 "teleport.mp3"（只留第一段 0.05–0.56 秒）
+kai_charge.wav    KAI 頁 25  Freesound 328120 "PowerUp.wav"（剪 0.27 秒，蓄力時重複）
+azra_j.wav        AZRA 頁 16 Freesound 715784 "Magic Whoosh"（剪掉前 0.1 秒；250 Hz +4 dB、4 kHz 以上 -7 dB）
+azra_l.wav        AZRA 頁 24 Freesound 82523 "BULGARIAN GONG.wav"（剪 1.5 秒）
+azra_lout.wav     AZRA 頁 2  Freesound 110564 "EMP Blast.wav"（加快 2 倍，剪 1.2 秒）
+azra_charge.wav   AZRA 頁 27 Freesound 9523 "cymbal-reversed-glassy-resonance.wav"（最大聲對準 1.75 秒，前段拉大聲）
+azra_land.wav     AZRA 頁 8  Freesound 653370 "DullThud.wav"
+kai_jhit.wav      KAI 頁 61  Freesound 512471 "Electric zap.wav"（普攻打中疊上去）
