@@ -42,8 +42,11 @@ let PROBE_SL = null;
 export function probeSlots(fn, extra) {   // extra：假裝多了這些「自己配的聲音」（看加了之後會不會經過那個用途）
   const keep = USER; if (extra) USER = USER.concat(extra);
   PROBE = []; const r = PROBE_SL = []; try { fn(); } finally { PROBE = null; PROBE_SL = null; USER = keep; } return r; }
-let charOf = () => null;
-export function bindSfx(o) { if (o.charOf) charOf = o.charOf; }
+let charOf = () => null, isFoe = () => false;
+export function bindSfx(o) { if (o.charOf) charOf = o.charOf; if (o.isFoe) isFoe = o.isFoe; }
+// 2026-12-17 使用者：測 CORVUS 時聽到 AZRA 的聲音（電腦對手選到 AZRA）→ 網址加 ?foesfx=off：對手（電腦／2P）出招、落地都不出聲，只聽自己的角色
+const FOE_OFF = Q.get('foesfx') === 'off';
+const muted = f => FOE_OFF && !PROBE && !PROBE_SL && f && isFoe(f);
 const per = f => PER[charOf(f)] || {};
 const url = n => new URL(`../assets/audio/sfx/${n}.wav?v=1`, import.meta.url).href;
 
@@ -225,6 +228,7 @@ function itemsFor(f, sl) {
 const uEx = x => x.delay || x.trim || x.len ? { when: (x.delay || 0) / 1000, off: (x.trim || 0) / 1000, len: (x.len || 0) / 1000 } : null;
 const has = (f, sl) => { const r = itemsFor(f, sl); return r.own.length + r.com.length > 0; };
 function slot(f, sl, base = {}, k = 1, rate = 1) {
+  if (muted(f)) return;
   const prev = CUR, prevCh = CURCH; CUR = sl; CURCH = f ? charOf(f) : null;
   const { own, com, gone } = itemsFor(f, sl), ownRep = own.some(x => x.mode === 'replace'), comRep = com.some(x => x.mode === 'replace');
   if (!ownRep) { if (!comRep && base.common) base.common(); if (base.own) base.own(); }
@@ -324,6 +328,7 @@ function chargeLoop(f, m, n, swell, gain, pk = 1, ex = null) {
   next();
 }
 mvOn('chargeStart', () => 'strongC', ({ f, m }) => {
+  if (muted(f)) return;
   const { own, com } = itemsFor(f, 'charge'), ownRep = own.some(x => x.mode === 'replace'), comRep = com.some(x => x.mode === 'replace');
   const n = per(f).charge, swell = !!per(f).swell;
   if (!ownRep && n) chargeLoop(f, m, n, swell, swell ? 0.75 : 0.5);   // 程式裡原本的（KAI 25 號、AZRA 27 號）；共用的原本沒有蓄力聲，comRep 不影響

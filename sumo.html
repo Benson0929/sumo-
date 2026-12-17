@@ -318,7 +318,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 bindMatch({ cpu, fighters, fromUV, player, setPaused, charKeys: () => [CHAR_MODE, FOE_MODE] });
-bindSfx({ charOf: f => (f === player ? CHAR_MODE : FOE_MODE) });   // 2026-12-16 角色專屬音效（KAI 的跳、J）要知道誰是誰
+bindSfx({ charOf: f => (f === player ? CHAR_MODE : FOE_MODE), isFoe: f => f === cpu });   // isFoe：?foesfx=off 測試時對手不出聲   // 2026-12-16 角色專屬音效（KAI 的跳、J）要知道誰是誰
 
 bindBearers({ FLOOR, camera, fill, fromUV, platform, scene, toU, toV, fighters });
 initBearers();

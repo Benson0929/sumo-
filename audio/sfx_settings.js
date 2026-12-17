@@ -89,6 +89,185 @@ export const SETTINGS = {
    "mv": "intro",
    "len": 2000,
    "pitch": 1.96
+  },
+  {
+   "ch": "fighter4",
+   "slot": "airHit",
+   "mode": "add",
+   "vol": 1,
+   "src": "dev/_sfx_lib5/799184.mp3",
+   "label": "CORVUS 36 gongcrash 1 short",
+   "mv": "air"
+  },
+  {
+   "ch": "fighter4",
+   "slot": "jab",
+   "mode": "add",
+   "vol": 1,
+   "src": "dev/_sfx_lib5/693582.mp3",
+   "label": "CORVUS 73 drop-item-heavy2.mp3",
+   "mv": "jab1"
+  },
+  {
+   "ch": "fighter4",
+   "slot": "jab",
+   "mode": "add",
+   "vol": 1,
+   "src": "dev/_sfx_lib5/693582.mp3",
+   "label": "CORVUS 73 drop-item-heavy2.mp3",
+   "mv": "jab3"
+  },
+  {
+   "ch": "fighter4",
+   "slot": "airHit",
+   "mode": "add",
+   "vol": 1,
+   "src": "dev/_sfx_lib5/693582.mp3",
+   "label": "CORVUS 73 drop-item-heavy2.mp3",
+   "mv": "air"
+  },
+  {
+   "ch": "fighter4",
+   "slot": "dash",
+   "mode": "add",
+   "vol": 1,
+   "src": "dev/_sfx_lib5/693582.mp3",
+   "label": "CORVUS 73 drop-item-heavy2.mp3",
+   "mv": "dash"
+  },
+  {
+   "ch": "fighter4",
+   "slot": "comboEach",
+   "mode": "add",
+   "vol": 1,
+   "src": "dev/_sfx_lib5/693582.mp3",
+   "label": "CORVUS 73 drop-item-heavy2.mp3",
+   "mv": "combo"
+  },
+  {
+   "ch": "fighter4",
+   "slot": "comboFin",
+   "mode": "add",
+   "vol": 0.74,
+   "src": "assets/audio/sfx/slam_land.wav",
+   "label": "17F 低音轟",
+   "mv": "fin"
+  },
+  {
+   "ch": "fighter4",
+   "slot": "charge",
+   "mode": "replace",
+   "vol": 1,
+   "src": "dev/_sfx_lib5/532290.mp3",
+   "label": "CORVUS 67 Power on",
+   "mv": "strongC"
+  },
+  {
+   "ch": "fighter4",
+   "slot": "intro",
+   "mode": "add",
+   "vol": 0.3,
+   "src": "assets/audio/sfx/combo_fin.wav",
+   "label": "7F 12 連擊最後一下",
+   "mv": "intro",
+   "len": 1300,
+   "pitch": 1.49
+  },
+  {
+   "ch": "fighter4",
+   "slot": "intro",
+   "mode": "add",
+   "vol": 1.5,
+   "src": "assets/audio/sfx/hit_heavy.wav",
+   "label": "5H 重命中",
+   "mv": "intro",
+   "pitch": 0.5
+  },
+  {
+   "ch": "fighter4",
+   "slot": "jump",
+   "mode": "replace",
+   "vol": 1,
+   "src": "dev/_sfx_lib5/435695.mp3",
+   "label": "CORVUS 107 big boom",
+   "mv": "jump"
+  },
+  {
+   "ch": "fighter4",
+   "slot": "jump",
+   "mode": "add",
+   "vol": 0.7,
+   "src": "assets/audio/sfx/whiff_heavy.wav",
+   "label": "2G 低沉咻",
+   "mv": "jump",
+   "pitch": 0.76
+  },
+  {
+   "ch": "fighter4",
+   "slot": "jump",
+   "mode": "add",
+   "vol": 0.6,
+   "src": "dev/_sfx_lib5/435695.mp3",
+   "label": "CORVUS 107 big boom",
+   "mv": "jump2",
+   "pitch": 0.89
+  },
+  {
+   "ch": "fighter4",
+   "slot": "jump",
+   "mode": "add",
+   "vol": 0.7,
+   "src": "assets/audio/sfx/whiff_heavy.wav",
+   "label": "2G 低沉咻",
+   "mv": "jump2",
+   "pitch": 0.68
+  },
+  {
+   "ch": "fighter4",
+   "slot": "comboFin",
+   "mode": "add",
+   "vol": 0.93,
+   "src": "assets/audio/sfx/hit_heavy.wav",
+   "label": "5H 重命中",
+   "mv": "fin"
+  },
+  {
+   "ch": "fighter4",
+   "slot": "jab",
+   "mode": "add",
+   "vol": 1.97,
+   "src": "assets/audio/sfx/hit_heavy.wav",
+   "label": "5H 重命中",
+   "mv": "jab1"
+  },
+  {
+   "ch": "fighter4",
+   "slot": "jab",
+   "mode": "add",
+   "vol": 1.97,
+   "src": "assets/audio/sfx/hit_heavy.wav",
+   "label": "5H 重命中",
+   "mv": "jab3",
+   "pitch": 1.06
+  },
+  {
+   "ch": "fighter4",
+   "slot": "dash",
+   "mode": "add",
+   "vol": 1.61,
+   "src": "assets/audio/sfx/hit_heavy.wav",
+   "label": "5H 重命中",
+   "mv": "dash"
+  },
+  {
+   "ch": "fighter4",
+   "slot": "comboEach",
+   "mode": "add",
+   "vol": 1.77,
+   "src": "assets/audio/sfx/hit_heavy.wav",
+   "label": "5H 重命中",
+   "mv": "combo",
+   "pitch": 0.95
   }
  ],
  "tune": {
@@ -98,11 +277,6 @@ export const SETTINGS = {
    "pitch": 1.33
   },
   "fighter2|hitLight|hit_light": {
-   "vol": 0.85,
-   "len": 2000,
-   "pitch": 1.33
-  },
-  "fighter4|hitLight|hit_light": {
    "vol": 0.85,
    "len": 2000,
    "pitch": 1.33
@@ -259,7 +433,115 @@ export const SETTINGS = {
   },
   "fighter5|roll|roll|roll": {
    "vol": 0.2
+  },
+  "fighter4|hitLight|hit_light": {
+   "vol": 0.85,
+   "len": 2000,
+   "pitch": 1.33
+  },
+  "fighter4|jab3|hitLight|hit_light": {
+   "del": 1
+  },
+  "fighter4|jab1|jab|u:dev/_sfx_lib5/799184.mp3": {
+   "vol": 0.25,
+   "len": 1100,
+   "pitch": 0.9
+  },
+  "fighter4|jab3|hitLight|u:assets/audio/sfx/hit_light.wav": {
+   "vol": 0.35,
+   "len": 2850,
+   "pitch": 0.5
+  },
+  "fighter4|jab3|jab|u:dev/_sfx_lib5/799184.mp3": {
+   "vol": 0.8,
+   "len": 900,
+   "pitch": 0.8
+  },
+  "fighter4|air|hitLight|hit_light": {
+   "vol": 0.25,
+   "len": 2700,
+   "pitch": 1.33
+  },
+  "fighter4|dash|hitLight|hit_light": {
+   "vol": 0.35,
+   "len": 1550,
+   "pitch": 1.33
+  },
+  "fighter4|air|airHit|u:dev/_sfx_lib5/799184.mp3": {
+   "vol": 0.35,
+   "pitch": 0.75
+  },
+  "fighter4|dash|dash|u:dev/_sfx_lib5/693582.mp3": {
+   "vol": 0.85
+  },
+  "fighter4|combo|comboEach|u:dev/_sfx_lib5/693582.mp3": {
+   "len": 850,
+   "pitch": 0.81
+  },
+  "fighter4|jab1|hitLight|hit_light": {
+   "vol": 0.55,
+   "len": 2000,
+   "pitch": 0.79,
+   "del": 1
+  },
+  "fighter4|fin|comboFin|u:dev/_sfx_lib5/726486.mp3": {
+   "vol": 0.45,
+   "len": 1750,
+   "pitch": 0.66
+  },
+  "fighter4|strongC|charge|u:dev/_sfx_lib5/532290.mp3": {
+   "pitch": 0.81
+  },
+  "fighter4|slam|slam|whiff_heavy": {
+   "vol": 0.35
+  },
+  "fighter4|slam|hitHeavy|hit_heavy": {
+   "vol": 1.5,
+   "pitch": 0.5
+  },
+  "fighter4|land|land|land": {
+   "vol": 0.65,
+   "len": 1950
+  },
+  "fighter4|intro|intro|u:assets/audio/sfx/hit_heavy.wav": {
+   "pitch": 0.5
+  },
+  "fighter4|upSpec|hitLight|hit_light": {
+   "del": 1
+  },
+  "fighter4|jab1|jab|u:dev/_sfx_lib5/693582.mp3": {
+   "vol": 0.35
+  },
+  "fighter4|jab3|jab|u:dev/_sfx_lib5/693582.mp3": {
+   "pitch": 1.35
+  },
+  "fighter4|combo|hitLight|hit_light": {
+   "del": 1
+  },
+  "fighter4|combo|comboEach|u:assets/audio/sfx/hit_heavy.wav": {
+   "vol": 1.75,
+   "len": 1400,
+   "pitch": 0.95
+  },
+  "fighter4|fin|comboFin|combo_fin": {
+   "vol": 0.4
+  },
+  "fighter4|fin|comboFin|u:assets/audio/sfx/slam_land.wav": {
+   "vol": 0.4
+  },
+  "fighter4|jump|jump|u:dev/_sfx_lib5/435695.mp3": {
+   "vol": 0.6,
+   "pitch": 1.64
+  },
+  "fighter4|jump2|jump|u:dev/_sfx_lib5/435695.mp3": {
+   "vol": 0.6,
+   "pitch": 1.64
   }
  }
 };
-export const FILES = {};
+export const FILES = {
+ "dev/_sfx_lib5/799184.mp3": "assets/audio/user/lib5_799184.mp3",
+ "dev/_sfx_lib5/693582.mp3": "assets/audio/user/lib5_693582.mp3",
+ "dev/_sfx_lib5/532290.mp3": "assets/audio/user/lib5_532290.mp3",
+ "dev/_sfx_lib5/435695.mp3": "assets/audio/user/lib5_435695.mp3"
+};

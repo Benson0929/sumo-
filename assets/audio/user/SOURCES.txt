@@ -1,0 +1,6 @@
+使用者在音效管理頁自己配的聲音（從挑選頁複製）。Freesound 的是試聽高音質 mp3。
+
+lib5_799184.mp3　CORVUS 36 gongcrash 1 short　Freesound #799184「gongcrash 1 short」by Logicogonist　CC0　https://freesound.org/s/799184/
+lib5_693582.mp3　CORVUS 73 drop-item-heavy2.mp3　Freesound #693582「drop-item-heavy2.mp3」by rottako　CC0　https://freesound.org/s/693582/
+lib5_532290.mp3　CORVUS 67 Power on　Freesound #532290「Power on」by colorsCrimsonTears　CC0　https://freesound.org/s/532290/
+lib5_435695.mp3　CORVUS 107 big boom　Freesound #435695「big boom」by SamsterBirdies　CC0　https://freesound.org/s/435695/
