@@ -527,8 +527,10 @@ for (const m of [slabGap, slabBeam]) { m.receiveShadow = m.castShadow = true; pl
 const matsMesh = new THREE.Mesh(undefined, slabTop);           // 25 塊墊子合成一個物件（一次繪製）
 matsMesh.receiveShadow = true; matsMesh.castShadow = false;   // 效能：2026-12-08 草蓆不畫進陰影圖（底座照樣投影，神像上的影子不變）
 platform.add(matsMesh);
+// 2026-12-16 使用者：「平台上很多莫名其妙的淺色稻草，移除」→ 散落、翹起的 3D 草稈預設不畫（網址加 ?straw=on 才有，對照用）
+const STRAW_ON = new URLSearchParams(location.search).get('straw') === 'on';
 const strawMesh = new THREE.Mesh(undefined, new THREE.MeshStandardMaterial({ color: 0xb8402c, roughness: 0.75, side: THREE.DoubleSide }));   // 散落、翹起的草稈
-strawMesh.receiveShadow = true; platform.add(strawMesh);
+strawMesh.receiveShadow = true; if (STRAW_ON) platform.add(strawMesh);
 const heriMesh = new THREE.Mesh(undefined, heriMat);           // 所有墊子的布邊（稍微凸起的實體，合成一個物件）
 heriMesh.receiveShadow = true;
 platform.add(heriMesh);
@@ -679,8 +681,8 @@ export function buildMats() {
     if (heriMesh.geometry) heriMesh.geometry.dispose();
     heriMesh.geometry = hg;
   }
-  // 翹起來、脫落的草稈：一根一根真的躺在墊子上（有些伸出墊子邊緣、橫跨縫隙），輪廓才會有破損的感覺
-  {
+  // 翹起來、脫落的草稈：一根一根真的躺在墊子上（有些伸出墊子邊緣、橫跨縫隙），輪廓才會有破損的感覺（預設關，?straw=on 才畫）
+  if (STRAW_ON) {
     const sp = [], sn = [], stepW = 2 / MAT_N, per = Math.round(9 * P.tatamiMess);
     for (let i = 0; i < MAT_N; i++) for (let j = 0; j < MAT_N; j++) for (let q = 0; q < per; q++) {
       const a = -1 + (i + matRnd() * 1.06 - 0.03) * stepW, b = -1 + (j + matRnd() * 1.06 - 0.03) * stepW;
