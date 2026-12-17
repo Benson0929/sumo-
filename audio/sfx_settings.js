@@ -268,15 +268,227 @@ export const SETTINGS = {
    "label": "5H 重命中",
    "mv": "combo",
    "pitch": 0.95
+  },
+  {
+   "ch": "fighter2",
+   "slot": "jabHit",
+   "mode": "add",
+   "vol": 1,
+   "src": "dev/_sfx_lib6/691985.mp3",
+   "label": "RYZEN 15 Bag of rubble impact",
+   "mv": "jab1"
+  },
+  {
+   "ch": "fighter2",
+   "slot": "jab",
+   "mode": "add",
+   "vol": 1,
+   "src": "dev/_sfx_lib6/724653.mp3",
+   "label": "RYZEN 59 Whump",
+   "mv": "jab3"
+  },
+  {
+   "ch": "fighter2",
+   "slot": "strong",
+   "mode": "replace",
+   "vol": 1,
+   "src": "dev/_sfx_lib6/607250.mp3",
+   "label": "RYZEN 49 Swoosh 3",
+   "mv": "strong"
+  },
+  {
+   "ch": "fighter2",
+   "slot": "jab",
+   "mode": "add",
+   "vol": 1.33,
+   "src": "dev/_sfx_lib6/607250.mp3",
+   "label": "RYZEN 49 Swoosh 3",
+   "mv": "jab1"
+  },
+  {
+   "ch": "fighter2",
+   "slot": "jab",
+   "mode": "add",
+   "vol": 1.33,
+   "src": "dev/_sfx_lib6/607250.mp3",
+   "label": "RYZEN 49 Swoosh 3",
+   "mv": "jab3",
+   "pitch": 1.06
+  },
+  {
+   "ch": "fighter2",
+   "slot": "airHit",
+   "mode": "add",
+   "vol": 1.2,
+   "src": "dev/_sfx_lib6/607250.mp3",
+   "label": "RYZEN 49 Swoosh 3",
+   "mv": "air"
+  },
+  {
+   "ch": "fighter2",
+   "slot": "airHit",
+   "mode": "add",
+   "vol": 1.77,
+   "src": "assets/audio/sfx/hit_heavy.wav",
+   "label": "5H 重命中",
+   "mv": "air"
+  },
+  {
+   "ch": "fighter2",
+   "slot": "dash",
+   "mode": "add",
+   "vol": 0.82,
+   "src": "dev/_sfx_lib6/724653.mp3",
+   "label": "RYZEN 59 Whump",
+   "mv": "dash",
+   "len": 1750,
+   "pitch": 0.61
+  },
+  {
+   "ch": "fighter2",
+   "slot": "dash",
+   "mode": "add",
+   "vol": 1.09,
+   "src": "dev/_sfx_lib6/607250.mp3",
+   "label": "RYZEN 49 Swoosh 3",
+   "mv": "dash"
+  },
+  {
+   "ch": "fighter2",
+   "slot": "hitLight",
+   "mode": "add",
+   "vol": 1.13,
+   "src": "assets/audio/sfx/hit_light.wav",
+   "label": "3D 輕命中",
+   "mv": "dash",
+   "len": 2000,
+   "pitch": 1.33
+  },
+  {
+   "ch": "fighter2",
+   "slot": "comboFin",
+   "mode": "add",
+   "vol": 0.63,
+   "src": "dev/_sfx_lib6/607250.mp3",
+   "label": "RYZEN 49 Swoosh 3",
+   "mv": "fin"
+  },
+  {
+   "ch": "fighter2",
+   "slot": "comboFin",
+   "mode": "add",
+   "vol": 0.88,
+   "src": "assets/audio/sfx/hit_heavy.wav",
+   "label": "5H 重命中",
+   "mv": "fin",
+   "len": 1400,
+   "pitch": 0.98
+  },
+  {
+   "ch": "fighter2",
+   "slot": "jab",
+   "mode": "add",
+   "vol": 0.56,
+   "src": "dev/_sfx_lib6/607250.mp3",
+   "label": "RYZEN 49 Swoosh 3",
+   "mv": "combo",
+   "len": 1250,
+   "pitch": 0.67
+  },
+  {
+   "ch": "fighter2",
+   "slot": "jabHit",
+   "mode": "add",
+   "vol": 1.11,
+   "src": "dev/_sfx_lib6/691985.mp3",
+   "label": "RYZEN 15 Bag of rubble impact",
+   "mv": "combo",
+   "pitch": 1.16
+  },
+  {
+   "ch": "fighter2",
+   "slot": "hitLight",
+   "mode": "add",
+   "vol": 1,
+   "src": "assets/audio/sfx/hit_light.wav",
+   "label": "3D 輕命中",
+   "mv": "combo",
+   "len": 2000,
+   "pitch": 1.8
+  },
+  {
+   "ch": "fighter2",
+   "slot": "charge",
+   "mode": "replace",
+   "vol": 1,
+   "src": "dev/_sfx_lib6/880777.mp3",
+   "label": "RYZEN 66 Magic Vortex Swirl",
+   "mv": "strongC"
+  },
+  {
+   "ch": "fighter2",
+   "slot": "slam",
+   "mode": "add",
+   "vol": 0.71,
+   "src": "dev/_sfx_lib6/607250.mp3",
+   "label": "RYZEN 49 Swoosh 3",
+   "mv": "slam"
+  },
+  {
+   "ch": "fighter2",
+   "slot": "jump",
+   "mode": "add",
+   "vol": 1.21,
+   "src": "dev/_sfx_lib6/607250.mp3",
+   "label": "RYZEN 49 Swoosh 3",
+   "mv": "jump"
+  },
+  {
+   "ch": "fighter2",
+   "slot": "jump",
+   "mode": "add",
+   "vol": 0.8,
+   "src": "dev/_sfx_lib6/607250.mp3",
+   "label": "RYZEN 49 Swoosh 3",
+   "mv": "jump2",
+   "len": 2100,
+   "pitch": 1.3
+  },
+  {
+   "ch": "fighter2",
+   "slot": "intro",
+   "mode": "add",
+   "vol": 0.44,
+   "src": "dev/_sfx_lib6/607250.mp3",
+   "label": "RYZEN 49 Swoosh 3",
+   "mv": "intro",
+   "len": 2100,
+   "pitch": 1.46
+  },
+  {
+   "ch": "fighter2",
+   "slot": "roll",
+   "mode": "add",
+   "vol": 0.67,
+   "src": "dev/_sfx_lib6/607250.mp3",
+   "label": "RYZEN 49 Swoosh 3",
+   "mv": "roll",
+   "len": 2100,
+   "pitch": 1.46
+  },
+  {
+   "ch": "fighter2",
+   "slot": "intro",
+   "mode": "add",
+   "vol": 1,
+   "src": "assets/audio/sfx/hit_heavy.wav",
+   "label": "5H 重命中",
+   "mv": "intro",
+   "pitch": 0.5
   }
  ],
  "tune": {
   "fighter1|hitLight|hit_light": {
-   "vol": 0.85,
-   "len": 2000,
-   "pitch": 1.33
-  },
-  "fighter2|hitLight|hit_light": {
    "vol": 0.85,
    "len": 2000,
    "pitch": 1.33
@@ -536,6 +748,127 @@ export const SETTINGS = {
   "fighter4|jump2|jump|u:dev/_sfx_lib5/435695.mp3": {
    "vol": 0.6,
    "pitch": 1.64
+  },
+  "fighter2|hitLight|hit_light": {
+   "vol": 0.85,
+   "len": 2000,
+   "pitch": 1.33
+  },
+  "fighter2|jab1|whiffLight|u:dev/_sfx_lib6/691985.mp3": {
+   "vol": 0.3,
+   "pitch": 1.16
+  },
+  "fighter2|strong|hitHeavy|hit_heavy": {
+   "vol": 0.8,
+   "delay": 215,
+   "len": 2500
+  },
+  "fighter2|jab1|jab|u:dev/_sfx_lib6/607250.mp3": {
+   "vol": 0.5,
+   "len": 1250,
+   "pitch": 0.67
+  },
+  "fighter2|jab3|jab|u:dev/_sfx_lib6/724653.mp3": {
+   "len": 1750,
+   "pitch": 0.65
+  },
+  "fighter2|air|hitLight|hit_light": {
+   "del": 1
+  },
+  "fighter2|air|airHit|u:dev/_sfx_lib6/607250.mp3": {
+   "vol": 1.2,
+   "pitch": 0.72
+  },
+  "fighter2|air|airHit|u:assets/audio/sfx/hit_heavy.wav": {
+   "vol": 0.35,
+   "delay": 280,
+   "len": 2300
+  },
+  "fighter2|dash|hitLight|hit_light": {
+   "del": 1
+  },
+  "fighter2|dash|dash|u:dev/_sfx_lib6/724653.mp3": {
+   "vol": 1.35,
+   "len": 2000,
+   "pitch": 0.61
+  },
+  "fighter2|dash|dash|u:dev/_sfx_lib6/607250.mp3": {
+   "vol": 1.1,
+   "len": 1750
+  },
+  "fighter2|dash|hitLight|u:assets/audio/sfx/hit_light.wav": {
+   "vol": 1.15,
+   "delay": 170,
+   "len": 2000,
+   "pitch": 1.33
+  },
+  "fighter2|fin|comboFin|combo_fin": {
+   "vol": 0.5,
+   "delay": 115
+  },
+  "fighter2|fin|comboFin|u:assets/audio/sfx/hit_heavy.wav": {
+   "vol": 0.9,
+   "delay": 115,
+   "len": 1400,
+   "pitch": 0.98
+  },
+  "fighter2|combo|hitLight|hit_light": {
+   "del": 1
+  },
+  "fighter2|combo|jabHit|u:dev/_sfx_lib6/691985.mp3": {
+   "vol": 1.1,
+   "pitch": 0.78
+  },
+  "fighter2|strongC|charge|u:dev/_sfx_lib6/880777.mp3": {
+   "len": 2050,
+   "pitch": 0.5
+  },
+  "fighter2|slam|slam|whiff_heavy": {
+   "delay": 240
+  },
+  "fighter2|slam|hitHeavy|hit_heavy": {
+   "vol": 0.2,
+   "delay": 300,
+   "pitch": 0.55
+  },
+  "fighter2|jump|jump|u:dev/_sfx_lib6/607250.mp3": {
+   "vol": 0.8,
+   "len": 2100,
+   "pitch": 1.46
+  },
+  "fighter2|upSpec|hitLight|hit_light": {
+   "del": 1
+  },
+  "fighter2|intro|intro|land": {
+   "delay": 85
+  },
+  "fighter2|intro|intro|u:dev/_sfx_lib6/607250.mp3": {
+   "vol": 0.5,
+   "len": 400,
+   "pitch": 0.78
+  },
+  "fighter2|roll|roll|roll": {
+   "vol": 0.5,
+   "delay": 125
+  },
+  "fighter2|intro|intro|u:assets/audio/sfx/hit_heavy.wav": {
+   "vol": 0.3,
+   "delay": 115,
+   "pitch": 1.43
+  },
+  "fighter2|jab1|jabHit|u:dev/_sfx_lib6/691985.mp3": {
+   "vol": 0.6,
+   "pitch": 1.16
+  },
+  "fighter2|jab1|hitLight|hit_light": {
+   "vol": 0.2,
+   "len": 2000,
+   "pitch": 1.26
+  },
+  "fighter2|roll|roll|u:dev/_sfx_lib6/607250.mp3": {
+   "vol": 0.15,
+   "len": 800,
+   "pitch": 0.82
   }
  }
 };
@@ -543,5 +876,9 @@ export const FILES = {
  "dev/_sfx_lib5/799184.mp3": "assets/audio/user/lib5_799184.mp3",
  "dev/_sfx_lib5/693582.mp3": "assets/audio/user/lib5_693582.mp3",
  "dev/_sfx_lib5/532290.mp3": "assets/audio/user/lib5_532290.mp3",
- "dev/_sfx_lib5/435695.mp3": "assets/audio/user/lib5_435695.mp3"
+ "dev/_sfx_lib5/435695.mp3": "assets/audio/user/lib5_435695.mp3",
+ "dev/_sfx_lib6/691985.mp3": "assets/audio/user/lib6_691985.mp3",
+ "dev/_sfx_lib6/724653.mp3": "assets/audio/user/lib6_724653.mp3",
+ "dev/_sfx_lib6/607250.mp3": "assets/audio/user/lib6_607250.mp3",
+ "dev/_sfx_lib6/880777.mp3": "assets/audio/user/lib6_880777.mp3"
 };

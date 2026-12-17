@@ -4,3 +4,7 @@ lib5_799184.mp3　CORVUS 36 gongcrash 1 short　Freesound #799184「gongcrash 1 
 lib5_693582.mp3　CORVUS 73 drop-item-heavy2.mp3　Freesound #693582「drop-item-heavy2.mp3」by rottako　CC0　https://freesound.org/s/693582/
 lib5_532290.mp3　CORVUS 67 Power on　Freesound #532290「Power on」by colorsCrimsonTears　CC0　https://freesound.org/s/532290/
 lib5_435695.mp3　CORVUS 107 big boom　Freesound #435695「big boom」by SamsterBirdies　CC0　https://freesound.org/s/435695/
+lib6_691985.mp3　RYZEN 15 Bag of rubble impact　Freesound #691985「Bag of rubble impact」by Sadiquecat　CC0　https://freesound.org/s/691985/
+lib6_724653.mp3　RYZEN 59 Whump　Freesound #724653「Whump」by DasWaff　CC0　https://freesound.org/s/724653/
+lib6_607250.mp3　RYZEN 49 Swoosh 3　Freesound #607250「Swoosh 3」by D4XX　CC0　https://freesound.org/s/607250/
+lib6_880777.mp3　RYZEN 66 Magic Vortex Swirl　Freesound #880777「Magic Vortex Swirl」by Qvantor　CC0　https://freesound.org/s/880777/
