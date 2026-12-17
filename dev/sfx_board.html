@@ -282,7 +282,8 @@ const VDIR = '../assets/sfxclips/';
 let VIDX = {};
 const ROWCLIP = { '一般落地': 'jump', '刀光': 'j1' };   // 沒有自己影片的列借別的（只送這一列的事件）
 function clipOf(r, cid) { const cl = VIDX[cid] && VIDX[cid].clips; if (!cl || !r || !r.name) return null; return Object.values(cl).find(x => x.row === r.name) || (ROWCLIP[r.name] && cl[ROWCLIP[r.name]]) || null; }
-function vidHtml(ri, r, c) { const cl = clipOf(r, c.id); return cl ? `<div class="vid" data-v="${ri}|${c.id}" title="按一下：播影片＋聲音"><video src="${VDIR}${cl.mp4}" poster="${VDIR}${cl.poster}" preload="none" muted playsinline></video><span class="vt">▶ ${cl.dur.toFixed(1)} 秒</span></div>` : ''; }
+// 2026-12-16 J 第三下影片重錄（原本第三下沒錄到）→ 重做過的影片在 index.json 帶 v，網址加 ?v= 讓瀏覽器不要用舊的
+function vidHtml(ri, r, c) { const cl = clipOf(r, c.id); return cl ? `<div class="vid" data-v="${ri}|${c.id}" title="按一下：播影片＋聲音"><video src="${VDIR}${cl.mp4}${cl.v ? '?v=' + cl.v : ''}" poster="${VDIR}${cl.poster}${cl.v ? '?v=' + cl.v : ''}" preload="none" muted playsinline></video><span class="vt">▶ ${cl.dur.toFixed(1)} 秒</span></div>` : ''; }
 function playRow(ri, cid, btn) {
   const r = ROWS[+ri], v = document.querySelector(`.vid[data-v="${ri}|${cid}"] video`), cl = clipOf(r, cid);
   if (v && cl && document.getElementById('showVid').checked) return runVid(FT[cid], r, cl, v, btn);
@@ -656,7 +657,7 @@ function render() {
     return `<div class="file ${u ? '' : 'unused'}"><button class="s play" data-n="${n}">▶</button><div><div>${esc(lab(n))} <span class="nm">${n.startsWith('u:') ? '你配的・' + esc(n.slice(2)) : n + '.wav'}</span></div><div class="u">用在：${esc(where)}</div></div></div>`;
   }).join('');
 }
-VIDX = await fetch(VDIR + 'index.json').then(r => r.ok ? r.json() : {}).catch(() => ({}));
+VIDX = await fetch(VDIR + 'index.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : {}).catch(() => ({}));
 render();
 
 // ===== 2026-12-16 使用者：「從 kai、azra 或其他角色的頁面直接複製回這個頁面貼上，然後按儲存就是成功使用」=====
