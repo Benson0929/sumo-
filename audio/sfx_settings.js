@@ -485,26 +485,198 @@ export const SETTINGS = {
    "label": "5H 重命中",
    "mv": "intro",
    "pitch": 0.5
+  },
+  {
+   "ch": "fighter3",
+   "slot": "jab",
+   "mode": "add",
+   "vol": 1,
+   "src": "dev/_sfx_lib3/11221.mp3",
+   "label": "KAI 3 67 Zap.flac",
+   "mv": "jab3"
+  },
+  {
+   "ch": "fighter3",
+   "slot": "airHit",
+   "mode": "add",
+   "vol": 1,
+   "src": "dev/_sfx_lib3/116751.mp3",
+   "label": "KAI 3 72 Shock.wav",
+   "mv": "air"
+  },
+  {
+   "ch": "fighter3",
+   "slot": "jab",
+   "mode": "add",
+   "vol": 0.8,
+   "src": "assets/audio/sfx/kai_j.wav",
+   "label": "KAI 12 teleport 前段",
+   "mv": "air",
+   "len": 2050,
+   "pitch": 0.92
+  },
+  {
+   "ch": "fighter3",
+   "slot": "dash",
+   "mode": "add",
+   "vol": 0.82,
+   "src": "dev/_sfx_lib3/11221.mp3",
+   "label": "KAI 3 67 Zap.flac",
+   "mv": "dash",
+   "pitch": 0.94
+  },
+  {
+   "ch": "fighter3",
+   "slot": "jab",
+   "mode": "add",
+   "vol": 1.11,
+   "src": "dev/_sfx_lib3/11221.mp3",
+   "label": "KAI 3 67 Zap.flac",
+   "mv": "combo",
+   "pitch": 0.94
+  },
+  {
+   "ch": "fighter3",
+   "slot": "comboFin",
+   "mode": "add",
+   "vol": 0.93,
+   "src": "assets/audio/sfx/hit_heavy.wav",
+   "label": "5H 重命中",
+   "mv": "fin"
+  },
+  {
+   "ch": "fighter3",
+   "slot": "comboFin",
+   "mode": "add",
+   "vol": 0.18,
+   "src": "assets/audio/sfx/kai_j.wav",
+   "label": "KAI 12 teleport 前段",
+   "mv": "fin",
+   "len": 2050,
+   "pitch": 0.73
+  },
+  {
+   "ch": "fighter3",
+   "slot": "comboFin",
+   "mode": "add",
+   "vol": 0.05,
+   "src": "dev/_sfx_lib3/11221.mp3",
+   "label": "KAI 3 67 Zap.flac",
+   "mv": "fin",
+   "len": 800,
+   "pitch": 0.58
+  },
+  {
+   "ch": "fighter3",
+   "slot": "charge",
+   "mode": "replace",
+   "vol": 1,
+   "src": "dev/_sfx_lib3/882288.mp3",
+   "label": "KAI 2 42 Cartoon Spin Whirl",
+   "mv": "strongC"
+  },
+  {
+   "ch": "fighter3",
+   "slot": "charge",
+   "mode": "add",
+   "vol": 0.08,
+   "src": "dev/_sfx_lib3/11221.mp3",
+   "label": "KAI 3 67 Zap.flac",
+   "mv": "strongC",
+   "len": 800,
+   "pitch": 0.58
+  },
+  {
+   "ch": "fighter3",
+   "slot": "slam",
+   "mode": "add",
+   "vol": 0.06,
+   "src": "dev/_sfx_lib3/11221.mp3",
+   "label": "KAI 3 67 Zap.flac",
+   "mv": "slam",
+   "len": 800,
+   "pitch": 0.58
+  },
+  {
+   "ch": "fighter3",
+   "slot": "jump",
+   "mode": "add",
+   "vol": 0.1,
+   "src": "dev/_sfx_lib3/11221.mp3",
+   "label": "KAI 3 67 Zap.flac",
+   "mv": "jump",
+   "len": 800,
+   "pitch": 0.58
+  },
+  {
+   "ch": "fighter3",
+   "slot": "roll",
+   "mode": "add",
+   "vol": 0.08,
+   "src": "dev/_sfx_lib3/11221.mp3",
+   "label": "KAI 3 67 Zap.flac",
+   "mv": "roll",
+   "len": 800,
+   "pitch": 0.58
+  },
+  {
+   "ch": "fighter3",
+   "slot": "intro",
+   "mode": "add",
+   "vol": 0.05,
+   "src": "assets/audio/sfx/kai_jhit.wav",
+   "label": "KAI 61 Electric zap",
+   "mv": "intro",
+   "len": 2150,
+   "pitch": 0.71
+  },
+  {
+   "ch": "fighter3",
+   "slot": "intro",
+   "mode": "add",
+   "vol": 1,
+   "src": "assets/audio/sfx/hit_heavy.wav",
+   "label": "5H 重命中",
+   "mv": "intro",
+   "pitch": 0.5
+  },
+  {
+   "ch": "fighter3",
+   "slot": "strong",
+   "mode": "add",
+   "vol": 0.28,
+   "src": "assets/audio/sfx/kai_j.wav",
+   "label": "KAI 12 teleport 前段",
+   "mv": "strong",
+   "len": 2050,
+   "pitch": 0.73
+  },
+  {
+   "ch": "fighter3",
+   "slot": "strong",
+   "mode": "add",
+   "vol": 1.25,
+   "src": "assets/audio/sfx/hit_light.wav",
+   "label": "3D 輕命中",
+   "mv": "strong",
+   "len": 2000,
+   "pitch": 1.33
+  },
+  {
+   "ch": "fighter3",
+   "slot": "strong",
+   "mode": "add",
+   "vol": 0.07,
+   "src": "dev/_sfx_lib3/11221.mp3",
+   "label": "KAI 3 67 Zap.flac",
+   "mv": "strong",
+   "len": 800,
+   "pitch": 0.58
   }
  ],
  "tune": {
   "fighter1|hitLight|hit_light": {
    "vol": 0.85,
-   "len": 2000,
-   "pitch": 1.33
-  },
-  "fighter3|jab|kai_j": {
-   "vol": 0.8,
-   "len": 2050,
-   "pitch": 1.23
-  },
-  "fighter3|jabHit|kai_jhit": {
-   "vol": 0.65,
-   "len": 2600,
-   "pitch": 1.16
-  },
-  "fighter3|hitLight|hit_light": {
-   "vol": 0.35,
    "len": 2000,
    "pitch": 1.33
   },
@@ -869,6 +1041,130 @@ export const SETTINGS = {
    "vol": 0.15,
    "len": 800,
    "pitch": 0.82
+  },
+  "fighter3|jab|kai_j": {
+   "vol": 0.8,
+   "len": 2050,
+   "pitch": 1.23
+  },
+  "fighter3|jabHit|kai_jhit": {
+   "vol": 0.65,
+   "len": 2600,
+   "pitch": 1.16
+  },
+  "fighter3|hitLight|hit_light": {
+   "vol": 0.35,
+   "len": 2000,
+   "pitch": 1.33
+  },
+  "fighter3|jab2|jab|kai_j": {
+   "vol": 0.8,
+   "len": 2050,
+   "pitch": 1.61
+  },
+  "fighter3|jab2|jabHit|kai_jhit": {
+   "vol": 0.1,
+   "len": 2150,
+   "pitch": 0.88
+  },
+  "fighter3|jab1|jabHit|kai_jhit": {
+   "vol": 0.05,
+   "len": 2150,
+   "pitch": 0.71,
+   "del": 1
+  },
+  "fighter3|jab3|jabHit|kai_jhit": {
+   "vol": 0.35,
+   "len": 2100,
+   "pitch": 0.92,
+   "del": 1
+  },
+  "fighter3|jab1|jab|kai_j": {
+   "vol": 0.25,
+   "len": 2050,
+   "pitch": 1.85
+  },
+  "fighter3|air|jabHit|kai_jhit": {
+   "vol": 0.1,
+   "len": 1800,
+   "pitch": 0.8,
+   "del": 1
+  },
+  "fighter3|jab3|jab|kai_j": {
+   "vol": 0.8,
+   "len": 2050,
+   "pitch": 1.01
+  },
+  "fighter3|air|jab|kai_j": {
+   "del": 1
+  },
+  "fighter3|air|hitLight|hit_light": {
+   "vol": 0.25,
+   "len": 2000,
+   "pitch": 1.33
+  },
+  "fighter3|air|airHit|u:dev/_sfx_lib3/116751.mp3": {
+   "pitch": 1.53
+  },
+  "fighter3|upSpec|hitLight|hit_light": {
+   "del": 1
+  },
+  "fighter3|land|land|land": {
+   "vol": 0.65
+  },
+  "fighter3|air|jab|u:assets/audio/sfx/kai_j.wav": {
+   "vol": 0.8,
+   "len": 2050,
+   "pitch": 1.55
+  },
+  "fighter3|dash|hitLight|hit_light": {
+   "del": 1
+  },
+  "fighter3|combo|jabHit|kai_jhit": {
+   "del": 1
+  },
+  "fighter3|combo|hitLight|hit_light": {
+   "vol": 0.35,
+   "len": 2000,
+   "pitch": 0.89
+  },
+  "fighter3|combo|jab|kai_j": {
+   "vol": 0.45,
+   "len": 2050,
+   "pitch": 0.73
+  },
+  "fighter3|combo|jab|u:dev/_sfx_lib3/11221.mp3": {
+   "vol": 0.1,
+   "len": 800,
+   "pitch": 0.58
+  },
+  "fighter3|fin|comboFin|combo_fin": {
+   "vol": 0.5
+  },
+  "fighter3|fin|comboFin|u:assets/audio/sfx/hit_heavy.wav": {
+   "vol": 0.45
+  },
+  "fighter3|jump|jump|u:dev/_sfx_lib3/116751.mp3": {
+   "vol": 0.5
+  },
+  "fighter3|strong|hitHeavy|hit_heavy": {
+   "del": 1
+  },
+  "fighter3|strong|strong|slam_land": {
+   "vol": 0.35,
+   "del": 1
+  },
+  "fighter3|strong|strong|u:assets/audio/sfx/hit_light.wav": {
+   "vol": 0.5,
+   "len": 2000,
+   "pitch": 0.73
+  },
+  "fighter3|strongC|charge|u:dev/_sfx_lib3/882288.mp3": {
+   "vol": 0.35,
+   "len": 1300
+  },
+  "fighter3|slam|hitHeavy|hit_heavy": {
+   "del": 1
   }
  }
 };
@@ -880,5 +1176,8 @@ export const FILES = {
  "dev/_sfx_lib6/691985.mp3": "assets/audio/user/lib6_691985.mp3",
  "dev/_sfx_lib6/724653.mp3": "assets/audio/user/lib6_724653.mp3",
  "dev/_sfx_lib6/607250.mp3": "assets/audio/user/lib6_607250.mp3",
- "dev/_sfx_lib6/880777.mp3": "assets/audio/user/lib6_880777.mp3"
+ "dev/_sfx_lib6/880777.mp3": "assets/audio/user/lib6_880777.mp3",
+ "dev/_sfx_lib3/11221.mp3": "assets/audio/user/lib3_11221.mp3",
+ "dev/_sfx_lib3/116751.mp3": "assets/audio/user/lib3_116751.mp3",
+ "dev/_sfx_lib3/882288.mp3": "assets/audio/user/lib3_882288.mp3"
 };
