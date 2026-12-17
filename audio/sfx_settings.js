@@ -487,6 +487,198 @@ export const SETTINGS = {
    "pitch": 0.5
   },
   {
+   "ch": "fighter1",
+   "slot": "jab",
+   "mode": "add",
+   "vol": 1,
+   "src": "dev/_sfx_lib7/434147.mp3",
+   "label": "BULK 21 Punch",
+   "mv": "jab3",
+   "pitch": 1.06
+  },
+  {
+   "ch": "fighter1",
+   "slot": "jab",
+   "mode": "add",
+   "vol": 0.25,
+   "src": "assets/audio/sfx/hit_heavy.wav",
+   "label": "5H 重命中",
+   "mv": "jab3",
+   "len": 2500,
+   "pitch": 1.06
+  },
+  {
+   "ch": "fighter1",
+   "slot": "jab",
+   "mode": "add",
+   "vol": 0.28,
+   "src": "assets/audio/sfx/hit_heavy.wav",
+   "label": "5H 重命中",
+   "mv": "combo",
+   "len": 1800,
+   "pitch": 0.79
+  },
+  {
+   "ch": "fighter1",
+   "slot": "jab",
+   "mode": "add",
+   "vol": 1.11,
+   "src": "dev/_sfx_lib7/434147.mp3",
+   "label": "BULK 21 Punch",
+   "mv": "combo",
+   "pitch": 0.84
+  },
+  {
+   "ch": "fighter1",
+   "slot": "jab",
+   "mode": "add",
+   "vol": 1,
+   "src": "dev/_sfx_lib8/238472.mp3",
+   "label": "BULK 2 15 punch5",
+   "mv": "jab1"
+  },
+  {
+   "ch": "fighter1",
+   "slot": "jab",
+   "mode": "add",
+   "vol": 1,
+   "src": "dev/_sfx_lib8/238472.mp3",
+   "label": "BULK 2 15 punch5",
+   "mv": "jab3"
+  },
+  {
+   "ch": "fighter1",
+   "slot": "airHit",
+   "mode": "add",
+   "vol": 1,
+   "src": "dev/_sfx_lib7/434147.mp3",
+   "label": "BULK 21 Punch",
+   "mv": "air"
+  },
+  {
+   "ch": "fighter1",
+   "slot": "dash",
+   "mode": "add",
+   "vol": 0.49,
+   "src": "dev/_sfx_lib8/238472.mp3",
+   "label": "BULK 2 15 punch5",
+   "mv": "dash",
+   "pitch": 0.94
+  },
+  {
+   "ch": "fighter1",
+   "slot": "comboEach",
+   "mode": "add",
+   "vol": 1.87,
+   "src": "dev/_sfx_lib8/238472.mp3",
+   "label": "BULK 2 15 punch5",
+   "mv": "combo",
+   "pitch": 1.02
+  },
+  {
+   "ch": "fighter1",
+   "slot": "comboFin",
+   "mode": "add",
+   "vol": 0.93,
+   "src": "assets/audio/sfx/hit_heavy.wav",
+   "label": "5H 重命中",
+   "mv": "fin"
+  },
+  {
+   "ch": "fighter1",
+   "slot": "comboFin",
+   "mode": "add",
+   "vol": 0.28,
+   "src": "dev/_sfx_lib8/238472.mp3",
+   "label": "BULK 2 15 punch5",
+   "mv": "fin",
+   "len": 1400,
+   "pitch": 1.38
+  },
+  {
+   "ch": "fighter1",
+   "slot": "strong",
+   "mode": "replace",
+   "vol": 1,
+   "src": "dev/_sfx_lib8/675930.mp3",
+   "label": "BULK 2 60 S03-14 Punch & body fall; short.wav",
+   "mv": "strong"
+  },
+  {
+   "ch": "fighter1",
+   "slot": "strong",
+   "mode": "add",
+   "vol": 1.17,
+   "src": "assets/audio/sfx/slam_land.wav",
+   "label": "17F 低音轟",
+   "mv": "strong"
+  },
+  {
+   "ch": "fighter1",
+   "slot": "slam",
+   "mode": "add",
+   "vol": 0.71,
+   "src": "dev/_sfx_lib8/675930.mp3",
+   "label": "BULK 2 60 S03-14 Punch & body fall; short.wav",
+   "mv": "slam",
+   "len": 550,
+   "pitch": 1.16
+  },
+  {
+   "ch": "fighter1",
+   "slot": "intro",
+   "mode": "add",
+   "vol": 0.67,
+   "src": "dev/_sfx_lib8/675930.mp3",
+   "label": "BULK 2 60 S03-14 Punch & body fall; short.wav",
+   "mv": "intro",
+   "len": 550,
+   "pitch": 1.16
+  },
+  {
+   "ch": "fighter1",
+   "slot": "intro",
+   "mode": "add",
+   "vol": 0.3,
+   "src": "assets/audio/sfx/combo_fin.wav",
+   "label": "7F 12 連擊最後一下",
+   "mv": "intro",
+   "len": 1300,
+   "pitch": 1.49
+  },
+  {
+   "ch": "fighter1",
+   "slot": "land",
+   "mode": "add",
+   "vol": 0.45,
+   "src": "assets/audio/sfx/combo_fin.wav",
+   "label": "7F 12 連擊最後一下",
+   "mv": "land",
+   "len": 1300,
+   "pitch": 1.49
+  },
+  {
+   "ch": "fighter1",
+   "slot": "jump",
+   "mode": "add",
+   "vol": 1.21,
+   "src": "dev/_sfx_lib8/675930.mp3",
+   "label": "BULK 2 60 S03-14 Punch & body fall; short.wav",
+   "mv": "jump",
+   "len": 550,
+   "pitch": 1.16
+  },
+  {
+   "ch": "fighter1",
+   "slot": "jump",
+   "mode": "add",
+   "vol": 0.7,
+   "src": "assets/audio/sfx/whiff_heavy.wav",
+   "label": "2G 低沉咻",
+   "mv": "jump",
+   "pitch": 0.76
+  },
+  {
    "ch": "fighter3",
    "slot": "jab",
    "mode": "add",
@@ -672,14 +864,49 @@ export const SETTINGS = {
    "mv": "strong",
    "len": 800,
    "pitch": 0.58
+  },
+  {
+   "ch": "fighter1",
+   "slot": "jab",
+   "mode": "add",
+   "vol": 1.67,
+   "src": "dev/_sfx_lib8/675930.mp3",
+   "label": "BULK 2 60 S03-14 Punch & body fall; short.wav（跟點一下 L 一樣）",
+   "mv": "jab3",
+   "len": 550,
+   "pitch": 1.16
+  },
+  {
+   "ch": "fighter1",
+   "slot": "jab",
+   "mode": "add",
+   "vol": 0.25,
+   "src": "assets/audio/sfx/slam_land.wav",
+   "label": "17F 低音轟（跟點一下 L 一樣）",
+   "mv": "jab3"
+  },
+  {
+   "ch": "fighter1",
+   "slot": "comboFin",
+   "mode": "add",
+   "vol": 0.79,
+   "src": "dev/_sfx_lib8/675930.mp3",
+   "label": "BULK 2 60 S03-14 Punch & body fall; short.wav（跟點一下 L 一樣）",
+   "mv": "fin",
+   "len": 550,
+   "pitch": 1.16
+  },
+  {
+   "ch": "fighter1",
+   "slot": "comboFin",
+   "mode": "add",
+   "vol": 0.12,
+   "src": "assets/audio/sfx/slam_land.wav",
+   "label": "17F 低音轟（跟點一下 L 一樣）",
+   "mv": "fin"
   }
  ],
  "tune": {
-  "fighter1|hitLight|hit_light": {
-   "vol": 0.85,
-   "len": 2000,
-   "pitch": 1.33
-  },
   "fighter5|hitLight|hit_light": {
    "vol": 0.85,
    "len": 2000,
@@ -1042,6 +1269,106 @@ export const SETTINGS = {
    "len": 800,
    "pitch": 0.82
   },
+  "fighter1|hitLight|hit_light": {
+   "vol": 0.85,
+   "len": 2000,
+   "pitch": 1.33
+  },
+  "fighter1|jab3|hitLight|hit_light": {
+   "del": 1
+  },
+  "fighter1|jab3|jab|u:dev/_sfx_lib7/434147.mp3": {
+   "pitch": 0.89
+  },
+  "fighter1|jab3|jab|u:assets/audio/sfx/hit_heavy.wav": {
+   "vol": 0.7,
+   "len": 2500,
+   "pitch": 0.78
+  },
+  "fighter1|combo|hitLight|hit_light": {
+   "del": 1
+  },
+  "fighter1|jab1|jab|u:assets/audio/sfx/hit_heavy.wav": {
+   "vol": 0.05,
+   "len": 1800,
+   "pitch": 0.79
+  },
+  "fighter1|jab1|jab|u:dev/_sfx_lib7/434147.mp3": {
+   "vol": 0.3,
+   "len": 400,
+   "pitch": 0.84
+  },
+  "fighter1|jab3|jab|u:dev/_sfx_lib8/238472.mp3": {
+   "vol": 0.6
+  },
+  "fighter1|jab1|jab|u:dev/_sfx_lib8/238472.mp3": {
+   "vol": 0.45
+  },
+  "fighter1|jab1|hitLight|hit_light": {
+   "vol": 0.2,
+   "len": 2000,
+   "pitch": 0.62
+  },
+  "fighter1|dash|hitLight|hit_light": {
+   "del": 1
+  },
+  "fighter1|dash|dash|u:dev/_sfx_lib8/238472.mp3": {
+   "vol": 1.7,
+   "pitch": 1.07
+  },
+  "fighter1|combo|jab|u:assets/audio/sfx/hit_heavy.wav": {
+   "vol": 0.05,
+   "len": 1800,
+   "pitch": 0.79
+  },
+  "fighter1|combo|jab|u:dev/_sfx_lib7/434147.mp3": {
+   "vol": 0.55,
+   "len": 300,
+   "pitch": 0.84
+  },
+  "fighter1|combo|comboEach|u:dev/_sfx_lib8/238472.mp3": {
+   "vol": 0.55,
+   "len": 1400,
+   "pitch": 1.34
+  },
+  "fighter1|fin|comboFin|combo_fin": {
+   "vol": 0.5
+  },
+  "fighter1|fin|comboFin|u:assets/audio/sfx/hit_heavy.wav": {
+   "vol": 0.3
+  },
+  "fighter1|fin|comboFin|u:dev/_sfx_lib8/238472.mp3": {
+   "vol": 0.85,
+   "pitch": 1.38
+  },
+  "fighter1|strong|strong|u:dev/_sfx_lib8/675930.mp3": {
+   "len": 550,
+   "pitch": 1.16
+  },
+  "fighter1|strong|strong|u:assets/audio/sfx/slam_land.wav": {
+   "vol": 0.15
+  },
+  "fighter1|strong|hitHeavy|hit_heavy": {
+   "vol": 0.45
+  },
+  "fighter1|slam|hitHeavy|hit_heavy": {
+   "delay": 115
+  },
+  "fighter1|intro|intro|u:dev/_sfx_lib8/675930.mp3": {
+   "vol": 0.3,
+   "len": 550,
+   "pitch": 1.16
+  },
+  "fighter1|land|land|u:assets/audio/sfx/combo_fin.wav": {
+   "vol": 0.15,
+   "len": 1300,
+   "pitch": 1.49
+  },
+  "fighter1|jump|jump|u:dev/_sfx_lib8/675930.mp3": {
+   "vol": 0.2,
+   "len": 550,
+   "pitch": 1.16
+  },
   "fighter3|jab|kai_j": {
    "vol": 0.8,
    "len": 2050,
@@ -1177,6 +1504,9 @@ export const FILES = {
  "dev/_sfx_lib6/724653.mp3": "assets/audio/user/lib6_724653.mp3",
  "dev/_sfx_lib6/607250.mp3": "assets/audio/user/lib6_607250.mp3",
  "dev/_sfx_lib6/880777.mp3": "assets/audio/user/lib6_880777.mp3",
+ "dev/_sfx_lib7/434147.mp3": "assets/audio/user/lib7_434147.mp3",
+ "dev/_sfx_lib8/238472.mp3": "assets/audio/user/lib8_238472.mp3",
+ "dev/_sfx_lib8/675930.mp3": "assets/audio/user/lib8_675930.mp3",
  "dev/_sfx_lib3/11221.mp3": "assets/audio/user/lib3_11221.mp3",
  "dev/_sfx_lib3/116751.mp3": "assets/audio/user/lib3_116751.mp3",
  "dev/_sfx_lib3/882288.mp3": "assets/audio/user/lib3_882288.mp3"

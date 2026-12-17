@@ -8,6 +8,9 @@ lib6_691985.mp3　RYZEN 15 Bag of rubble impact　Freesound #691985「Bag of rub
 lib6_724653.mp3　RYZEN 59 Whump　Freesound #724653「Whump」by DasWaff　CC0　https://freesound.org/s/724653/
 lib6_607250.mp3　RYZEN 49 Swoosh 3　Freesound #607250「Swoosh 3」by D4XX　CC0　https://freesound.org/s/607250/
 lib6_880777.mp3　RYZEN 66 Magic Vortex Swirl　Freesound #880777「Magic Vortex Swirl」by Qvantor　CC0　https://freesound.org/s/880777/
+lib7_434147.mp3　BULK 21 Punch　Freesound #434147「Punch」by NeoSpica　CC0　https://freesound.org/s/434147/
+lib8_238472.mp3　BULK 2 15 punch5　Freesound #238472「punch5」by ihitokage　CC0　https://freesound.org/s/238472/
+lib8_675930.mp3　BULK 2 60 S03-14 Punch & body fall; short.wav　Freesound #675930「S03-14 Punch &amp; body fall; short.wav」by craigsmith　CC0　https://freesound.org/s/675930/
 lib3_11221.mp3　KAI 3 67 Zap.flac　Freesound #11221「Zap.flac」by jnr%20hacksaw　CC0　https://freesound.org/s/11221/
 lib3_116751.mp3　KAI 3 72 Shock.wav　Freesound #116751「Shock.wav」by ingudios　CC0　https://freesound.org/s/116751/
 lib3_882288.mp3　KAI 2 42 Cartoon Spin Whirl　Freesound #882288「Cartoon Spin Whirl」by Qvantor　CC0　https://freesound.org/s/882288/
