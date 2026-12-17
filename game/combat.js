@@ -155,7 +155,7 @@ export function stepMove(f, c, dt) {
     if (m.id === 'slam') {
       if (f.ground) { m.phase = 'recovery'; m.pt = 0; shakeLedge(f); kickTilt(f.x, f.z, d.stomp, 1.2); S.shake = Math.max(S.shake, 0.3); puff(f.x, 0.1, f.z, { size: 0.5, life: 0.3, grow: 6, opacity: 0.5 }); }
     } else if (m.pt >= (m.act ?? d.active)) { m.phase = 'recovery'; m.pt = 0; }
-    else if (m.hits && m.win < m.hits.length - 1 && m.pt >= m.hits[m.win + 1]) { m.win++; slashFx(f, m.id, d, 0); }   // 一段裡的下一拳：再一道刀光
+    else if (m.hits && m.win < m.hits.length - 1 && m.pt >= m.hits[m.win + 1]) { m.win++; slashFx(f, m.id, d, 0); emit('swing', { f, id: m.id, charge: 0, n: m.win }); }   // 一段裡的下一拳：再一道刀光＋再出一次聲（2026-12-17 使用者：CORVUS 的 J 打四拳，音效只有兩拳）
   } else if (m.phase === 'recovery') {
     if (d.next && c.take('atk')) m.queued = true;
     if (m.pt >= recTime(m)) {     // 重擊打空、被防禦擋下：收招更久

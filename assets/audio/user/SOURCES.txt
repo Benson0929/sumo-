@@ -14,3 +14,5 @@ lib8_675930.mp3　BULK 2 60 S03-14 Punch & body fall; short.wav　Freesound #675
 lib3_11221.mp3　KAI 3 67 Zap.flac　Freesound #11221「Zap.flac」by jnr%20hacksaw　CC0　https://freesound.org/s/11221/
 lib3_116751.mp3　KAI 3 72 Shock.wav　Freesound #116751「Shock.wav」by ingudios　CC0　https://freesound.org/s/116751/
 lib3_882288.mp3　KAI 2 42 Cartoon Spin Whirl　Freesound #882288「Cartoon Spin Whirl」by Qvantor　CC0　https://freesound.org/s/882288/
+
+vox2_483253_1.m4a — craigsmith "R15-29-Man Grunting in Pain.wav" (Freesound #483253, CC0) 第 0.81 秒起 0.32 秒；BULK 跟 L 的聲音（675930）輪流播（2026-12-17 使用者挑被打飛慘叫第二版 43 號）

@@ -285,13 +285,28 @@ on('step', ({ f }) => {
   play('s:' + STEP_SRC[i], STEP_V, 1, 0.06);
 });
 
+// ===== 2026-12-17 輪流播：某個聲音每次觸發時跟另外幾個聲音輪流（同一隻角色的 L、J 第三下、12 連擊最後一下共用一個順序）=====
+//   使用者：「43（被打飛慘叫第二版 43 號，R15-29 Man Grunting in Pain）跟 bulk 現在那幾個像 L 那些打到人的聲音交替使用，增加多樣性」
+//   寫在這裡、不寫進管理頁設定：管理頁怎麼改都不會弄丟；只要那個聲音還在，就會輪流。?rot=off 關掉
+const ROT = { fighter1: { 'dev/_sfx_lib8/675930.mp3': ['assets/audio/user/vox2_483253_1.m4a'] } };
+const ROT_OFF = Q.get('rot') === 'off', rotN = new WeakMap();
+if (!ROT_OFF && !OFF && init()) for (const v of Object.values(ROT)) for (const alts of Object.values(v)) for (const src of alts)
+  rawOf(src).then(b => { bufs['r:' + src] = prep(b, 2.5); }).catch(e => console.warn('[sfx] 輪流的聲音讀不到', src, e));
+function rotOf(f, x) {
+  if (ROT_OFF || PROBE || PROBE_SL || !f || !x.src) return null;
+  const alts = (ROT[charOf(f)] || {})[x.src]; if (!alts) return null;
+  const m = rotN.get(f) || {}; rotN.set(f, m); const i = m[x.src] = ((m[x.src] ?? -1) + 1) % (alts.length + 1);
+  return i ? 'r:' + alts[i - 1] : null;   // 0＝原本的聲音
+}
 function slot(f, sl, base = {}, k = 1, rate = 1) {
   if (muted(f)) return;
   const prev = CUR, prevCh = CURCH; CUR = sl; CURCH = f ? charOf(f) : null;
   const { own, com, gone } = itemsFor(f, sl), ownRep = own.some(x => x.mode === 'replace'), comRep = com.some(x => x.mode === 'replace');
   if (!ownRep) { if (!comRep && base.common) base.common(); if (base.own) base.own(); }
   if (PROBE_SL) PROBE_SL.push({ slot: sl, mv: mvKey(sl), ch: CURCH });
-  for (const x of ownRep ? own : com.concat(own)) { const t = uTuneOf(x, CURCH, CURMV, sl); play(uName(x), SLOTS[sl][1] * (t.vol ?? 1) * k, rate * (t.pitch || 1), 0.04, uEx(t)); }
+  for (const x of ownRep ? own : com.concat(own)) { const t = uTuneOf(x, CURCH, CURMV, sl), r = rotOf(f, x);
+    if (r) { play(r, SLOTS[sl][1] * (t.vol ?? 1) * k, rate, 0.04); continue; }   // 輪流：這次換播另一個聲音（音量跟原本一樣，不套原本的剪短／音高）
+    play(uName(x), SLOTS[sl][1] * (t.vol ?? 1) * k, rate * (t.pitch || 1), 0.04, uEx(t)); }
   if (PROBE) for (const x of gone) play(uName(x), 0, 1, 0, null, true);   // 管理頁列出「已刪除」那一行（遊戲裡不播）
   CUR = prev; CURCH = prevCh;
 }
