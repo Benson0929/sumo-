@@ -47,6 +47,48 @@ export const SETTINGS = {
    "label": "2G 低沉咻",
    "mv": "jump",
    "pitch": 0.76
+  },
+  {
+   "ch": "fighter5",
+   "slot": "slam",
+   "mode": "add",
+   "vol": 0.56,
+   "src": "assets/audio/sfx/azra_j.wav",
+   "label": "AZRA 16 Magic Whoosh（厚、悶）",
+   "mv": "slam",
+   "len": 2150,
+   "pitch": 0.61
+  },
+  {
+   "ch": "fighter5",
+   "slot": "jump",
+   "mode": "add",
+   "vol": 0.7,
+   "src": "assets/audio/sfx/whiff_heavy.wav",
+   "label": "2G 低沉咻",
+   "mv": "jump2",
+   "pitch": 0.68
+  },
+  {
+   "ch": "fighter5",
+   "slot": "land",
+   "mode": "add",
+   "vol": 0.58,
+   "src": "assets/audio/sfx/whiff_heavy.wav",
+   "label": "2G 低沉咻",
+   "mv": "land",
+   "pitch": 0.76
+  },
+  {
+   "ch": "fighter5",
+   "slot": "intro",
+   "mode": "add",
+   "vol": 0.28,
+   "src": "assets/audio/sfx/combo_fin.wav",
+   "label": "7F 12 連擊最後一下",
+   "mv": "intro",
+   "len": 2000,
+   "pitch": 1.96
   }
  ],
  "tune": {
@@ -95,19 +137,6 @@ export const SETTINGS = {
    "len": 2000,
    "pitch": 1.33
   },
-  "fighter5|jab3|jab|azra_j": {
-   "vol": 1.8,
-   "pitch": 1.46
-  },
-  "fighter5|jab3|hitLight|hit_light": {
-   "vol": 1.55,
-   "pitch": 0.75
-  },
-  "fighter5|jab1|jab|azra_j": {
-   "vol": 0.1,
-   "len": 2000,
-   "pitch": 1.33
-  },
   "fighter5|air|jab|azra_j": {
    "vol": 1.2,
    "len": 850
@@ -137,9 +166,6 @@ export const SETTINGS = {
    "len": 600,
    "pitch": 0.97
   },
-  "fighter5|fin|comboFin|combo_fin": {
-   "vol": 0.35
-  },
   "fighter5|fin|comboFin|u:assets/audio/sfx/azra_j.wav": {
    "vol": 0.5,
    "len": 2150,
@@ -150,17 +176,6 @@ export const SETTINGS = {
   },
   "fighter5|strong|strong|azra_lout": {
    "del": 1
-  },
-  "fighter5|strong|hitHeavy|hit_heavy": {
-   "vol": 0.55,
-   "delay": 5,
-   "len": 1700,
-   "pitch": 0.72
-  },
-  "fighter5|strongC|charge|azra_charge": {
-   "vol": 0.3,
-   "len": 1450,
-   "pitch": 1.09
   },
   "fighter5|strongC|strong|azra_l": {
    "del": 1
@@ -174,6 +189,76 @@ export const SETTINGS = {
    "vol": 0.8,
    "len": 2150,
    "pitch": 0.61
+  },
+  "fighter5|jab3|jab|azra_j": {
+   "vol": 0.75,
+   "pitch": 1.2
+  },
+  "fighter5|jab3|hitLight|hit_light": {
+   "vol": 0.85,
+   "len": 2300,
+   "pitch": 0.75
+  },
+  "fighter5|jab1|jab|azra_j": {
+   "vol": 0.25,
+   "len": 2000,
+   "pitch": 1.33
+  },
+  "fighter5|fin|comboFin|combo_fin": {
+   "vol": 0.25,
+   "len": 2000,
+   "pitch": 1.96
+  },
+  "fighter5|strong|hitHeavy|hit_heavy": {
+   "vol": 0.3,
+   "len": 1700,
+   "pitch": 0.66
+  },
+  "fighter5|strongC|charge|azra_charge": {
+   "vol": 0.2,
+   "len": 2900,
+   "pitch": 0.82
+  },
+  "fighter5|slam|slam|whiff_heavy": {
+   "del": 1
+  },
+  "fighter5|slam|slam|u:assets/audio/sfx/azra_j.wav": {
+   "len": 2150,
+   "pitch": 0.61
+  },
+  "fighter5|slam|hitHeavy|hit_heavy": {
+   "vol": 0.5,
+   "len": 1250,
+   "pitch": 0.64
+  },
+  "fighter5|jump|jump|u:assets/audio/sfx/whiff_heavy.wav": {
+   "vol": 0.7,
+   "pitch": 0.76
+  },
+  "fighter5|upSpec|hitLight|hit_light": {
+   "del": 1
+  },
+  "fighter5|land|land|azra_land": {
+   "vol": 0.55,
+   "pitch": 0.57
+  },
+  "fighter5|land|land|u:assets/audio/sfx/whiff_heavy.wav": {
+   "vol": 0.15,
+   "len": 2450,
+   "pitch": 0.76
+  },
+  "fighter5|intro|intro|azra_land": {
+   "vol": 0.55,
+   "len": 1400,
+   "pitch": 0.5
+  },
+  "fighter5|intro|intro|u:assets/audio/sfx/combo_fin.wav": {
+   "vol": 0.3,
+   "len": 1300,
+   "pitch": 1.49
+  },
+  "fighter5|roll|roll|roll": {
+   "vol": 0.2
   }
  }
 };
