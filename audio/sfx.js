@@ -139,15 +139,25 @@ let CURCH = null;   // 現在在處理哪隻角色（slot() 裡設定）
 //   TUNE['角色|招|用途|聲音']（新，招＝jab1／jab2／jab3／air／dash／strong／strongC／slam／combo／fin／jump／jump2／land／intro／roll…）
 //   舊的 TUNE['角色|用途|聲音'] 還是有效，當作「這一招沒有自己的數值時」的預設；刀光每一招共用（招＝''）
 let CURMV = '';    // 現在在處理哪一招（每個事件一開始設定）
+// 2026-12-17 使用者：「以後 j 的第一二下合併，這兩下聲音都會一樣」「蓄力的 L 只需要放蓄力的那段聲音，蓄力完的 L 跟 L 點一下的那個音效會一樣」
+//   → J 第二下整個用 J 第一下的（招＝jab1：數值、自己配的聲音、程式原本的音量音高都一樣）；
+//     L 不管有沒有蓄力，打出去、打中都用「L 點一下」（招＝strong；音量、音高不再跟著蓄力變，也不走「蓄力後放開 L」「蓄滿 L 打中」）；
+//     「L 蓄力」（招＝strongC）只剩按住時的蓄力聲。網址加 ?sfxmerge=off 換回原本（第二下、蓄力 L 各自一格）
+const MERGE = Q.get('sfxmerge') !== 'off';
+export const SAMEMV = MERGE ? { jab2: 'jab1' } : {};   // 管理頁也用：哪一招跟哪一招是同一格
+export const L_SAME = MERGE;
+const mvId = id => SAMEMV[id] || id;
+const L_TAP_DMG = 11;   // L 點一下的傷害（game/params.js strong.dmg）：蓄力 L 打中的聲音照這個算，跟點一下一樣大聲
 export const mvKey = sl => sl === 'slash' ? '' : (CURMV || '');
 // 查的順序：這隻角色這一招 → 這隻角色以前共用的 → 全部角色這一招 → 全部角色以前共用的（角色自己調過的永遠優先，「全部角色」不會蓋掉）
 //   ALT：加了「空中 J 打中」「中命中」「空中再跳」「出場」「蓄滿 L 打中」之後，原本的聲音會改走那個用途 → 兩邊的數值互相找得到，不會因為多加一個聲音就失效
 export const ALT = { airHit: 'jabHit', jabHit: 'airHit', hitMid: 'hitLight', hitLight: 'hitMid', jump2: 'jump', jump: 'jump2', intro: 'land', land: 'intro', fullHit: 'strongHit', strongHit: 'fullHit' };
-const tKeys = (ch, m, sl, n) => { const s2 = ALT[sl], k = []; for (const c of ch && ch !== '*' ? [ch, '*'] : ['*']) { k.push(`${c}|${m}|${sl}|${n}`); if (s2) k.push(`${c}|${m}|${s2}|${n}`); if (!n.startsWith('u:')) k.push(`${c}|${sl}|${n}`); } return k; };
+const MVALSO = () => MERGE ? { jab1: 'jab2' } : {};   // 合併前存在 J 第二下的數值：J 第一下沒有自己的才用
+const tKeys = (ch, m, sl, n) => { const s2 = ALT[sl], m2 = MVALSO()[m], k = []; for (const c of ch && ch !== '*' ? [ch, '*'] : ['*']) { k.push(`${c}|${m}|${sl}|${n}`); if (s2) k.push(`${c}|${m}|${s2}|${n}`); if (m2) { k.push(`${c}|${m2}|${sl}|${n}`); if (s2) k.push(`${c}|${m2}|${s2}|${n}`); } if (!n.startsWith('u:')) k.push(`${c}|${sl}|${n}`); } return k; };
 const tuneOf = (ch, mv, sl, n) => { if (!sl) return null; const m = sl === 'slash' ? '' : (mv || ''); for (const k of tKeys(ch, m, sl, n)) if (TUNE[k]) return TUNE[k]; return null; };
 // 自己配的聲音：這一招有自己的數值就整組用它（沒寫的＝預設），沒有就用那一筆自己的設定
 const uTuneOf = (x, ch, mv, sl) => tuneOf(ch, mv, sl, uName(x)) || x;
-const strongMv = c => c > 0.05 ? 'strongC' : 'strong';
+const strongMv = c => !MERGE && c > 0.05 ? 'strongC' : 'strong';
 const mvOn = (name, mv, fn) => on(name, d => { const p = CURMV; CURMV = mv(d) || ''; try { fn(d); } finally { CURMV = p; } });
 const tEx = t => t.delay || t.trim || t.len ? { when: (t.delay || 0) / 1000, off: (t.trim || 0) / 1000, len: (t.len || 0) / 1000 } : null;
 export const userItems = () => USER.map(x => ({ ...x }));
@@ -205,7 +215,7 @@ if (typeof localStorage !== 'undefined') { reloadUser(); addEventListener('stora
 let CUR = null;   // 管理頁用：probe 時記下聲音是哪個用途
 function itemsFor(f, sl) {
   const ch = f ? charOf(f) : null;
-  const m = mvKey(sl), okMv = x => !x.mv || x.mv === m;   // 有 mv 的＝只加在那一招
+  const m = mvKey(sl), okMv = x => !x.mv || mvId(x.mv) === m;   // 有 mv 的＝只加在那一招（合併的招：J 第二下的算 J 第一下）
   const pick = c => { const l = USER.filter(x => x.slot === sl && x.ch === c && okMv(x)); return l.filter(x => x.mv || !l.some(y => y.mv && y.src === x.src)); };   // 同一個檔案兩筆（一筆只在這一招）：只播一次
   const isGone = x => !!(tuneOf(ch, CURMV, sl, uName(x)) || {}).del;   // 管理頁在這一格刪掉的（不播、也不算「取代」）
   const own = ch ? pick(ch) : [], com = pick('*');
@@ -230,8 +240,9 @@ const JABV = { jab1: [0.6, 1], jab2: [0.62, 1.06], jab3: [0.75, 0.94], air: [0.6
 const LIGHT_SW = { jab1: 1, jab2: 1, jab3: 1, air: 1, dash: 1, getupAtk: 1 };
 const SLASH_IDS = { jab1: 1, jab2: 1, jab3: 1, air: 1, dash: 1, strong: 1, slam: 1, getupAtk: 1 };
 const jabOwn = (f, v, r) => () => { const s = per(f).jab; if (s) play(s, v, r); };
-mvOn('swing', d => d.id === 'strong' ? strongMv(d.charge || 0) : d.id, ({ f, id, charge = 0 }) => {
-  const jv = JABV[id];
+mvOn('swing', d => d.id === 'strong' ? strongMv(d.charge || 0) : mvId(d.id), ({ f, id, charge: charge0 = 0 }) => {
+  const charge = L_SAME ? 0 : charge0;   // 蓄力完的 L＝L 點一下（聲音不跟著蓄力變）
+  const jv = JABV[mvId(id)];
   // J：有專屬聲音的角色才出聲（KAI 的 12 號）；2026-12-16 使用者：「普攻是把兩個聲音疊在一起，這很好，但我希望 12 的聲音再小一點」→ ×0.6（約 -4 dB），打中的聲音（3D）不變
   if (jv) slot(f, 'jab', { own: jabOwn(f, jv[0] * J_K, jv[1]) }, 1, jv[1]);
   if (LIGHT_SW[id]) slot(f, 'whiffLight', {}, 1, jv ? jv[1] : 1);
@@ -251,7 +262,8 @@ mvOn('jump', d => d.air ? 'jump2' : 'jump', ({ f, air }) => {   // 跳／二段�
   slot(f, sl, { own: () => { const s = per(f).jump; if (s) play(s, air ? 0.6 : 0.5, air ? 1.12 : 1); } }, 1, r);
 });
 const JABS = { jab1: 1, jab2: 1, jab3: 1, air: 1 };
-mvOn('hit', d => d.fin ? 'fin' : d.id === 'strong' ? strongMv(d.charge || 0) : (d.id || 'hit'), ({ a, fin, light, dmg, id, charge = 0 }) => {
+mvOn('hit', d => d.fin ? 'fin' : d.id === 'strong' ? strongMv(d.charge || 0) : mvId(d.id || 'hit'), ({ a, fin, light, dmg: dmg0, id, charge: charge0 = 0 }) => {
+  const charge = L_SAME ? 0 : charge0, dmg = L_SAME && id === 'strong' ? L_TAP_DMG : dmg0;   // 蓄力完的 L 打中＝L 點一下打中
   if (JABS[id]) {   // 角色專屬的普攻打中（KAI 61 號電擊）疊在打中聲上
     const r = id === 'jab3' ? 0.94 : 1;
     slot(a, id === 'air' && has(a, 'airHit') ? 'airHit' : 'jabHit', { own: () => { const jh = per(a).jabHit; if (jh) play(jh, 0.45, r); } }, 1, r);

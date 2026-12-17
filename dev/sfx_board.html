@@ -175,7 +175,7 @@
 <div id="files"></div>
 <script type="module">
 import { emit } from '../game/events.js';
-import { bindSfx, probe, probeSlots, LABEL, SLOTS, userItems, saveUser, userLoaded, userTune, preview, savedUser, draftUser, USER_KEY, ALT, localSaved, bakedUser } from '../audio/sfx.js';
+import { bindSfx, probe, probeSlots, LABEL, SLOTS, userItems, saveUser, userLoaded, userTune, preview, savedUser, draftUser, USER_KEY, ALT, localSaved, bakedUser, SAMEMV, L_SAME } from '../audio/sfx.js';
 
 const CHARS = [
   { id: 'fighter1', name: 'BULK', links: [['sfx_bulk.html', '挑選']] },
@@ -219,12 +219,15 @@ document.getElementById('modeNote').addEventListener('click', async e => {
 });
 
 // 每個技能在遊戲裡會送出的事件（[延遲毫秒, 事件, 內容]；'charge' = 按住 L 蓄力這段時間）
+const JROW = 'J 第一、二下';
 const hitL = (f, dmg, id) => ['hit', { a: f, t: FOE, fin: false, light: true, dmg, id }];
 const hitH = (f, dmg, id, charge = 0) => ['hit', { a: f, t: FOE, fin: false, light: false, dmg, id, charge }];
 const ROWS = [
   { grp: '普攻' },
+  // 2026-12-17 使用者：「以後 j 的第一二下合併，這兩下聲音都會一樣」→ 一列（遊戲裡第二下用第一下的；?sfxmerge=off 才分開）
+  ...(SAMEMV.jab2 ? [{ name: JROW, key: '按 J／連按 J（第一、二下聲音一樣），打中', ev: f => [[0, 'swing', { f, id: 'jab1', charge: 0 }], [40, ...hitL(f, 4, 'jab1')]] }] : [
   { name: 'J 第一下', key: '按 J，打中', ev: f => [[0, 'swing', { f, id: 'jab1', charge: 0 }], [40, ...hitL(f, 4, 'jab1')]] },
-  { name: 'J 第二下', key: '連按 J，打中', ev: f => [[0, 'swing', { f, id: 'jab2', charge: 0 }], [40, ...hitL(f, 4, 'jab2')]] },
+  { name: 'J 第二下', key: '連按 J，打中', ev: f => [[0, 'swing', { f, id: 'jab2', charge: 0 }], [40, ...hitL(f, 4, 'jab2')]] }]),
   { name: 'J 第三下', key: '連按 J，打中', ev: f => [[0, 'swing', { f, id: 'jab3', charge: 0 }], [40, ...hitL(f, 7, 'jab3')]] },
   { name: 'J 揮空', key: '按 J 沒打到', ev: f => [[0, 'swing', { f, id: 'jab1', charge: 0 }]] },
   { name: '空中 J（迴旋踢）', key: '跳起來按 J，打中', ev: f => [[0, 'swing', { f, id: 'air', charge: 0 }], [60, ...hitL(f, 7, 'air')]] },
@@ -234,7 +237,8 @@ const ROWS = [
   { name: '12 連擊最後一下', key: '第 12 下把人打飛', ev: f => [[0, 'hit', { a: f, t: FOE, fin: true, light: false, dmg: 0, id: 'clashFinish' }]] },
   { grp: '重擊 L' },
   { name: 'L 點一下', key: '按 L 馬上放，打中', ev: f => [[0, 'swing', { f, id: 'strong', charge: 0 }], [50, ...hitH(f, 11, 'strong')]] },
-  { name: 'L 按住蓄力', key: '按住 L 到蓄滿（1.75 秒）再打出去', ev: f => [[0, 'charge', 1750], [0, 'swing', { f, id: 'strong', charge: 1 }], [50, ...hitH(f, 17, 'strong', 1)]] },
+  // 2026-12-17 使用者：「蓄力的 L 只需要放蓄力的那段聲音，蓄力完的 L 跟 L 點一下的那個音效會一樣」→ 這一格只列蓄力聲（only）；▶ 照遊戲播：蓄力聲＋放開時「L 點一下」的聲音
+  { name: 'L 按住蓄力', key: L_SAME ? '按住 L 蓄力。這一格只有蓄力聲；放開打出去、打中的聲音跟「L 點一下」一樣（▶ 會一起播）' : '按住 L 到蓄滿（1.75 秒）再打出去', ev: f => [[0, 'charge', 1750], [0, 'swing', { f, id: 'strong', charge: 1 }], [50, ...hitH(f, 17, 'strong', 1)]], ...(L_SAME ? { only: 'charge' } : {}) },
   { name: '跳＋L 下墜重擊', key: '空中按 L，砸地打中', ev: f => [[0, 'swing', { f, id: 'slam', charge: 0 }], [380, 'land', { f, impact: 1, slam: true, intro: false }], [0, ...hitH(f, 12, 'slam')]] },
   { grp: '移動' },
   { name: '跳', key: '空白鍵', ev: f => [[0, 'jump', { f, air: false }]] },
@@ -280,7 +284,7 @@ async function one(n) { await ready(); window.__sfx(n); }
 //   按 ▶ 播：影片從頭播，聲音照影片的時間送（跟遊戲裡同一個時間點），只送這一列會用到的事件（例如「跳」不送落地）
 const VDIR = '../assets/sfxclips/';
 let VIDX = {};
-const ROWCLIP = { '一般落地': 'jump', '刀光': 'j1' };   // 沒有自己影片的列借別的（只送這一列的事件）
+const ROWCLIP = { '一般落地': 'jump', '刀光': 'j1', [JROW]: 'j2' };   // J 第一、二下：用第二下的影片（兩下都會響，聲音一樣）   // 沒有自己影片的列借別的（只送這一列的事件）
 function clipOf(r, cid) { const cl = VIDX[cid] && VIDX[cid].clips; if (!cl || !r || !r.name) return null; return Object.values(cl).find(x => x.row === r.name) || (ROWCLIP[r.name] && cl[ROWCLIP[r.name]]) || null; }
 // 2026-12-16 J 第三下影片重錄（原本第三下沒錄到）→ 重做過的影片在 index.json 帶 v，網址加 ?v= 讓瀏覽器不要用舊的
 function vidHtml(ri, r, c) { const cl = clipOf(r, c.id); return cl ? `<div class="vid" data-v="${ri}|${c.id}" title="按一下：播影片＋聲音"><video src="${VDIR}${cl.mp4}${cl.v ? '?v=' + cl.v : ''}" poster="${VDIR}${cl.poster}${cl.v ? '?v=' + cl.v : ''}" preload="none" muted playsinline></video><span class="vt">▶ ${cl.dur.toFixed(1)} 秒</span></div>` : ''; }
@@ -337,15 +341,17 @@ const TSL = [   // [欄位, 名稱, 最小, 最大, 一格, 預設, 顯示]（�
 ];
 const isU = n => n.startsWith('u:');
 const mvOf = (sl, mv) => sl === 'slash' ? '' : (mv || '');   // 刀光每一招共用
-const MVNAME = { jab1: 'J 第一下', jab2: 'J 第二下', jab3: 'J 第三下', air: '空中 J', dash: '突進', strong: 'L 點一下', strongC: 'L 蓄力', slam: '跳＋L', combo: '12 連擊前 11 下', fin: '12 連擊最後一下',
+const MVNAME = { jab1: SAMEMV.jab2 ? JROW : 'J 第一下', jab2: SAMEMV.jab2 ? JROW : 'J 第二下', jab3: 'J 第三下', air: '空中 J', dash: '突進', strong: 'L 點一下', strongC: 'L 蓄力', slam: '跳＋L', combo: '12 連擊前 11 下', fin: '12 連擊最後一下',
   jump: '跳', jump2: '空中再跳', land: '一般落地', intro: '開場從天而降', roll: '翻滾', climb: '爬上平台', parry: '彈反成功', grab: '抓投', throw: '抓投', getupAtk: '爬上來反擊', shake: '震飛', taunt: '嘲諷', upSpec: '上升技', collapse: '神像塌陷' };
 // 這一格用的是哪一筆「自己配的聲音」（跟遊戲 itemsFor 一樣的挑法）
-function itemOf(items, ch, sl, mv, n) { const src = n.slice(2), ok = x => x.src === src && x.slot === sl && (!x.mv || x.mv === mv); return items.find(x => ok(x) && x.ch === ch) || items.find(x => ok(x) && x.ch === '*') || null; }
+function itemOf(items, ch, sl, mv, n) { const src = n.slice(2), ok = x => x.src === src && x.slot === sl && (!x.mv || (SAMEMV[x.mv] || x.mv) === mv); return items.find(x => ok(x) && x.ch === ch) || items.find(x => ok(x) && x.ch === '*') || null; }
 // 這一格現在的數值（跟遊戲 audio/sfx.js 的 tuneOf／uTuneOf 一模一樣的查法）→ [數值, 從哪來：own 這隻角色這一招／old 以前共用的／all 全部角色這一招／item 那一筆的基本設定／none]
 function tKeysB(ch, m, sl, n) {
-  const s2 = ALT[sl], r = [];
+  const s2 = ALT[sl], r = [], m2 = SAMEMV.jab2 && m === 'jab1' ? 'jab2' : null;   // 合併前存在 J 第二下的數值（第一下沒有自己的才用）
   for (const c of ch && ch !== '*' ? [ch, '*'] : ['*']) { const who = c === '*' && ch !== '*' ? 'all' : 'own';
-    r.push([`${c}|${m}|${sl}|${n}`, who]); if (s2) r.push([`${c}|${m}|${s2}|${n}`, who]); if (!isU(n)) r.push([`${c}|${sl}|${n}`, 'old']); }
+    r.push([`${c}|${m}|${sl}|${n}`, who]); if (s2) r.push([`${c}|${m}|${s2}|${n}`, who]);
+    if (m2) { r.push([`${c}|${m2}|${sl}|${n}`, 'old']); if (s2) r.push([`${c}|${m2}|${s2}|${n}`, 'old']); }
+    if (!isU(n)) r.push([`${c}|${sl}|${n}`, 'old']); }
   return r;
 }
 function effOf(tune, items, ch, mv, sl, n) {
@@ -386,10 +392,10 @@ let CLIP = null, PST = null;   // PST：打開貼上表單的那一格 '列|角�
 const readClip = () => { try { CLIP = JSON.parse(localStorage.getItem(CLIP_KEY) || 'null'); } catch (e) { CLIP = null; } };
 // 每個技能（表格的列）會用到哪些用途：貼上時先列這些
 const ROW_SLOTS = {
-  'J 第一下': ['jab', 'jabHit', 'hitLight', 'hitAny'], 'J 第二下': ['jab', 'jabHit', 'hitLight', 'hitAny'], 'J 第三下': ['jab', 'jabHit', 'hitMid', 'hitAny'],
+  'J 第一下': ['jab', 'jabHit', 'hitLight', 'hitAny'], 'J 第二下': ['jab', 'jabHit', 'hitLight', 'hitAny'], [JROW]: ['jab', 'jabHit', 'hitLight', 'hitAny'], 'J 第三下': ['jab', 'jabHit', 'hitMid', 'hitAny'],
   'J 揮空': ['whiffLight', 'jab'], '空中 J（迴旋踢）': ['airHit', 'hitMid', 'hitAny'], '突進': ['dash', 'dashHit', 'hitAny'],
   '12 連擊前 11 下': ['comboEach'], '12 連擊最後一下': ['comboFin'],
-  'L 點一下': ['strong', 'strongHit', 'hitHeavy', 'hitAny'], 'L 按住蓄力': ['charge', 'chargeRelease', 'fullHit', 'strong', 'hitHeavy'],
+  'L 點一下': ['strong', 'strongHit', 'hitHeavy', 'hitAny'], 'L 按住蓄力': L_SAME ? ['charge'] : ['charge', 'chargeRelease', 'fullHit', 'strong', 'hitHeavy'],
   '跳＋L 下墜重擊': ['slam', 'slamHit'], '跳': ['jump'], '空中再跳（上升技）': ['jump2'], '一般落地': ['land'], '開場從天而降': ['intro'],
   '翻滾': ['roll'], '爬上平台': ['climb'], '彈反成功': ['parry'], '刀光': ['slash'], '神像塌陷跪下': ['collapse'],
 };
@@ -402,7 +408,7 @@ function rowSlots(r, cid) {
 }
 function pasteForm(ri, c, res) {
   const r = ri === 's0' ? SCENE[0] : ROWS[+ri], mvs = rowSlots(r, c.id);
-  const main = [...new Set([...(ROW_SLOTS[r.name] || []), ...res.map(x => x.slot).filter(Boolean), ...Object.keys(mvs)])].filter(k => SLOTS[k] && k in mvs);
+  const main = [...new Set([...(ROW_SLOTS[r.name] || []), ...res.map(x => x.slot).filter(Boolean), ...Object.keys(mvs)])].filter(k => SLOTS[k] && k in mvs && (!r.only || k === r.only));   // only：這一列只放那個用途（刀光、L 蓄力）
   if (!main.length) return `<div class="pf" data-pf="${ri}|${c.id}"><div>「${esc(r.name)}」在遊戲裡還沒有放聲音的時機，所以沒辦法貼在這一招（貼了也不會響）。要這一招有聲音，跟 Claude 說，要先在遊戲程式加上。</div><div class="btnrow"><button class="del" data-pfx>關掉</button></div></div>`;
   const same = CLIP.slot && (main.includes(CLIP.slot) ? CLIP.slot : main.includes(ALT[CLIP.slot]) ? ALT[CLIP.slot] : null);   // 表格裡複製的：同一個用途（或對應的那個）
   const guess = same || (CLIP.use && USE2SLOT[CLIP.use]) || (CLIP.sec && SEC2SLOT[CLIP.sec]) || null, def = main.includes(guess) ? guess : main[0];
@@ -477,7 +483,7 @@ function goneLis(ri, cid, all) {
   const mvs = new Set(all.map(x => mvOf(x.slot, x.mv))), shown = new Set(all.map(x => x.slot + '|' + x.n));
   for (const k of Object.keys(tune)) {
     if (!tune[k] || !tune[k].del) continue; const [c, m, sl, ...r] = k.split('|'), n = r.join('|');
-    if (c !== cid || !SLOTS[sl] || !n || !mvs.has(m) || shown.has(sl + '|' + n)) continue;
+    if (c !== cid || !SLOTS[sl] || !n || !mvs.has(m) || shown.has(sl + '|' + n) || (ROWS[+ri] && ROWS[+ri].only && sl !== ROWS[+ri].only)) continue;
     const u = isU(n) && items.find(o => o.src === n.slice(2)); h += liGone(ri, cid, { n, slot: sl, mv: m }, null, u ? u.label : null);
   }
   return h;
@@ -735,7 +741,7 @@ document.getElementById('parseBtn').onclick = async () => {
     const m = await pageMeta(r.pg).catch(() => null); if (!m) { errs.push('讀不到 ' + r.pg.file); continue; }
     for (const e of r.out) {
       const info = m[e.key]; if (!info) { errs.push(`${r.pg.tag} 沒有 ${e.key} 號`); continue; }
-      const sl = r.pg.letter ? SEC2SLOT[e.sec] : USE2SLOT[e.use];
+      const sl0 = r.pg.letter ? SEC2SLOT[e.sec] : USE2SLOT[e.use], sl = L_SAME && { fullHit: 'strongHit', chargeRelease: 'strong' }[sl0] || sl0;   // 蓄力完的 L＝L 點一下：挑選頁的「蓄滿 L 打中」「蓄力後放開」改用 L 點一下的用途
       const use = r.pg.letter ? (m['sec' + e.sec] || e.sec + ' 號題') : e.use;
       PV.push({ ch: r.pg.ch, slot: sl || '', mode: sl ? SLOTS[sl][3] : 'add', vol: 1, src: info.src, label: `${r.pg.tag.replace('挑選 ', '').replace(' 挑選', '')} ${e.key} ${info.name}`.trim(), use, noSlot: !sl });
     }
@@ -771,6 +777,8 @@ document.getElementById('preview').addEventListener('click', async e => {
 const SLOT2ROW = { jab: 'J 第一下', whiffLight: 'J 揮空', slash: '刀光', jabHit: 'J 第一下', airHit: '空中 J（迴旋踢）', dash: '突進', dashHit: '突進', strong: 'L 點一下', chargeRelease: 'L 按住蓄力',
   strongHit: 'L 點一下', fullHit: 'L 按住蓄力', charge: 'L 按住蓄力', slam: '跳＋L 下墜重擊', slamHit: '跳＋L 下墜重擊', comboEach: '12 連擊前 11 下', comboFin: '12 連擊最後一下',
   hitLight: 'J 第一下', hitMid: 'J 第三下', hitHeavy: 'L 點一下', hitAny: 'J 第一下', jump: '跳', jump2: '空中再跳（上升技）', land: '一般落地', intro: '開場從天而降', roll: '翻滾', climb: '爬上平台', parry: '彈反成功' };
+if (SAMEMV.jab2) for (const k in SLOT2ROW) if (SLOT2ROW[k] === 'J 第一下') SLOT2ROW[k] = JROW;   // 合併後的列名
+if (L_SAME) { SLOT2ROW.chargeRelease = 'L 點一下'; SLOT2ROW.fullHit = 'L 點一下'; }
 function demo(x, btn) {
   const f = x.ch === '*' ? BASE : FT[x.ch];
   if (x.slot === 'collapse') return run(BASE, SCENE[0].ev, btn);
