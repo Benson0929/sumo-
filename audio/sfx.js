@@ -36,7 +36,7 @@ export const LABEL = {
 };
 // probe(fn)：執行 fn 裡送出的事件，但不出聲，只回傳「會播哪些聲音」（管理頁用來算每個角色每個技能接了什麼）
 let PROBE = null;
-export function probe(fn) { const r = PROBE = []; PROBE_SL = []; try { fn(); } finally { PROBE = null; PROBE_SL = null; } return r; }
+export function probe(fn, extra) { const keep = USER; if (extra) USER = USER.concat(extra); const r = PROBE = []; PROBE_SL = []; try { fn(); } finally { PROBE = null; PROBE_SL = null; USER = keep; } return r; }   // extra：假裝多了這些「自己配的聲音」（管理頁貼上前先算音量）
 // 管理頁：這一招會經過哪些用途（沒有聲音的用途也算），每個用途屬於哪一招（mv）→ 貼上時用
 let PROBE_SL = null;
 export function probeSlots(fn, extra) {   // extra：假裝多了這些「自己配的聲音」（看加了之後會不會經過那個用途）
@@ -76,10 +76,11 @@ if (!OFF) {
 // 播一個聲音：vol 音量、rate 音高（每次隨機一點點，同一個聲音連續出現不會像機器）
 const recent = {};
 //   ex（自己配的聲音的滑桿，2026-12-16）：when 延後幾秒、off 從第幾秒開始播（剪掉開頭）、len 只播幾秒（最後 0.06 秒淡出）
-function play(n, vol = 1, rate = 1, jitter = 0.04, ex = null) {
-  if (!n.startsWith('u:')) { const tn = tuneOf(CURCH, CURMV, CUR, n); if (tn) { vol *= tn.vol ?? 1; rate *= tn.pitch || 1; ex = tEx(tn) || ex; } }   // 管理頁表格的滑桿（程式裡原本的聲音）
-  if (PROBE) { PROBE.push({ n, vol, rate, slot: CUR, ch: CURCH, mv: mvKey(CUR), ex }); return; }
-  if (!ctx || !bufs[n]) return;
+// 2026-12-16 使用者：「也有刪除某個音效的鍵」→ 管理頁某一格刪掉的聲音：TUNE 那一格寫 del: 1（只有那隻角色那一招不播）；gone＝自己配的聲音在這一格被刪
+function play(n, vol = 1, rate = 1, jitter = 0.04, ex = null, gone = false) {
+  if (!n.startsWith('u:')) { const tn = tuneOf(CURCH, CURMV, CUR, n); if (tn) { if (tn.del) gone = true; vol *= tn.vol ?? 1; rate *= tn.pitch || 1; ex = tEx(tn) || ex; } }   // 管理頁表格的滑桿（程式裡原本的聲音）
+  if (PROBE) { PROBE.push({ n, vol, rate, slot: CUR, ch: CURCH, mv: mvKey(CUR), ex, del: gone }); return; }
+  if (gone || !ctx || !bufs[n]) return;
   unlock(); if (ctx.state !== 'running') return;
   const now = ctx.currentTime;
   if (recent[n] && now - recent[n] < 0.03) return;   // 同一格兩人同時觸發（例如開場兩人一起落地）只播一次
@@ -206,17 +207,20 @@ function itemsFor(f, sl) {
   const ch = f ? charOf(f) : null;
   const m = mvKey(sl), okMv = x => !x.mv || x.mv === m;   // 有 mv 的＝只加在那一招
   const pick = c => { const l = USER.filter(x => x.slot === sl && x.ch === c && okMv(x)); return l.filter(x => x.mv || !l.some(y => y.mv && y.src === x.src)); };   // 同一個檔案兩筆（一筆只在這一招）：只播一次
-  return { own: ch ? pick(ch) : [], com: pick('*') };
+  const isGone = x => !!(tuneOf(ch, CURMV, sl, uName(x)) || {}).del;   // 管理頁在這一格刪掉的（不播、也不算「取代」）
+  const own = ch ? pick(ch) : [], com = pick('*');
+  return { own: own.filter(x => !isGone(x)), com: com.filter(x => !isGone(x)), gone: own.concat(com).filter(isGone) };
 }
 // 滑桿：delay 延後毫秒、trim 剪掉開頭毫秒、len 只播幾毫秒（0＝整段）、pitch 音高倍率、vol 音量倍率
 const uEx = x => x.delay || x.trim || x.len ? { when: (x.delay || 0) / 1000, off: (x.trim || 0) / 1000, len: (x.len || 0) / 1000 } : null;
 const has = (f, sl) => { const r = itemsFor(f, sl); return r.own.length + r.com.length > 0; };
 function slot(f, sl, base = {}, k = 1, rate = 1) {
   const prev = CUR, prevCh = CURCH; CUR = sl; CURCH = f ? charOf(f) : null;
-  const { own, com } = itemsFor(f, sl), ownRep = own.some(x => x.mode === 'replace'), comRep = com.some(x => x.mode === 'replace');
+  const { own, com, gone } = itemsFor(f, sl), ownRep = own.some(x => x.mode === 'replace'), comRep = com.some(x => x.mode === 'replace');
   if (!ownRep) { if (!comRep && base.common) base.common(); if (base.own) base.own(); }
   if (PROBE_SL) PROBE_SL.push({ slot: sl, mv: mvKey(sl), ch: CURCH });
   for (const x of ownRep ? own : com.concat(own)) { const t = uTuneOf(x, CURCH, CURMV, sl); play(uName(x), SLOTS[sl][1] * (t.vol ?? 1) * k, rate * (t.pitch || 1), 0.04, uEx(t)); }
+  if (PROBE) for (const x of gone) play(uName(x), 0, 1, 0, null, true);   // 管理頁列出「已刪除」那一行（遊戲裡不播）
   CUR = prev; CURCH = prevCh;
 }
 

@@ -131,6 +131,15 @@
   body.ro .localonly, body.ro #clipBar, body.ro .card a { display: none !important; }
   body.ro .csave, body.ro .pst, body.ro #histBox, body.ro #draftBar, body.ro #copyMine, body.ro [data-tall], body.ro [data-tcopy], body.ro [data-tpaste], body.ro [data-treset], body.ro [data-tundo], body.ro [data-msave], body.ro [data-mdel], body.ro #mine .del { display: none !important; }
   body.ro input[type=range], body.ro select, body.ro input[type=checkbox] { pointer-events: none; opacity: .45; }
+  /* 2026-12-16 使用者：「要把 J 第三下裡的某個音效複製到空中 J，直接去那欄複製到另一欄貼上就好」「也有刪除某個音效的鍵」→ 每個聲音右邊：複製／刪除 */
+  li[data-tk] > .acts { grid-column: 3; grid-row: 1 / span 2; display: flex; flex-direction: column; gap: 2px; }
+  li .acts button { font-size: 11px; line-height: 15px; padding: 0 6px; background: none; border: 1px solid #444; color: #aaa; cursor: pointer; white-space: nowrap; }
+  li .acts button:hover { border-color: var(--red); color: #fff; }
+  li .acts button.on { background: var(--red); border-color: var(--red); color: #fff; }
+  li.gone .lab { text-decoration: line-through; color: #777; cursor: default; border-bottom: none; }
+  li.gone .lab:hover { color: #777; }
+  li.gone .v { color: #777; }
+  body.ro li .acts, body.ro li.gone { display: none !important; }
 </style></head><body>
 <header>
   <h1>SUMO77 <b>音效管理</b></h1>
@@ -394,12 +403,13 @@ function pasteForm(ri, c, res) {
   const r = ri === 's0' ? SCENE[0] : ROWS[+ri], mvs = rowSlots(r, c.id);
   const main = [...new Set([...(ROW_SLOTS[r.name] || []), ...res.map(x => x.slot).filter(Boolean), ...Object.keys(mvs)])].filter(k => SLOTS[k] && k in mvs);
   if (!main.length) return `<div class="pf" data-pf="${ri}|${c.id}"><div>「${esc(r.name)}」在遊戲裡還沒有放聲音的時機，所以沒辦法貼在這一招（貼了也不會響）。要這一招有聲音，跟 Claude 說，要先在遊戲程式加上。</div><div class="btnrow"><button class="del" data-pfx>關掉</button></div></div>`;
-  const guess = (CLIP.use && USE2SLOT[CLIP.use]) || (CLIP.sec && SEC2SLOT[CLIP.sec]) || null, def = main.includes(guess) ? guess : main[0];
+  const same = CLIP.slot && (main.includes(CLIP.slot) ? CLIP.slot : main.includes(ALT[CLIP.slot]) ? ALT[CLIP.slot] : null);   // 表格裡複製的：同一個用途（或對應的那個）
+  const guess = same || (CLIP.use && USE2SLOT[CLIP.use]) || (CLIP.sec && SEC2SLOT[CLIP.sec]) || null, def = main.includes(guess) ? guess : main[0];
   const opt = k => `<option value="${k}"${k === def ? ' selected' : ''}>${esc(SLOTS[k][0])}</option>`;
   return `<div class="pf" data-pf="${ri}|${c.id}" data-mvs="${esc(JSON.stringify(mvs))}"><div>把 <b>${esc(CLIP.label)}</b> 加到 <b>${esc(c.name)}・${esc(r.name)}</b> <button class="s" data-pfraw title="只聽複製的這個聲音">▶</button></div>
     <label>用在<select data-pfslot>${main.map(opt).join('')}</select></label>
     ${c.id === '*' ? '' : `<label>給誰<select data-pfch><option value="${c.id}">只有 ${esc(c.name)}</option><option value="*">五隻角色都用</option></select></label>`}
-    <label>方式<select data-pfmode>${modeOpts(SLOTS[def] ? SLOTS[def][3] : 'add')}</select></label>
+    <label>方式<select data-pfmode>${modeOpts(CLIP.eff ? 'add' : SLOTS[def] ? SLOTS[def][3] : 'add')}</select></label>
     <div class="btnrow"><button class="save" data-pfok>加上並儲存</button><button class="del" data-pfx>取消</button></div>
     <div class="note">只加在「${esc(r.name)}」這一招，不會加到別的招（刀光例外：每一招共用）。加上之後可以點名稱打開滑桿調。</div></div>`;
 }
@@ -408,7 +418,7 @@ function drawClip() {
   let b = document.getElementById('clipBar');
   if (!b) { b = document.createElement('div'); b.id = 'clipBar'; const t = document.getElementById('tb'), w = t.closest('.wrap') || t; w.parentNode.insertBefore(b, w); }
   b.classList.toggle('on', !!CLIP);
-  b.innerHTML = CLIP ? `<span>已複製：<b>${esc(CLIP.label)}</b></span><button class="s" data-clipraw>▶ 聽</button><span class="note">在下面某個角色某一招那一格按「貼上」</span><button class="del" data-clipx>清掉</button>${CLIPMSG ? `<span style="color:#fff;flex-basis:100%">✓ ${esc(CLIPMSG)}</span>` : ''}` : '';
+  b.innerHTML = CLIP ? `<span>已複製：<b>${esc(CLIP.label)}</b>${CLIP.from ? `（從 ${esc(CLIP.from)}，貼上後音量、音高、延後、剪頭、長度都跟那一格一樣）` : ''}</span><button class="s" data-clipraw>▶ 聽</button><span class="note">在下面某個角色某一招那一格按「貼上」</span><button class="del" data-clipx>清掉</button>${CLIPMSG ? `<span style="color:#fff;flex-basis:100%">✓ ${esc(CLIPMSG)}</span>` : ''}` : '';
 }
 document.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
@@ -423,6 +433,17 @@ document.addEventListener('click', async e => {
     const mv = mvOf(slot, mvs[slot]), st = savedUser(), same = o => o.ch === ch && o.slot === slot && o.src === CLIP.src && (o.mv || '') === mv;
     const old = st.items.find(same), it = old ? { ...old, mode, label: CLIP.label } : { ch, slot, mode, vol: 1, src: CLIP.src, label: CLIP.label }; if (mv) it.mv = mv;   // mv：只加在這一招；本來就有的：原本調的數值保留
     st.items = st.items.filter(o => !same(o)).concat([it]);
+    const un = 'u:' + CLIP.src, owns = [...new Set([cid, ch])].flatMap(c => [slot, ALT[slot]].filter(Boolean).map(sl => `${c}|${mvOf(sl, mv)}|${sl}|${un}`));   // 這一格自己的數值 key
+    for (const k of owns) if (st.tune[k]) { if (CLIP.eff && !old) delete st.tune[k]; else { delete st.tune[k].del; if (!Object.keys(st.tune[k]).length) delete st.tune[k]; } }   // 之前在這一格刪掉的：貼回來就出現
+    if (CLIP.eff && !old) {   // 從表格裡複製的：先假裝加上（音量 1、音高 1），看遊戲在這一格會用多大聲、多高，再換算成跟原本那一格聽到的一樣
+      const e = CLIP.eff; for (const k of ['delay', 'trim', 'len']) if (e[k] > 0) it[k] = Math.round(e[k]);
+      it.vol = 1; it.pitch = 1; draftUser(st.items, st.tune);
+      const r = ri === 's0' ? SCENE[0] : ROWS[+ri], f = cid === '*' ? BASE : FT[cid];
+      const pr = probe(() => { for (const [, n, d] of r.ev(f)) { if (n === 'charge') emit('chargeStart', { f, m: { phase: 'charge', charge: 0 } }); else emit(n, d); } }).filter(p => p.n === un && p.slot === slot && !p.del).pop();
+      if (pr && pr.vol > 0) it.vol = Math.round(Math.min(2, Math.max(0.05, e.gain / pr.vol)) * 100) / 100;
+      if (pr && pr.rate > 0) it.pitch = Math.round(Math.min(2, Math.max(0.5, e.rate / pr.rate)) * 100) / 100;
+      if (it.pitch === 1) delete it.pitch;
+    }
     b.disabled = true; b.textContent = '儲存中…';
     await saveH(st.items, st.tune); await syncDraft(); PST = null; render(); renderMine();
     CLIPMSG = `${old ? '這一格本來就有' : '已把'}「${CLIP.label}」${old ? '，原本調好的數值保留、只更新方式，' : '加到 '}${ch === '*' ? '五隻角色' : chName(ch)}・${mv ? (MVNAME[mv] || mv) + '・' : ''}${SLOTS[slot][0]}（${mode === 'replace' ? '取代原本的' : '疊在原本的上面'}），已儲存、遊戲已經在用了；正在播一次給你聽。`; drawClip();
@@ -430,10 +451,70 @@ document.addEventListener('click', async e => {
   }
 }, true);
 document.addEventListener('change', e => {   // 換用途：方式跟著換成那個用途的預設
-  const s = e.target.closest('[data-pfslot]'); if (!s) return; const m = s.closest('.pf').querySelector('[data-pfmode]'); m.innerHTML = modeOpts(SLOTS[s.value][3]);
+  const s = e.target.closest('[data-pfslot]'); if (!s) return; const m = s.closest('.pf').querySelector('[data-pfmode]'); m.innerHTML = modeOpts(CLIP && CLIP.eff ? 'add' : SLOTS[s.value][3]);
 });
 addEventListener('storage', e => { if (e.key === CLIP_KEY) { readClip(); if (!CLIP) PST = null; drawClip(); render(); } });
 readClip();
+
+// ===== 2026-12-16 使用者：「要把 J 第三下裡的某個音效複製到空中 J（迴旋踢），應該是我直接去那欄複製到另一欄貼上就好」「也有刪除某個音效的鍵」=====
+//   複製：表格裡任何一個聲音（程式原本的、自己配的都可以）→ 放進「已複製」→ 別格按「貼上」；貼上後音量、音高、延後、剪頭、長度都跟原本那一格聽到的一樣
+//   刪除：只拿掉這一格（這隻角色這一招）。自己配、只在這一格的 → 整筆拿掉；程式原本的、或給好幾格共用的 → 這一格記 del（遊戲不播），那一格留一行「已刪除・復原」
+const RESMAP = {};   // 表格裡每一行（tk）→ 那個聲音在那一格實際的音量、音高（複製時用）
+const GONE = [];     // 這次打開頁面整筆拿掉的「自己配的聲音」：{ cell: '列|角色', it } → 那一格留一行「已刪除・復原」（重新整理後就不列了，要找回用「復原上一次儲存」）
+function liActs(ri, ch, x) {
+  const tk = tkOf(ri, ch, x), on = CLIP && CLIP.tk === tk;
+  return `<span class="acts"><button data-scopy class="${on ? 'on' : ''}" title="複製這個聲音（照這一格聽到的音量、音高），到別格按「貼上」">${on ? '已複製' : '複製'}</button>${x.slot ? '<button data-sdel title="從這一格拿掉（只有這隻角色這一招；可以復原）">刪除</button>' : ''}</span>`;
+}
+function liGone(ri, ch, x, gi, label) {
+  return `<li class="gone" data-tk="${esc(tkOf(ri, ch, x))}"${gi != null ? ` data-gi="${gi}"` : ''}><span class="lab">${esc(label || lab(x.n).replace('（共用）', ''))}</span><span class="v">已刪除（這一格不播）</span><span class="acts"><button data-sundo title="放回這一格">復原</button></span></li>`;
+}
+function goneLis(ri, cid, all) {
+  const { items, tune } = savedUser(), here = o => g => o.src === g.it.src && o.slot === g.it.slot && o.ch === g.it.ch && (o.mv || '') === (g.it.mv || '');
+  let h = GONE.map((g, i) => [g, i]).filter(([g]) => g.cell === ri + '|' + cid && !items.some(o => here(o)(g)))
+    .map(([g, i]) => liGone(ri, cid, { n: 'u:' + g.it.src, slot: g.it.slot, mv: g.it.mv || '' }, i, g.it.label)).join('');
+  // 刪掉之後遊戲改走別的用途（例如空中 J 打中刪光了 → 改回 J 打中），上面就列不到 → 照存好的 del 補一行，才能復原
+  const mvs = new Set(all.map(x => mvOf(x.slot, x.mv))), shown = new Set(all.map(x => x.slot + '|' + x.n));
+  for (const k of Object.keys(tune)) {
+    if (!tune[k] || !tune[k].del) continue; const [c, m, sl, ...r] = k.split('|'), n = r.join('|');
+    if (c !== cid || !SLOTS[sl] || !n || !mvs.has(m) || shown.has(sl + '|' + n)) continue;
+    const u = isU(n) && items.find(o => o.src === n.slice(2)); h += liGone(ri, cid, { n, slot: sl, mv: m }, null, u ? u.label : null);
+  }
+  return h;
+}
+const PEAK = {};
+async function peakOf(src) {   // 程式原本的聲音沒有被拉音量；貼上變成「自己配的」會拉到峰值 0.89 → 先量原本的峰值，貼上時換算回一樣大聲
+  if (PEAK[src]) return PEAK[src];
+  const ab = await (await fetch('../' + src)).arrayBuffer(), b = await new OfflineAudioContext(1, 1, 44100).decodeAudioData(ab);
+  let p = 0; for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c); for (let i = 0; i < d.length; i++) { const v = Math.abs(d[i]); if (v > p) p = v; } }
+  return (PEAK[src] = p || 1);
+}
+async function copyCell(tk) {
+  const x = RESMAP[tk]; if (!x) return;
+  const { ri, ch, sl } = tkParts(tk), builtin = !isU(x.n), src = builtin ? `assets/audio/sfx/${x.n}.wav` : x.n.slice(2);
+  let peak = 1; if (builtin) { try { peak = await peakOf(src); } catch (e) { peak = 0.89; } }
+  const ex = x.ex || {}, from = `${ch === '*' ? '場景' : chName(ch)}・${rowName(ri)}`;
+  CLIP = { src, label: lab(x.n).replace('（共用）', ''), page: '音效管理頁', from, tk, slot: sl || null,
+    eff: { gain: x.vol * (builtin ? peak / 0.89 : 1), rate: x.rate || 1, delay: (ex.when || 0) * 1000, trim: (ex.off || 0) * 1000, len: (ex.len || 0) * 1000 }, t: Date.now() };
+  localStorage.setItem(CLIP_KEY, JSON.stringify(CLIP)); CLIPMSG = ''; PST = null; drawClip(); render();
+}
+async function delCell(tk) {
+  if (!OWNER) return;
+  const { ri, ch, sl, mv, n } = tkParts(tk); if (!sl) return;
+  const m = mvOf(sl, mv), dk = dkey(ch, mv, sl, n), sh = [...(SHARE[dk] || [])].filter(nm => nm !== rowName(ri));
+  if (sh.length && !confirm(`「${lab(n).replace('（共用）', '')}」在「${sh.join('、')}」也是同一個（遊戲裡是同一個時機${sl === 'slash' ? '：刀光每一招共用' : ''}），刪了那幾格也會一起拿掉。確定刪除？`)) return;
+  const st = savedUser(); delete DRAFT[dk]; if (OPEN === tk) OPEN = null;
+  const it = isU(n) && st.items.find(o => o.src === n.slice(2) && o.slot === sl && o.ch === ch && (o.mv || '') === m);
+  if (it) { st.items = st.items.filter(o => o !== it); GONE.push({ cell: ri + '|' + ch, it }); }   // 只在這一格的：整筆拿掉
+  else { const k = `${ch}|${m}|${sl}|${n}`; st.tune[k] = { ...(st.tune[k] || {}), del: 1 }; }    // 程式原本的／好幾格共用的：這一格不播
+  await saveH(st.items, st.tune); await syncDraft(); render(); renderMine();
+}
+async function undoDel(tk, gi) {
+  if (!OWNER) return;
+  const { ch, sl, mv, n } = tkParts(tk), m = mvOf(sl, mv), st = savedUser();
+  if (gi != null && GONE[+gi]) { const g = GONE[+gi]; if (!st.items.some(o => o.src === g.it.src && o.slot === g.it.slot && o.ch === g.it.ch && (o.mv || '') === (g.it.mv || ''))) st.items.push(g.it); GONE.splice(+gi, 1); }
+  for (const [k, who] of tKeysB(ch, m, sl, n)) if (who !== 'all' && st.tune[k] && st.tune[k].del) { delete st.tune[k].del; if (!Object.keys(st.tune[k]).length) delete st.tune[k]; }
+  await saveH(st.items, st.tune); await syncDraft(); render(); renderMine();
+}
 
 // 2026-12-16 使用者：「每個音效有一個存取紐，我固定好就可以按存取確定下來」
 //   拉滑桿＝草稿：只有這一頁聽得到（draftUser），按「儲存」才寫進 localStorage、遊戲才用；「不存，還原」丟掉草稿
@@ -529,8 +610,8 @@ async function tCopyPaste(tk, panel, what) {
   if (what === 'paste') { if (!COPYBUF) return; await setDraft(dkey(ch, mv, sl, n), { vals: { ...ZERO, ...COPYBUF.vals }, all: !!panel.querySelector('[data-all]')?.checked }); tDemo(tk, null); return; }   // 貼上也是草稿，要按儲存
   if (what === 'all') {   // 表格裡有這個聲音的每一格：各自寫一份（會直接存，按之前有問）
     const st = savedUser(), vals = cleanVals(panelVals(panel));
-    for (const k of Object.keys(st.tune)) if (k.startsWith('*|') && k.endsWith('|' + n) && k.slice(2, k.length - n.length - 1).split('|').length === 2) delete st.tune[k];   // *|招|用途|聲音
-    for (const li of document.querySelectorAll('#tb li[data-tk]:not(.tp)')) { const p = tkParts(li.dataset.tk); if (p.n !== n || !p.sl) continue; st.tune[`${p.ch}|${p.mv}|${p.sl}|${n}`] = { ...vals }; }
+    for (const k of Object.keys(st.tune)) if (k.startsWith('*|') && k.endsWith('|' + n) && k.slice(2, k.length - n.length - 1).split('|').length === 2 && !st.tune[k].del) delete st.tune[k];   // *|招|用途|聲音（刪掉的那格不動）
+    for (const li of document.querySelectorAll('#tb li[data-tk]:not(.tp):not(.gone)')) { const p = tkParts(li.dataset.tk); if (p.n !== n || !p.sl) continue; st.tune[`${p.ch}|${p.mv}|${p.sl}|${n}`] = { ...vals }; }
     for (const k of Object.keys(DRAFT)) if (k.startsWith('T|') && k.endsWith('|' + n)) delete DRAFT[k];   // 這個聲音的草稿被蓋掉
     await saveH(st.items, st.tune); await syncDraft(); render(); renderMine(); tDemo(tk, null);
   }
@@ -541,9 +622,9 @@ async function tSave(tk, panel, reset) {   // 滑桿放開／歸零：先當草�
 }
 let usage = {};   // 聲音檔 → 用在哪些技能、哪些角色
 function render() {
-  usage = {}; SHARE = {};
+  usage = {}; SHARE = {}; for (const k of Object.keys(RESMAP)) delete RESMAP[k];
   const RES = {};
-  ROWS.forEach((r, ri) => { if (r.grp) return; for (const c of CHARS) { const res = RES[ri + '|' + c.id] = dry(FT[c.id], r.ev, r.only); for (const x of res) { const k = dkey(c.id, x.mv, x.slot, x.n); if (k) (SHARE[k] || (SHARE[k] = new Set())).add(r.name); } } });
+  ROWS.forEach((r, ri) => { if (r.grp) return; for (const c of CHARS) { const res = RES[ri + '|' + c.id] = dry(FT[c.id], r.ev, r.only); for (const x of res) RESMAP[tkOf(ri, c.id, x)] = x; for (const x of res) { const k = dkey(c.id, x.mv, x.slot, x.n); if (k) (SHARE[k] || (SHARE[k] = new Set())).add(r.name); } } });
   const tb = document.getElementById('tb');
   let h = '<thead><tr><th>技能</th>' + CHARS.map(c => `<th>${VIDX[c.id] && VIDX[c.id].portrait ? `<img class="pt" src="${VDIR}${VIDX[c.id].portrait}" alt="">` : ''}${c.name}</th>`).join('') + '</tr></thead><tbody>';
   const cnt = Object.fromEntries(CHARS.map(c => [c.id, { all: 0, snd: 0, own: 0 }]));
@@ -552,20 +633,20 @@ function render() {
     const base = dry(BASE, r.ev, r.only);
     let rowHasOwn = false, cells = '';
     for (const c of CHARS) {
-      const res = RES[ri + '|' + c.id], C = cnt[c.id]; C.all++;
-      const mine = res.filter(x => !base.some(b => b.n === x.n));
+      const all = RES[ri + '|' + c.id], res = all.filter(x => !x.del), C = cnt[c.id]; C.all++;   // del：這一格刪掉的（遊戲不播，列成「已刪除・復原」）
+      const mine = res.filter(x => !base.some(b => b.n === x.n && !b.del));
       const st = !res.length ? 'none' : mine.length ? 'own' : 'common';
       if (res.length) C.snd++; if (mine.length) { C.own++; rowHasOwn = true; }
       for (const x of res) { const u = usage[x.n] || (usage[x.n] = {}); (u[r.name] || (u[r.name] = new Set())).add(c.name); }
-      const items = res.map(x => liTune(ri, c.id, x, `<li class="${mine.includes(x) ? 'mine' : ''}${tuned(c.id, x) ? ' tuned' : ''}${DRAFT[dkey(c.id, x.mv, x.slot, x.n)] ? ' dirty' : ''}" data-tk="${esc(tkOf(ri, c.id, x))}"><button class="s" data-pv="1" title="只播這一個（套用滑桿）">▶</button><span class="lab" title="點一下打開滑桿">${esc(lab(x.n).replace('（共用）', ''))}</span><span class="v">音量 ${x.vol.toFixed(2)}${x.rate !== 1 ? '・音高 ×' + x.rate.toFixed(2) : ''}${x.ex && x.ex.when ? '・延後 ' + Math.round(x.ex.when * 1000) + 'ms' : ''}${x.ex && x.ex.off ? '・剪頭 ' + Math.round(x.ex.off * 1000) + 'ms' : ''}${x.ex && x.ex.len ? '・只播 ' + x.ex.len.toFixed(2) + ' 秒' : ''}${x.mode ? '・' + x.mode : ''}</span></li>`)).join('');
-      cells += `<td class="${st}"><div class="top">${res.length ? `<button class="play" data-r="${ri}" data-c="${c.id}">▶ 播</button>` : ''}<span class="pill">${st === 'own' ? '專屬' : st === 'common' ? '共用' : '沒聲音'}</span>${res.length ? `<button class="csave" data-csave="1" title="把這一格（${c.name}・${esc(r.name)}）調好的混音存起來，遊戲就用這個">儲存</button>` : ''}${CLIP ? `<button class="pst${PST === ri + '|' + c.id ? ' on' : ''}" data-pst="${ri}|${c.id}" title="把複製的聲音加到 ${c.name} 的「${esc(r.name)}」">貼上</button>` : ''}</div>${PST === ri + '|' + c.id ? pasteForm(ri, c, res) : ''}${vidHtml(ri, r, c)}${res.length ? `<ul>${items}</ul>` : `<div class="note">${r.ev ? '還沒接聲音' : '遊戲還沒送這個事件，要接聲音得先在程式加'}</div>`}</td>`;
+      const items = all.map(x => x.del ? liGone(ri, c.id, x) : liTune(ri, c.id, x, `<li class="${mine.includes(x) ? 'mine' : ''}${tuned(c.id, x) ? ' tuned' : ''}${DRAFT[dkey(c.id, x.mv, x.slot, x.n)] ? ' dirty' : ''}" data-tk="${esc(tkOf(ri, c.id, x))}"><button class="s" data-pv="1" title="只播這一個（套用滑桿）">▶</button><span class="lab" title="點一下打開滑桿">${esc(lab(x.n).replace('（共用）', ''))}</span><span class="v">音量 ${x.vol.toFixed(2)}${x.rate !== 1 ? '・音高 ×' + x.rate.toFixed(2) : ''}${x.ex && x.ex.when ? '・延後 ' + Math.round(x.ex.when * 1000) + 'ms' : ''}${x.ex && x.ex.off ? '・剪頭 ' + Math.round(x.ex.off * 1000) + 'ms' : ''}${x.ex && x.ex.len ? '・只播 ' + x.ex.len.toFixed(2) + ' 秒' : ''}${x.mode ? '・' + x.mode : ''}</span>${liActs(ri, c.id, x)}</li>`)).join('') + goneLis(ri, c.id, all);
+      cells += `<td class="${st}"><div class="top">${res.length ? `<button class="play" data-r="${ri}" data-c="${c.id}">▶ 播</button>` : ''}<span class="pill">${st === 'own' ? '專屬' : st === 'common' ? '共用' : '沒聲音'}</span>${res.length ? `<button class="csave" data-csave="1" title="把這一格（${c.name}・${esc(r.name)}）調好的混音存起來，遊戲就用這個">儲存</button>` : ''}${CLIP ? `<button class="pst${PST === ri + '|' + c.id ? ' on' : ''}" data-pst="${ri}|${c.id}" title="把複製的聲音加到 ${c.name} 的「${esc(r.name)}」">貼上</button>` : ''}</div>${PST === ri + '|' + c.id ? pasteForm(ri, c, res) : ''}${vidHtml(ri, r, c)}${res.length ? '' : `<div class="note">${r.ev ? '還沒接聲音' : '遊戲還沒送這個事件，要接聲音得先在程式加'}</div>`}${items ? `<ul>${items}</ul>` : ''}</td>`;
     }
     h += `<tr class="${rowHasOwn ? 'hasown' : ''}"><th>${r.name}<small>${r.key}</small></th>${cells}</tr>`;
   });
   for (const s of SCENE) {
-    const res = dry(BASE, s.ev);
+    const all = dry(BASE, s.ev), res = all.filter(x => !x.del); for (const x of all) RESMAP[tkOf('s0', '*', x)] = x;
     for (const x of res) { const u = usage[x.n] || (usage[x.n] = {}); (u[s.name] || (u[s.name] = new Set())).add('場景'); }
-    h += `<tr class="grp"><th colspan="6">場景（不分角色）</th></tr><tr><th>${s.name}<small>擂台被打到、扛擂台的神像跪下</small></th><td class="common" colspan="5"><div class="top"><button class="play" data-scene="0">▶ 播</button><span class="pill">共用</span><button class="csave" data-csave="1">儲存</button>${CLIP ? `<button class="pst${PST === 's0|*' ? ' on' : ''}" data-pst="s0|*">貼上</button>` : ''}</div>${PST === 's0|*' ? pasteForm('s0', { id: '*', name: '場景' }, res) : ''}<ul>${res.map(x => liTune('s0', '*', x, `<li class="${tuned('*', x) ? 'tuned' : ''}${DRAFT[dkey('*', x.mv, x.slot, x.n)] ? ' dirty' : ''}" data-tk="${esc(tkOf('s0', '*', x))}"><button class="s" data-pv="1">▶</button><span class="lab" title="點一下打開滑桿">${esc(lab(x.n))}</span><span class="v">音量 ${x.vol.toFixed(2)}</span></li>`)).join('')}</ul></td></tr>`;
+    h += `<tr class="grp"><th colspan="6">場景（不分角色）</th></tr><tr><th>${s.name}<small>擂台被打到、扛擂台的神像跪下</small></th><td class="common" colspan="5"><div class="top"><button class="play" data-scene="0">▶ 播</button><span class="pill">共用</span><button class="csave" data-csave="1">儲存</button>${CLIP ? `<button class="pst${PST === 's0|*' ? ' on' : ''}" data-pst="s0|*">貼上</button>` : ''}</div>${PST === 's0|*' ? pasteForm('s0', { id: '*', name: '場景' }, res) : ''}<ul>${all.map(x => x.del ? liGone('s0', '*', x) : liTune('s0', '*', x, `<li class="${tuned('*', x) ? 'tuned' : ''}${DRAFT[dkey('*', x.mv, x.slot, x.n)] ? ' dirty' : ''}" data-tk="${esc(tkOf('s0', '*', x))}"><button class="s" data-pv="1">▶</button><span class="lab" title="點一下打開滑桿">${esc(lab(x.n))}</span><span class="v">音量 ${x.vol.toFixed(2)}</span>${liActs('s0', '*', x)}</li>`)).join('') + goneLis('s0', '*', all)}</ul></td></tr>`;
   }
   tb.innerHTML = h + '</tbody>';
   document.getElementById('sum').innerHTML = CHARS.map(c => { const C = cnt[c.id]; return `<div class="card"><h3>${c.name}</h3><div class="n">有聲音 <b>${C.snd}</b> / ${C.all} 個技能　專屬 <b class="r">${C.own}</b></div>${c.links.map(([u, t]) => `<a href="${u}">${t}</a>`).join('')}${c.links.length ? '' : '<span class="n">還沒有專屬挑選頁</span>'}</div>`; }).join('');
@@ -758,6 +839,9 @@ document.getElementById('tb').addEventListener('click', e => {
     const bt = cs.closest('tr').querySelector('th')?.firstChild?.textContent, idx = [...cs.closest('tr').children].indexOf(td);
     commit(keys).then(() => { const tr = [...document.querySelectorAll('#tb tbody tr')].find(t => t.querySelector('th')?.firstChild?.textContent === bt); const b2 = tr && tr.children[idx] && tr.children[idx].querySelector('[data-csave]'); if (b2) flash(b2); }); return; }
   const lab = e.target.closest('li[data-tk] .lab'), pv = e.target.closest('button[data-pv]'), li = e.target.closest('li[data-tk]');
+  const sc = e.target.closest('button[data-scopy]'), sd = e.target.closest('button[data-sdel]'), su = e.target.closest('button[data-sundo]');
+  if ((sc || sd || su) && li) { e.stopPropagation(); if (sc) copyCell(li.dataset.tk); else if (sd) delCell(li.dataset.tk); else undoDel(li.dataset.tk, li.dataset.gi); return; }
+  if (li && li.classList.contains('gone')) return;
   if (pv && li) { e.stopPropagation(); const { ch, sl, mv, n } = tkParts(li.dataset.tk); ready().then(() => preview(n, ch === '*' ? null : ch, sl || null, mv)); return; }
   if (lab && li && !li.classList.contains('tp')) { OPEN = OPEN === li.dataset.tk ? null : li.dataset.tk; render(); return; }
   const tp = e.target.closest('li.tp'); if (!tp) return;
