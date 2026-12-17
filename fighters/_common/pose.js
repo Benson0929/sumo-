@@ -14,6 +14,7 @@ import { stepStripeRing } from '../fighter5/ring.js';
 import { stepRyzenCloth } from '../fighter2/ryzenCloth.js';
 import { LEAN_H, isArmored, tilt } from '../../game/combat.js';
 import { BODY_Y, FOOT_H, LEG } from './body.js';
+import { stepFeet } from './footsteps.js';   // 2026-12-17 跑步腳步聲（只發事件）
 // 從 sumo.html 傳進來的東西（bindPose(...) 一次設定）
 let edgeDist, updateModel;
 export function bindPose(o) { ({ edgeDist, updateModel } = o); }
@@ -209,7 +210,7 @@ export function animateFighter(f, dt) {
   rig.bubble.visible = f.shielding;
   if (f.shielding) rig.bubble.material.opacity = f.shieldStun > 0 ? 0.35 : 0.16;
   if (f.shielding) rig.bubble.scale.setScalar(0.6 + 0.5 * Math.max(0, f.shield) / 100);
-  if (f.model) updateModel(f, dt, spinX, spinY);
+  if (f.model) { updateModel(f, dt, spinX, spinY); stepFeet(f, dt); }
   if (f.bib) stepBib(f, S.hitStop > 0 ? dt * 0.05 : dt);
   if (f.skirt) stepSkirt(f, S.hitStop > 0 ? dt * 0.05 : dt);
   if (f.f4cloth) stepF4Cloth(f, S.hitStop > 0 ? dt * 0.05 : dt);

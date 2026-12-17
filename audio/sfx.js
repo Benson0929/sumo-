@@ -271,6 +271,20 @@ function itemsFor(f, sl) {
 // 滑桿：delay 延後毫秒、trim 剪掉開頭毫秒、len 只播幾毫秒（0＝整段）、pitch 音高倍率、vol 音量倍率
 const uEx = x => x.delay || x.trim || x.len ? { when: (x.delay || 0) / 1000, off: (x.trim || 0) / 1000, len: (x.len || 0) / 1000 } : null;
 const has = (f, sl) => { const r = itemsFor(f, sl); return r.own.length + r.com.length > 0; };
+// ===== 2026-12-17 跑步腳步聲（fighters/_common/footsteps.js 發 'step'）=====
+//   使用者：「給我角色跑步很小的聲音，應該每隻角色都要有，可以用同一個」→ 每隻角色共用一組，每步隨機換一個（不連續同一個）、音高小變化
+//   ?step=1（預設：木頭地板＋球鞋，近）｜2（木頭地板快跑）｜3（木頭地板赤腳）｜off；?stepvol=0.1 改音量
+const STEP_Q = Q.get('step'), STEP_SET = /^[123]$/.test(STEP_Q || '') ? STEP_Q : '1', STEP_OFF = STEP_Q === 'off';
+const STEP_V = Math.max(0, Math.min(1, Q.get('stepvol') !== null && Number.isFinite(+Q.get('stepvol')) ? +Q.get('stepvol') : 0.1));
+const STEP_SRC = Array.from({ length: 8 }, (_, i) => `assets/audio/step/s${STEP_SET}_${i + 1}.m4a`);
+if (!STEP_OFF && !OFF && init()) for (const src of STEP_SRC) rawOf(src).then(b => { bufs['s:' + src] = prep(b, 0.4); }).catch(e => console.warn('[sfx] 腳步聲讀不到', src, e));
+const stepLast = new WeakMap();
+on('step', ({ f }) => {
+  if (STEP_OFF || OFF || PROBE || PROBE_SL || muted(f)) return;
+  let i = Math.floor(Math.random() * STEP_SRC.length); if (i === stepLast.get(f)) i = (i + 1) % STEP_SRC.length; stepLast.set(f, i);
+  play('s:' + STEP_SRC[i], STEP_V, 1, 0.06);
+});
+
 function slot(f, sl, base = {}, k = 1, rate = 1) {
   if (muted(f)) return;
   const prev = CUR, prevCh = CURCH; CUR = sl; CURCH = f ? charOf(f) : null;

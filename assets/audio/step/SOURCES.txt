@@ -1,0 +1,4 @@
+跑步腳步聲（2026-12-17，全部 Freesound CC0；每組 8 步，從原檔切出單步 0.22 秒）
+s1_1～8.m4a — TylerAM「Footsteps; running; wood; sneakers; consistently close.wav」（Freesound #389658，CC0）切點（秒）：[2.58, 2.84, 4.18, 4.38, 5.04, 5.87, 6.72, 10.12]
+s2_1～8.m4a — ralph.whitehead「Footsteps Running On Wooden Floor Fast Pace.wav」（Freesound #565713，CC0）切點（秒）：[13.13, 13.92, 15.1, 15.47, 16.26, 17.05, 17.82, 18.59]
+s3_1～8.m4a — SpliceSound「01-30 Footsteps, Wood, Barefoot, Running 2.wav」（Freesound #369638，CC0）切點（秒）：[0.44, 0.74, 1.41, 2.08, 2.76, 3.14, 3.84, 5.62]
