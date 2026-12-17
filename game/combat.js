@@ -649,7 +649,7 @@ export function ko(f) {
     game.state = 'roundEnd'; game.t = 0; game.roundWinner = f.opp;
     S.slowT = 0.9; S.slowK = 0.3;
     game.finalKO = final;
-    if (final) { S.slowT = FINAL.slowT; S.slowK = FINAL.slowK; gameOverStamp(Math.max(0, S.hitStop) + 0.2); }
+    if (final) { S.slowT = FINAL.slowT; S.slowK = FINAL.slowK; gameOverStamp(Math.max(0, S.hitStop) + 0.2); emit('matchEnd'); }   // matchEnd：最後一擊背景音樂就收掉（跟大亂鬥 GAME! 一樣）
   }
 }
 export function respawn(f) {}

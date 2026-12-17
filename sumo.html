@@ -381,7 +381,7 @@ function restoreReal() {
   fighters.forEach((f, i) => { for (const k of INTERP_KEYS) f[k] = realF[i][k]; });
   tilt.x = realTilt.x; tilt.y = realTilt.y; tilt.z = realTilt.z;
 }
-startMatch();
+startMatch(true);   // 2026-12-17：true＝還在載入，不放背景音樂（載好真的開打時會再 startMatch 一次）
 
 // 角色模型：開始載入
 bindModel({ CHAR_VIEW, cpu, fighters, platform, player, edgeDist });

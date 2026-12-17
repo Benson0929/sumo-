@@ -8,6 +8,7 @@ import { human, human2 } from './input.js';
 import { TWO_P } from './params.js';
 import { tr } from '../ui/i18n.js';
 import { goStamp } from '../ui/goBrush.js';
+import { emit } from './events.js';   // 2026-12-17 比賽背景音樂（audio/sfx.js 聽 matchStart／matchEnd）
 import { rigAssets } from '../fighters/_common/rig.js';
 import { resetBearers } from '../match/bearers.js';
 import { dissolveEnd } from '../fx/koDissolve.js';
@@ -64,7 +65,7 @@ function startRound() {
   S.slowT = 0; S.slowK = 0.3; S.hitStop = 0;
 }
 const LASTKO = new URLSearchParams(location.search).get('lastko') === '1';   // 測試用：開場兩邊都只差一局，下一次出局就是最後一擊（看慢動作＋GAME OVER）
-export function startMatch() {
+export function startMatch(silent = false) {   // silent：頁面剛載入時先擺好的那一次（還看不到、選角時在背景預載）不放背景音樂
   player.wins = 0; cpu.wins = 0;
   if (LASTKO) player.wins = cpu.wins = P.roundsToWin - 1;
   game.round = 0; game.winner = null;
@@ -72,10 +73,12 @@ export function startMatch() {
   for (const f of fighters) { f.resPose = null; dimFighter(f, false); } unstageResults();
   startRound();
   setPaused(false);
+  if (!silent) emit('matchStart');
 }
 function endMatch(winner) {
   if (game.state === 'over') return;
   game.state = 'over'; game.winner = winner; game.t = 0;
+  emit('matchEnd');
   const loser = winner === player ? cpu : player;
   showResults({ winner, loser, wKey: keyOf(winner), lKey: keyOf(loser), time: game.matchT || 0,
     onStage: () => stageEnd(winner, loser),

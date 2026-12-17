@@ -190,8 +190,10 @@ const prepped = {};    // src → 已經處理過的最長秒數（一樣就不�
 //   這個瀏覽器沒存過 → 用專案裡的那一份（audio/sfx_settings.js，線上版就是這一份）
 export const localSaved = () => { try { return localStorage.getItem(USER_KEY) != null; } catch (e) { return false; } };
 export const bakedUser = () => JSON.parse(JSON.stringify({ items: BAKED.items || [], tune: BAKED.tune || {} }));
+// ?sfxbaked（2026-12-17）：不管這個瀏覽器存過什麼，一律用專案裡的預設（測試「已經裝好的音效」用）
+const BAKED_ONLY = Q.has('sfxbaked');
 export function savedUser() {
-  if (!localSaved()) return bakedUser();
+  if (!localSaved() || BAKED_ONLY) return bakedUser();
   try { const j = JSON.parse(localStorage.getItem(USER_KEY) || '{}'); return { items: Array.isArray(j.items) ? j.items : [], tune: j.tune && typeof j.tune === 'object' ? j.tune : {} }; } catch (e) { return { items: [], tune: {} }; }
 }
 export const reloadUser = () => useUser(savedUser());
@@ -208,6 +210,48 @@ function useUser(j) {
   return userReady;
 }
 export const userLoaded = () => userReady;
+
+// ===== 2026-12-17 比賽背景音樂 =====
+//   使用者：「這個（Audiio Marscott - Ready and Go / Speed Outburst 純音樂）可以幫我作為比賽開始的遊戲音樂嗎？可以小聲一點像大亂鬥一樣當背景音樂」
+//   比賽開始（startMatch，含重來）從頭播、一直循環；最後一擊（GAME OVER）1.5 秒淡出。原檔 164 秒，最後約 5 秒是無聲 → 循環只到 159 秒
+//   ?bgm=off 關掉；?bgmvol=0.04 改音量（預設 0.04：整首平均 -12 dB → 約 -40 dB）
+const BGM_SRC = 'assets/audio/bgm/match_speed_outburst.m4a', BGM_END = 159, BGM_OFF = Q.get('bgm') === 'off' || Q.has('view');
+const BGM_V = Math.max(0, Math.min(1, Q.get('bgmvol') !== null && Number.isFinite(+Q.get('bgmvol')) ? +Q.get('bgmvol') : 0.04));   // 2026-12-17 使用者：0.15「太大聲了」→ 0.07 →「再小聲一點」→ 0.04
+let bgmBuf = null, bgmLoading = false, bgmNode = null, bgmGain = null, bgmWant = false;
+function bgmLoad() {
+  if (bgmBuf || bgmLoading || !init()) return; bgmLoading = true;
+  fetch(new URL('../' + BGM_SRC, import.meta.url).href).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+    .then(ab => new Promise((ok, no) => ctx.decodeAudioData(ab, ok, no))).then(b => { bgmBuf = b; if (bgmWant) bgmStart(); })
+    .catch(e => { bgmLoading = false; console.warn('[sfx] 背景音樂讀不到', e); });
+}
+function bgmStop(fade = 0.05) {
+  if (!bgmNode) return; const n = bgmNode, g = bgmGain, t = ctx.currentTime; bgmNode = bgmGain = null;
+  g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + fade); try { n.stop(t + fade + 0.05); } catch (e) {}
+}
+function bgmStart() {
+  bgmStop(); if (!bgmBuf || !ctx) return;
+  const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = bgmBuf; s.loop = true; s.loopStart = 0; s.loopEnd = Math.min(BGM_END, bgmBuf.duration);
+  g.gain.value = BGM_V; s.connect(g); g.connect(master); s.start(); bgmNode = s; bgmGain = g;
+}
+if (!BGM_OFF && !OFF) {
+  bgmLoad();
+  on('matchStart', () => { bgmWant = true; if (bgmBuf) bgmStart(); else bgmLoad(); });
+  on('matchEnd', () => { bgmWant = false; bgmStop(1.5); });
+}
+export const bgmState = () => ({ loaded: !!bgmBuf, playing: !!bgmNode, vol: BGM_V });
+
+// ===== 2026-12-17 角色配音（狀聲詞）：跟音效設定分開，不受管理頁存檔影響 =====
+//   使用者：「我想把這個聲音（配音 4 號）給 bulk」「基本上我只需要被打出去的叫聲跟續力的出招聲」「順便幫我加續力吼叫的聲音」
+//   charge：蓄力的 L 放開出招那一下吼一聲（蓄到 VOX_MIN 以上才算；點一下 L 不吼）；?voxat=start 改成一開始蓄力就吼；?vox=off 關掉配音
+//   聲音檔載入時一樣剪掉開頭無聲、拉到峰值 -1 dB（prep）
+const VOX = {};   // 2026-12-17 BULK 試過 4 號、K7 當蓄力出招聲 → 使用者：「我搞錯了，不要 k7」→ 先拿掉（被打飛的慘叫還沒挑；格式 { fighter1: { charge: 'assets/audio/vox/xxx.mp3' } }）
+const VOX_OFF = Q.get('vox') === 'off', VOX_AT = Q.get('voxat') === 'start' ? 'start' : 'release', VOX_MIN = 0.2, VOX_V = 0.85;
+if (!VOX_OFF && init()) for (const v of Object.values(VOX)) for (const src of Object.values(v))
+  rawOf(src).then(b => { bufs['v:' + src] = prep(b, 2.5); }).catch(e => console.warn('[sfx] 配音讀不到', src, e));
+function vox(f, k) {
+  if (VOX_OFF || PROBE || PROBE_SL || muted(f)) return;
+  const src = (VOX[charOf(f)] || {})[k]; if (src) play('v:' + src, VOX_V, 1, 0.02);
+}
 export function saveUser(items, tune = savedUser().tune) { localStorage.setItem(USER_KEY, JSON.stringify({ v: 1, saved: new Date().toISOString(), items, tune })); return reloadUser(); }
 export const userTune = () => JSON.parse(JSON.stringify(TUNE));
 export const saveTune = tune => saveUser(savedUser().items, tune);
@@ -259,6 +303,7 @@ mvOn('swing', d => d.id === 'strong' ? strongMv(d.charge || 0) : mvId(d.id), ({ 
       own: () => { if (lo) play(lo, (SWAP ? 0.7 : 0.55) + (SWAP ? 0.3 : 0.35) * charge, 1 - 0.08 * charge); if (s) play(s, 0.6 + 0.35 * charge, 1 - 0.06 * charge); },
     }, 0.8 + 0.2 * charge, 1 - 0.06 * charge);
     if (charge > 0.05) slot(f, 'chargeRelease', {}, 0.8 + 0.2 * charge);
+    if (VOX_AT === 'release' && charge0 >= VOX_MIN) vox(f, 'charge');
   }
 });
 mvOn('jump', d => d.air ? 'jump2' : 'jump', ({ f, air }) => {   // 跳／二段跳（目前只有 KAI 有專屬的）；沒配「空中再跳」就用「跳」的聲音、音高高一點
@@ -329,6 +374,7 @@ function chargeLoop(f, m, n, swell, gain, pk = 1, ex = null) {
 }
 mvOn('chargeStart', () => 'strongC', ({ f, m }) => {
   if (muted(f)) return;
+  if (VOX_AT === 'start') vox(f, 'charge');
   const { own, com } = itemsFor(f, 'charge'), ownRep = own.some(x => x.mode === 'replace'), comRep = com.some(x => x.mode === 'replace');
   const n = per(f).charge, swell = !!per(f).swell;
   if (!ownRep && n) chargeLoop(f, m, n, swell, swell ? 0.75 : 0.5);   // 程式裡原本的（KAI 25 號、AZRA 27 號）；共用的原本沒有蓄力聲，comRep 不影響

@@ -1,0 +1,2 @@
+match_speed_outburst.m4a　比賽背景音樂　Audiio：Marscott「Ready and Go」（Speed Outburst，純音樂版）　使用者提供的檔案（2026-12-17），授權依使用者的 Audiio 方案
+原檔 Audiio_Marscott_ReadyandGo_SpeedOutburst_Inst.wav（48 kHz 24-bit、164 秒）→ afconvert AAC 160 kbps
