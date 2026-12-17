@@ -100,7 +100,8 @@ export const BEAR_K = () => UNDER_ON ? P.platInset : 1;                 // 扛�
 export const BODY_R = 0.38;        // 身體互相擠開的半徑
 // 2026-12-11 使用者：擂台太大、容易變成追逐戰 → 所有角色放大 1.3 倍（外觀、身體半徑、攻擊距離、掛邊高度一起）；移動速度、跳躍、擊飛照舊（公尺）
 //   f.size 已經包含這個倍率（fighters.js、model.js 設定）；寫死的身體高度（特效位置、鏡頭看的高度…）乘 CHAR_SCALE
-export const CHAR_SCALE = +(new URLSearchParams(location.search).get('cs')) || 1.3;   // 網址 ?cs=1 看原本大小（比較用）
+// 2026-12-17 使用者用手把玩：「兩個玩家都一直跑來跑去，太難打到人」→ 再放大 1.2 倍：1.3 × 1.2 ＝ 1.56（?cs=1.3 看前一版）
+export const CHAR_SCALE = +(new URLSearchParams(location.search).get('cs')) || 1.56;   // 網址 ?cs=1 看原本大小（比較用）
 export const sz = f => f.size || 1;   // 角色體型倍率（第一個鬥士 = F1_SIZE）：身體半徑、攻擊距離、拳頭伸到的位置都跟著放大
 export const MAX_FALL = 13;
 const BLAST_DOWN = 12, BLAST_UP = 34;   // 往下、往上的出界線
