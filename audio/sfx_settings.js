@@ -4,7 +4,51 @@
 //   FILES：自己配的聲音原本放在 dev 的挑選資料夾（不上線）→ 上線用的那一份放在 assets/audio/user/
 export const SETTINGS = {
  "v": 1,
- "items": [],
+ "items": [
+  {
+   "ch": "fighter5",
+   "slot": "dash",
+   "mode": "add",
+   "vol": 0.85,
+   "src": "assets/audio/sfx/azra_j.wav",
+   "label": "AZRA 16 Magic Whoosh（厚、悶）",
+   "mv": "dash",
+   "len": 850,
+   "pitch": 1.03
+  },
+  {
+   "ch": "fighter5",
+   "slot": "comboFin",
+   "mode": "add",
+   "vol": 0.49,
+   "src": "assets/audio/sfx/azra_j.wav",
+   "label": "AZRA 16 Magic Whoosh（厚、悶）",
+   "mv": "fin",
+   "len": 850,
+   "pitch": 1.03
+  },
+  {
+   "ch": "fighter5",
+   "slot": "strong",
+   "mode": "add",
+   "vol": 0.79,
+   "src": "assets/audio/sfx/azra_j.wav",
+   "label": "AZRA 16 Magic Whoosh（厚、悶）",
+   "mv": "strong",
+   "len": 2150,
+   "pitch": 0.61
+  },
+  {
+   "ch": "fighter5",
+   "slot": "jump",
+   "mode": "add",
+   "vol": 0.81,
+   "src": "assets/audio/sfx/whiff_heavy.wav",
+   "label": "2G 低沉咻",
+   "mv": "jump",
+   "pitch": 0.76
+  }
+ ],
  "tune": {
   "fighter1|hitLight|hit_light": {
    "vol": 0.85,
@@ -17,11 +61,6 @@ export const SETTINGS = {
    "pitch": 1.33
   },
   "fighter4|hitLight|hit_light": {
-   "vol": 0.85,
-   "len": 2000,
-   "pitch": 1.33
-  },
-  "fighter5|hitLight|hit_light": {
    "vol": 0.85,
    "len": 2000,
    "pitch": 1.33
@@ -40,6 +79,101 @@ export const SETTINGS = {
    "vol": 0.35,
    "len": 2000,
    "pitch": 1.33
+  },
+  "fighter5|hitLight|hit_light": {
+   "vol": 0.85,
+   "len": 2000,
+   "pitch": 1.33
+  },
+  "fighter5|jab1|hitLight|hit_light": {
+   "vol": 0.55,
+   "len": 2000,
+   "pitch": 1.33
+  },
+  "fighter5|jab2|hitLight|hit_light": {
+   "vol": 0.55,
+   "len": 2000,
+   "pitch": 1.33
+  },
+  "fighter5|jab3|jab|azra_j": {
+   "vol": 1.8,
+   "pitch": 1.46
+  },
+  "fighter5|jab3|hitLight|hit_light": {
+   "vol": 1.55,
+   "pitch": 0.75
+  },
+  "fighter5|jab1|jab|azra_j": {
+   "vol": 0.1,
+   "len": 2000,
+   "pitch": 1.33
+  },
+  "fighter5|air|jab|azra_j": {
+   "vol": 1.2,
+   "len": 850
+  },
+  "fighter5|air|hitLight|hit_light": {
+   "vol": 0.05,
+   "len": 1050,
+   "pitch": 0.59
+  },
+  "fighter5|jab2|jab|azra_j": {
+   "vol": 0.1,
+   "len": 2000,
+   "pitch": 1.33
+  },
+  "fighter5|dash|hitLight|hit_light": {
+   "vol": 0.45,
+   "len": 1700,
+   "pitch": 0.97
+  },
+  "fighter5|combo|hitLight|hit_light": {
+   "vol": 0.4,
+   "len": 400,
+   "pitch": 0.93
+  },
+  "fighter5|combo|jab|azra_j": {
+   "vol": 0.7,
+   "len": 600,
+   "pitch": 0.97
+  },
+  "fighter5|fin|comboFin|combo_fin": {
+   "vol": 0.35
+  },
+  "fighter5|fin|comboFin|u:assets/audio/sfx/azra_j.wav": {
+   "vol": 0.5,
+   "len": 2150,
+   "pitch": 0.61
+  },
+  "fighter5|strong|strong|azra_l": {
+   "del": 1
+  },
+  "fighter5|strong|strong|azra_lout": {
+   "del": 1
+  },
+  "fighter5|strong|hitHeavy|hit_heavy": {
+   "vol": 0.55,
+   "delay": 5,
+   "len": 1700,
+   "pitch": 0.72
+  },
+  "fighter5|strongC|charge|azra_charge": {
+   "vol": 0.3,
+   "len": 1450,
+   "pitch": 1.09
+  },
+  "fighter5|strongC|strong|azra_l": {
+   "del": 1
+  },
+  "fighter5|strongC|hitHeavy|hit_heavy": {
+   "vol": 0.35,
+   "len": 2000,
+   "pitch": 1.33
+  },
+  "fighter5|strongC|strong|azra_lout": {
+   "vol": 0.8,
+   "len": 2150,
+   "pitch": 0.61
   }
  }
 };
