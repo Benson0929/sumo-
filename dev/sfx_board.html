@@ -144,7 +144,7 @@
 <header>
   <h1>SUMO77 <b>音效管理</b></h1>
   <p class="sub">五隻角色 × 每個技能：有沒有接好音效、用哪個聲音、按 ▶ 直接聽（跟遊戲裡同樣的音量和疊法）。這頁是直接問遊戲的音效程式，遊戲改了這頁就跟著變，不用另外更新。<br>
-  第一次按 ▶ 之前先點一下頁面。<span class="localonly">挑選頁：<a href="sfx_pick2.html">共用</a>　<a href="sfx_kai.html">KAI 1</a>　<a href="sfx_kai2.html">KAI 2</a>　<a href="sfx_kai3.html">KAI 3（打中）</a>　<a href="sfx_azra.html">AZRA</a>　<a href="sfx_corvus.html">CORVUS</a>　<a href="sfx_ryzen.html">RYZEN</a>　<a href="sfx_bulk.html">BULK</a>　<a href="vox_pick.html">配音</a></span></p>
+  第一次按 ▶ 之前先點一下頁面。<span class="localonly">挑選頁：<a href="sfx_pick2.html">共用</a>　<a href="sfx_kai.html">KAI 1</a>　<a href="sfx_kai2.html">KAI 2</a>　<a href="sfx_kai3.html">KAI 3（打中）</a>　<a href="sfx_azra.html">AZRA</a>　<a href="sfx_corvus.html">CORVUS</a>　<a href="sfx_ryzen.html">RYZEN</a>　<a href="sfx_bulk.html">BULK</a>　<a href="sfx_bulk2.html">BULK 2（拳拳到肉）</a>　<a href="vox_pick.html">配音</a></span></p>
   <p id="modeNote"></p>
 </header>
 <section id="paste" class="localonly">
@@ -178,7 +178,7 @@ import { emit } from '../game/events.js';
 import { bindSfx, probe, probeSlots, LABEL, SLOTS, userItems, saveUser, userLoaded, userTune, preview, savedUser, draftUser, USER_KEY, ALT, localSaved, bakedUser, SAMEMV, L_SAME } from '../audio/sfx.js';
 
 const CHARS = [
-  { id: 'fighter1', name: 'BULK', links: [['sfx_bulk.html', '挑選']] },
+  { id: 'fighter1', name: 'BULK', links: [['sfx_bulk2.html', '挑選 2（拳拳到肉）'], ['sfx_bulk.html', '挑選 1']] },
   { id: 'fighter2', name: 'RYZEN', links: [['sfx_ryzen.html', '挑選']] },
   { id: 'fighter3', name: 'KAI', links: [['sfx_kai.html', '挑選 1'], ['sfx_kai2.html', '挑選 2'], ['sfx_kai3.html', '挑選 3']] },
   { id: 'fighter4', name: 'CORVUS', links: [['sfx_corvus.html', '挑選']] },
@@ -676,6 +676,7 @@ const PAGES = [
   { id: 'corvus', tag: 'CORVUS 挑選', file: 'sfx_corvus.html', ch: 'fighter4' },
   { id: 'ryzen', tag: 'RYZEN 挑選', file: 'sfx_ryzen.html', ch: 'fighter2' },
   { id: 'bulk', tag: 'BULK 挑選', file: 'sfx_bulk.html', ch: 'fighter1' },
+  { id: 'bulk2', tag: 'BULK 挑選 2', file: 'sfx_bulk2.html', ch: 'fighter1' },   // 2026-12-17 使用者：BULK 要拳頭打到肉的聲音，重新找
   { id: 'pick2', tag: '共用音效 第二版', file: 'sfx_pick2.html', ch: '*', letter: true },
 ];
 // 挑選頁選單上的字 → 用途（SLOTS）；null = 遊戲還沒有這個時機

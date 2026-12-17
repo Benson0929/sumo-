@@ -2,7 +2,7 @@
 //   挑選頁（sfx_kai／kai2／kai3／azra／pick2）每張卡片加「複製」→ 存在 localStorage（同一台電腦、同一個 localhost 共用）
 //   → 音效管理頁（sfx_board.html）表格裡每一格出現「貼上」，選用在哪、給誰，按「加上並儲存」
 const CLIP_KEY = 'sumo_sfx_clip_v1';
-const PAGES = { 'sfx_kai.html': 'KAI 1', 'sfx_kai2.html': 'KAI 2', 'sfx_kai3.html': 'KAI 3', 'sfx_azra.html': 'AZRA', 'sfx_corvus.html': 'CORVUS', 'sfx_ryzen.html': 'RYZEN', 'sfx_bulk.html': 'BULK', 'sfx_pick2.html': '共用音效 第二版' };
+const PAGES = { 'sfx_kai.html': 'KAI 1', 'sfx_kai2.html': 'KAI 2', 'sfx_kai3.html': 'KAI 3', 'sfx_azra.html': 'AZRA', 'sfx_corvus.html': 'CORVUS', 'sfx_ryzen.html': 'RYZEN', 'sfx_bulk.html': 'BULK', 'sfx_bulk2.html': 'BULK 2', 'sfx_pick2.html': '共用音效 第二版' };
 const page = PAGES[location.pathname.split('/').pop()] || document.title;
 const css = document.createElement('style');
 css.textContent = `.card .btns button{white-space:nowrap;flex:none} .card .btns select{min-width:0;flex:1 1 auto}
