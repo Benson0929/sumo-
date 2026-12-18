@@ -34,6 +34,8 @@
   window.SUMO_SELECT = !new URLSearchParams(location.search).has('menu');
   // 2026-12-18 跳過開場（見下面 skipToCab）：?skip=off 關；舊的警告卡開場（?warn）、撞擊草稿（?draft）不跳
   window.SUMO_SKIP = !['warn', 'draft'].some(k => new URLSearchParams(location.search).has(k)) && new URLSearchParams(location.search).get('skip') !== 'off';
+  //   一開頁、主程式（下面的 module）還在載入時按的鍵先記著，載好就馬上跳（不然那一下會沒反應）
+  if (window.SUMO_SKIP) addEventListener('keydown', function early(e) { if (e.repeat) return; window.SUMO_SKIP_EARLY = true; removeEventListener('keydown', early); });
   document.getElementById('arr').src = 'scenes/arrival.html?wait&embed' + (window.SUMO_SELECT ? '&select' : '') + (new URLSearchParams(location.search).has('pop') ? '&pop=' + encodeURIComponent(new URLSearchParams(location.search).get('pop')) : '') + (new URLSearchParams(location.search).has('selpr') ? '&selpr=' + encodeURIComponent(new URLSearchParams(location.search).get('selpr')) : '') + (new URLSearchParams(location.search).has('cpusel') ? '&cpusel=' + encodeURIComponent(new URLSearchParams(location.search).get('cpusel')) : '') + (new URLSearchParams(location.search).has('demo') ? '&demo' : '') + (new URLSearchParams(location.search).get('p2') === '1' ? '&p2=1' : '') + ['selbgm', 'selvol', 'selimp'].map(k => new URLSearchParams(location.search).has(k) ? '&' + k + '=' + encodeURIComponent(new URLSearchParams(location.search).get(k)) : '').join('') + (window.SUMO_SKIP ? '' : '&skip=off');   // 2026-12-15 選角聲音的開關（audio/selectAudio.js）   // 2026-12-14 ?p2=1：選角右邊換成 2P（兩個人都選）   // 2026-12-14 電腦自動選角預設開，?cpusel=off 關（值要一起傳）；?demo：錄影用（自動按鍵、固定路線）   // ?pop=a／b／c：確定選角後的浮出特效（測試用，還沒定案）
   // 2026-12-13 使用者：選角時就先載入比賽（兩隻角色以外的東西先載）→ 一打開就在背景開比賽頁（看不見），電梯那十幾秒先載好
   //   ?prewarm=off：不預先載入（對照用：放大完才換頁，會看到原本的載入畫面）
@@ -122,6 +124,7 @@
       setTimeout(() => { fade.style.transition = 'opacity .45s'; fade.style.opacity = '0'; }, 120); };
     setTimeout(go, 200); };
   addEventListener('keydown', e => { if (!cut && !e.repeat) skipToCab(); });
+  if (window.SUMO_SKIP_EARLY) skipToCab();   // 載入中就按過
   addEventListener('message', e => { if (e.origin === location.origin && e.source === arr.contentWindow && e.data && e.data.sumo === 'arrival-skip-req') skipToCab(); });
   if (window.SUMO_SKIP && navigator.getGamepads) { let was = true;   // 手把：電梯這段由這頁讀（地下室那段地下室頁自己讀）；一開頁就按住的鈕不算
     (function padSkip() { if (cut || skipping) return; let any = false;
