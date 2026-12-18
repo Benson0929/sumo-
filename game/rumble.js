@@ -6,6 +6,9 @@
 import { TWO_P } from './params.js';
 
 const OFF = new URLSearchParams(location.search).get('rumble') === '0';
+// 2026-12-18 使用者：「加上打到人的時候手把也會微微震動」→ 原本只有被打的人震（單人打電腦時，打中的人手把完全不震）
+//   出手打中的人也輕輕震一下（比被打的人弱很多）；網址 ?atkrum=off 關、?atkrum=2 強兩倍（調手感用）
+export const ATK_K = (q => q === 'off' || q === '0' ? 0 : q !== null && Number.isFinite(+q) && +q > 0 ? +q : 1)(new URLSearchParams(location.search).get('atkrum'));
 let player = null, cpu = null;
 export function bindRumble(o) { ({ player, cpu } = o); }
 

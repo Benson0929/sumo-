@@ -14,7 +14,7 @@ import { ASSIST, ASSIST_MOVES, HOME, TWO_P, CHAR_SCALE as CS } from './params.js
 import { makeController } from './controller.js';
 import { ai } from './ai.js';
 import { human, human2 } from './input.js';
-import { rumble, triggerRumble } from './rumble.js';   // 2026-12-11 手把震動
+import { rumble, triggerRumble, ATK_K } from './rumble.js';   // 2026-12-11 手把震動
 import { impactFx, puff, spark } from '../fx/particles.js';
 import { rigAssets } from '../fighters/_common/rig.js';
 import { collapseTilt, corners, hurtBearers, joltBearers, sinkAt } from '../match/bearers.js';
@@ -226,6 +226,7 @@ export function applyHit(a, t, d, dirx, dirz, charge) {
     S.hitStop = 0.05; S.shake = Math.max(S.shake, 0.12);
     spark((a.x + t.x) / 2, t.y + 1.1 * CS, (a.z + t.z) / 2, 2, 0xffd27a);
     rumble(t, 0.3, 0.5, 90);              // 霸體擋下：輕輕一下
+    if (ATK_K) rumble(a, 0.1 * ATK_K, 0.25 * ATK_K, 60);   // 2026-12-18 打中的人也微微一震
     return;
   }
   const kbg = d.kbgMax ? d.kbg + (d.kbgMax - d.kbg) * charge : d.kbg;
@@ -258,6 +259,8 @@ export function applyHit(a, t, d, dirx, dirz, charge) {
   { // 手把震動（被打的人）：輕拳一、二段短短一下；其他招式跟擊飛力道成正比，被打飛（離地）最強最長
     const light = d === MOVES.jab1 || d === MOVES.jab2, s = light ? 0.4 : Math.max(0.45, Math.min(1, 0.3 + kb / 22));
     rumble(t, s, light ? 0.65 : 0.9, light ? 100 : !t.ground ? 260 + 300 * s : 160 + 160 * s);
+    // 2026-12-18 使用者「打到人的時候手把也會微微震動」：出手的人也震，比被打的人弱很多、很短（輕拳一、二段最輕；重的招稍微強一點）
+    if (ATK_K) rumble(a, (light ? 0.12 : 0.15 + 0.2 * s) * ATK_K, (light ? 0.3 : 0.35 + 0.1 * s) * ATK_K, light ? 70 : 90 + 40 * s);
   }
   S.shake = Math.max(S.shake, Math.min(0.45, kb * 0.022));
   if (!t.ground) launchQuake(kb);         // 真的被打飛（離地）才有擊飛的大晃動

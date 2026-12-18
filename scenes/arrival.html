@@ -1429,7 +1429,7 @@ const padState = p => { const b = i => !!(p.buttons[i] && p.buttons[i].pressed);
   return { any, lx, ly, ok: b(0) || b(9), back: b(1) }; };
 const NOPAD = { any: false, lx: 0, ly: 0, ok: false, back: false };
 const padDrive = (s, R, move, ok, back) => { const n = performance.now();
-  if (CAB.mode === 'title') { if (s.any && !R.any) selEnter(); }
+  if (CAB.mode === 'title') { if (s.any && !R.any) { if (inIntro()) skipReq(); else selEnter(); } }   // 2026-12-18 走過去那段按＝跳到遊戲機前
   else if (CAB.mode === 'select') {
     if ((s.lx || s.ly) && (s.lx !== R.lx || s.ly !== R.ly || n > R.rep)) { move(s.lx, s.lx ? 0 : s.ly); R.rep = n + (s.lx !== R.lx || s.ly !== R.ly ? 380 : 170); }
     if (s.ok && !R.ok) ok(); if (back && s.back && !R.back) back(); }
@@ -1449,6 +1449,13 @@ let start = performance.now(), fixedT = null;
 if (SELVIEW) start -= (TL.done + 1.5) * 1000;   // ?selview：時間直接跳到走廊走完
 const QS = new URLSearchParams(location.search), WAIT = QS.has('wait');
 let waiting = WAIT, warm = 0, doneSent = false;
+// 2026-12-18 使用者：開場動畫按任何鍵 → 跳到遊戲機前（外層 opening.html 負責黑一下；這頁收到 arrival-skip 就把時間跳到走完 TL.done）
+//   走過去那段（還沒到 TL.done）按鍵盤／手把 → 請外層跳；跳完按著的那一下不算，放開再按才進選角
+const SKIP = QS.has('embed') && QS.get('skip') !== 'off' && window.parent !== window;
+const inIntro = () => SKIP && !waiting && !free && CAB.mode === 'title' && ZOOM.t0 === null && now() < TL.done;
+const skipReq = () => window.parent.postMessage({ sumo: 'arrival-skip-req' }, location.origin);
+addEventListener('message', e => { if (SKIP && e.origin === location.origin && e.data && e.data.sumo === 'arrival-skip' && CAB.mode === 'title' && ZOOM.t0 === null) {
+  waiting = false; fixedT = null; paused = false; start = performance.now() - Math.max(now(), TL.done) * 1000; PAD.any = PAD2.any = true; } });
 if (WAIT) fixedT = 0;
 if (QS.has('embed')) { document.getElementById('hint').style.display = 'none'; document.getElementById('ctl').style.display = 'none'; }   // 2026-12-08 接在電梯後：按鈕也藏起來
 addEventListener('message', e => { if (e.data && e.data.sumo === 'arrival-start') { waiting = false; fixedT = null; paused = false; start = performance.now() - (e.data.t || 0) * 1000; } });   // 2026-12-08：t = 從第幾秒開始（接電梯時跳過開頭的全黑）
@@ -1465,6 +1472,8 @@ function setFree(v) {
 }
 bPause.onclick = () => setPause(!paused); bFree.onclick = () => setFree(!free);
 addEventListener('keydown', e => {
+  if (inIntro()) { if (!e.repeat) skipReq(); e.preventDefault(); return; }
+  if (SKIP && e.repeat && CAB.mode === 'title') return;   // 跳過時按住的那一下：自動連發不要接著進選角
   if (SEL.on && (QS.has('embed') || !/^[rRfF]$/.test(e.key))) { selKey(e.key); e.preventDefault(); return; }   // 選角流程：單獨開這頁時 R（重來）、F（自由視角）照舊
   if (SEL.on && (e.key === 'r' || e.key === 'R')) { SEL.sel = 0; SEL.picked = false; SEL.t0 = null; SEL.cpu = 4; SEL.cpuPicked = false; SEL.cpuNext = 0; SEL.demo = null; SEL.p1Locked = false; Object.values(SEL.vids).forEach(e => { if (e.intro) e.intro.pause(); for (const lv of e.loops) lv.pause(); e.cur = null; }); CAB.screen.map = CAB.screenTex; }
   if (ZOOM.done) {   // 選單：上／下（或 W／S）轉滾輪；其他鍵之後接選角
