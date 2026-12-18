@@ -279,7 +279,9 @@ const SELVIEW = QS0.has('selview');
 const POP = (QS0.get('pop') ?? 'a3').toLowerCase(), POPTEST = QS0.has('poptest'), POPA = POP === 'a' || POP === 'a2' || POP === 'a3', SUCK = POP === 'a2' || POP === 'a3', WRAP = POP === 'a3';
 // 2026-12-13 使用者：「六個角色置中」→ 六格（3 欄、每格寬 118、間距 126，總寬 370）放在草稿（寬 944）正中間：起點 287（原本 319 偏右 32）；上面的角色影片跟著對齊格子中線
 const SEL_X0 = QS0.get('selq') === 'old' ? 319 : 472 - 185;
-const SEL_CM = { fighter1: 185, fighter2: 178, fighter3: 168, fighter4: 190, fighter5: 185 };   // 選角大圖裁切用的身高（公分）
+const SEL_CM = { fighter1: 218, fighter2: 178, fighter3: 168, fighter4: 190, fighter5: 185 };   // 選角大圖裁切用的身高（公分）；2026-12-15 BULK 改 218（含牛角、跳舞時站得比較直，量影片：牛角頂約第 120 列）
+// 2026-12-15 影片裡腳底在第幾列（預設 990）：BULK 跳舞時頭會抬高，錄影鏡頭往上移 0.55 → 腳底在畫面外約第 1240 列（腳被切掉沒關係，選角只顯示到大腿）
+const SEL_FOOT = { fighter1: 1240 };
 // 2026-12-13 使用者：「上面的格子要加他的名字，用那個毛筆英文來寫，顏色對應每隻角色的特效，KAI 就是金黃色」
 //   字：連擊標誌那套毛筆字的原圖（assets/ui/brush_letters.png，A–Z；來源授權未確認，同連擊字），載入時把黑字轉成白色＋透明，畫的時候再上色
 //   顏色＝各自刀光：KAI 金黃、RYZEN 淡紫（白紫刀光的紫邊）、BULK 紅、CORVUS 咖啡＋細白邊（黑咖啡刀光＋白色亮邊）；角色五還沒取名 → 先不寫
@@ -443,7 +445,8 @@ const DEMO_PLAN = [[1.0, 'p', 0, 1], [1.7, 'c', 0, -1], [2.4, 'p', 1, 0], [3.1, 
 //   AZRA＝蹲著站起來（intro，連第一輪彈跳）→ 彈跳備戰（loop）
 // 2026-12-14 使用者換 RYZEN 選角動作：揮手不屑 → Left Turn → Standing Idle 一直站著 → 跟 AZRA 一樣分兩段：intro＝揮手＋轉頭＋第一輪站姿（9.3 秒）、loop＝第二輪站姿（3.23 秒）；臉是修過法令紋的選角模型
 // 2026-12-14 使用者看到揮手那段聳肩：「把它全部動作改成第二個動作放慢一直循環就好」→ RYZEN 只剩 Left Turn 0.5 倍的循環（一圈 4.17 秒），不再有 intro
-const SEL_VIDS = { fighter4: { loop: 'corvus_set_loop' }, fighter3: { loop: 'kai_dance_loop' }, fighter2: { loop: 'ryzen_pick_loop' }, fighter5: { intro: 'azra_pick_intro', loop: 'azra_pick_loop' } };
+// 2026-12-15 使用者：BULK 選角改用 Slide Hip Hop Dance（17.3 秒，一圈 17.0 秒）一直循環 → bulk_pick_loop（錄第二輪，頭尾接得上）
+const SEL_VIDS = { fighter1: { loop: 'bulk_pick_loop' }, fighter4: { loop: 'corvus_set_loop' }, fighter3: { loop: 'kai_dance_loop' }, fighter2: { loop: 'ryzen_pick_loop' }, fighter5: { intro: 'azra_pick_intro', loop: 'azra_pick_loop' } };
 if (SEL.on) {
   SEL.imgs = SEL.pics.map(n => { const im = new Image(); im.src = `../assets/ui/select/${n}.jpg`; return im; });
   const mk = (name, loop) => { const v = document.createElement('video'); v.muted = true; v.loop = loop; v.playsInline = true; v.preload = 'auto'; v.src = `../assets/ui/select/${name}.mp4`;
@@ -560,8 +563,8 @@ const cb = (w, h, d, x, y, z, m, rx = 0) => { const o = new THREE.Mesh(new THREE
       const e = SEL.vids[SEL.chars[SEL.sel]], v = e && e.cur;
       if (v && !v.bad && v.readyState >= 2 && v.videoWidth && !v.seeking) {
         SEL.ocKey = SEL.chars[SEL.sel];
-        const vw = v.videoWidth, vh = v.videoHeight, cm = SEL_CM[SEL.chars[SEL.sel]] || 180;
-        const head = 990 - 5.1 * cm, body = 990 - head, sy = Math.max(0, head - 0.035 * body), sh = head + 0.55 * body - sy;   // 錄影：腳底約在第 990 列、每公分約 5.1 像素（量 CORVUS、KAI 的影片）
+        const vw = v.videoWidth, vh = v.videoHeight, cm = SEL_CM[SEL.chars[SEL.sel]] || 180, FT = SEL_FOOT[SEL.chars[SEL.sel]] || 990;
+        const head = FT - 5.1 * cm, body = FT - head, sy = Math.max(0, head - 0.035 * body), sh = head + 0.55 * body - sy;   // 錄影：腳底約在第 990 列、每公分約 5.1 像素（量 CORVUS、KAI 的影片）
         const B0 = 47, B1 = 284, cx0 = X((B0 + B1) / 2), dy = Y(110), dh = Math.min(H2, Y(607)) - dy;
         const ky = dh / sh, kx = ky * W2 / (H2 * R);   // 影片像素在螢幕上要是正方形：橫向倍率換算螢幕的寬高比
         // 2026-12-13 使用者：「手到這邊就斷掉了，要完全做出來。被螢幕遮住沒關係」→ 左右上都不裁（整張影片照同一個倍率畫，超出螢幕的自然被螢幕切掉）；
@@ -582,7 +585,7 @@ const cb = (w, h, d, x, y, z, m, rx = 0) => { const o = new THREE.Mesh(new THREE
       const k2 = CPUSEL ? SEL.chars[SEL.cpu] : null;
       if (k2) { const e2 = SEL.vids[k2], v2 = e2 && e2.cur;
         if (v2 && !v2.bad && v2.readyState >= 2 && v2.videoWidth && !v2.seeking) {
-          const vw = v2.videoWidth, cm = SEL_CM[k2] || 180, head = 990 - 5.1 * cm, body = 990 - head, sy = Math.max(0, head - 0.035 * body), sh = head + 0.55 * body - sy;
+          const vw = v2.videoWidth, cm = SEL_CM[k2] || 180, FT = SEL_FOOT[k2] || 990, head = FT - 5.1 * cm, body = FT - head, sy = Math.max(0, head - 0.035 * body), sh = head + 0.55 * body - sy;
           const cx1 = X(944 - (47 + 284) / 2), dy = Y(110), dh = Math.min(H2, Y(607)) - dy, ky = dh / sh, kx = ky * W2 / (H2 * R), cw = W2, ch = Math.ceil(dy + dh);
           const oc = SEL.oc2 || (SEL.oc2 = document.createElement('canvas')); if (oc.width !== cw || oc.height !== ch) { oc.width = cw; oc.height = ch; }
           const og = oc.getContext('2d'); og.globalCompositeOperation = 'source-over'; og.fillStyle = '#000'; og.fillRect(0, 0, cw, ch); og.imageSmoothingQuality = 'high';
