@@ -34,7 +34,7 @@
   window.SUMO_SELECT = !new URLSearchParams(location.search).has('menu');
   // 2026-12-18 跳過開場（見下面 skipToCab）：?skip=off 關；舊的警告卡開場（?warn）、撞擊草稿（?draft）不跳
   window.SUMO_SKIP = !['warn', 'draft'].some(k => new URLSearchParams(location.search).has(k)) && new URLSearchParams(location.search).get('skip') !== 'off';
-  document.getElementById('arr').src = 'scenes/arrival.html?wait&embed' + (window.SUMO_SELECT ? '&select' : '') + (new URLSearchParams(location.search).has('pop') ? '&pop=' + encodeURIComponent(new URLSearchParams(location.search).get('pop')) : '') + (new URLSearchParams(location.search).has('selpr') ? '&selpr=' + encodeURIComponent(new URLSearchParams(location.search).get('selpr')) : '') + (new URLSearchParams(location.search).has('cpusel') ? '&cpusel=' + encodeURIComponent(new URLSearchParams(location.search).get('cpusel')) : '') + (new URLSearchParams(location.search).has('demo') ? '&demo' : '') + (new URLSearchParams(location.search).get('p2') === '1' ? '&p2=1' : '') + (window.SUMO_SKIP ? '' : '&skip=off');   // 2026-12-14 ?p2=1：選角右邊換成 2P（兩個人都選）   // 2026-12-14 電腦自動選角預設開，?cpusel=off 關（值要一起傳）；?demo：錄影用（自動按鍵、固定路線）   // ?pop=a／b／c：確定選角後的浮出特效（測試用，還沒定案）
+  document.getElementById('arr').src = 'scenes/arrival.html?wait&embed' + (window.SUMO_SELECT ? '&select' : '') + (new URLSearchParams(location.search).has('pop') ? '&pop=' + encodeURIComponent(new URLSearchParams(location.search).get('pop')) : '') + (new URLSearchParams(location.search).has('selpr') ? '&selpr=' + encodeURIComponent(new URLSearchParams(location.search).get('selpr')) : '') + (new URLSearchParams(location.search).has('cpusel') ? '&cpusel=' + encodeURIComponent(new URLSearchParams(location.search).get('cpusel')) : '') + (new URLSearchParams(location.search).has('demo') ? '&demo' : '') + (new URLSearchParams(location.search).get('p2') === '1' ? '&p2=1' : '') + ['selbgm', 'selvol', 'selimp'].map(k => new URLSearchParams(location.search).has(k) ? '&' + k + '=' + encodeURIComponent(new URLSearchParams(location.search).get(k)) : '').join('') + (window.SUMO_SKIP ? '' : '&skip=off');   // 2026-12-15 選角聲音的開關（audio/selectAudio.js）   // 2026-12-14 ?p2=1：選角右邊換成 2P（兩個人都選）   // 2026-12-14 電腦自動選角預設開，?cpusel=off 關（值要一起傳）；?demo：錄影用（自動按鍵、固定路線）   // ?pop=a／b／c：確定選角後的浮出特效（測試用，還沒定案）
   // 2026-12-13 使用者：選角時就先載入比賽（兩隻角色以外的東西先載）→ 一打開就在背景開比賽頁（看不見），電梯那十幾秒先載好
   //   ?prewarm=off：不預先載入（對照用：放大完才換頁，會看到原本的載入畫面）
   { const q = new URLSearchParams(location.search); if (window.SUMO_SELECT && q.get('prewarm') !== 'off') {
@@ -47,7 +47,9 @@
                  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
 </script>
 <script type="module">
-  import { runOpening, DRAFT } from './ui/opening.js?v=20261203q';   // 改了 opening.js 就換這個號碼，免得瀏覽器拿舊的快取
+  import { runOpening, DRAFT } from './ui/opening.js?v=20261203q';
+  import { selImpactHost } from './audio/selectAudio.js?v=2';   // 2026-12-15 選角確定後被吸進螢幕的重擊：由首頁播，換到比賽時不會被切斷、慢慢淡出
+  if (window.SUMO_SELECT) selImpactHost();   // 改了 opening.js 就換這個號碼，免得瀏覽器拿舊的快取
   const ev = document.getElementById('elev'), arr = document.getElementById('arr');
   // 2026-12-08 使用者：開門到地下室中間的黑盡量縮短
   //   影片：14.1 秒亮度已剩 4%（門框幾乎看不見）就切，不等到全黑（原 14.6，而且 timeupdate 一秒才報 4 次，實際常拖到 14.8）
