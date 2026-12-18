@@ -182,3 +182,9 @@ export const MOVES = {
 export const TWO_P = new URLSearchParams(location.search).get('p2') === '1';
 export const ASSIST = { manual: new URLSearchParams(location.search).has('assist'), manual2: false, on2: TWO_P, on: TWO_P || new URLSearchParams(location.search).has('assist'),   /* 2026-12-11 使用者：拿手把預設開（雙人模式兩人都開；單人看最後用的裝置，game/device.js） */   /* 2026-12-11 使用者：輔助瞄準預設關（O 打開；網址 ?assist 預設開） */ range: 3.0, turn: 2.1, arc: 0.22 };
 export const ASSIST_MOVES = new Set(['jab1', 'jab2', 'jab3', 'dash', 'strong', 'air', 'grab', 'getupAtk']);
+// 2026-12-17 出招吸過去（預設開，?home=off 關；?home=4 ＝最多多走 4 公尺）：使用者「這個 3D 遊戲沒那麼容易對準到人出招，展覽沒玩過的玩家要很容易上手」
+//   2026-12-18 使用者「用吸過來，然後上線」→ 改成預設開
+//   max：比攻擊距離遠、但多走這麼多公尺以內的對手才吸（照角色放大倍率換算，數字是 ×1.3 時的公尺）；ratio：停在攻擊距離的 75%（對手還在動也打得到）
+//   lead：起手最多拉長到 0.3 秒（出拳動作的蓄勢剛好 0.3 秒，動作還對得上；更遠就滑得更快）
+export const HOME = (() => { const q = new URLSearchParams(location.search); if (q.get('home') === 'off' || q.get('home') === '0') return null;
+  const v = +q.get('home'); return { max: (v > 0 ? v : 3) * CHAR_SCALE / 1.3, ratio: 0.75, lead: 0.3, v: 12 * CHAR_SCALE / 1.3 }; })();

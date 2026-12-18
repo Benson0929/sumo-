@@ -10,7 +10,7 @@ import { startFinisher } from '../fx/finisher.js';
 import { rippleHit } from '../fx/ripple.js';
 import { AIR_COUNTER_V, BODY_R, CLASH_NEED, CLASH_STARTUP, CLASH_STOP, CLASH_TIME, FIN_SNAP, FIN_WIND, GAUGE_MAX, GAUGE_ROWS, HANG_OFF, LEDGE_Y, MAX_FALL, MOVES, P, PARRY_DMG, PARRY_HOP, PARRY_PUSH, PARRY_SKIP, PARRY_STUN, PARRY_WIN, ROW_PTS, addDamage, gaugeRow, outOfBounds, sz } from './params.js';
 import { S } from './state.js';
-import { ASSIST, ASSIST_MOVES, TWO_P, CHAR_SCALE as CS } from './params.js';
+import { ASSIST, ASSIST_MOVES, HOME, TWO_P, CHAR_SCALE as CS } from './params.js';
 import { makeController } from './controller.js';
 import { ai } from './ai.js';
 import { human, human2 } from './input.js';
@@ -97,12 +97,38 @@ function assistAim(f) {
   const want = Math.atan2(best.x - f.x, best.z - f.z); let dy = want - f.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
   if (Math.abs(dy) <= ASSIST.turn) f.yaw = want;
 }
+// 2026-12-17 出招吸過去（預設開、?home=off 關，見 params.js HOME）：玩家（人，不含電腦）在地上出 J／L／衝刺攻擊／起身攻擊時，
+//   最近的對手在攻擊距離外、但多走 HOME.max 公尺內 → 轉向他、起手這段平順滑過去（一路追著他現在的位置），停在攻擊距離的 75%
+const HOME_MOVES = new Set(['jab1', 'jab2', 'jab3', 'dash', 'strong', 'getupAtk']);
+function homeStart(f) {
+  const m = f.move; if (!HOME || !m || !HOME_MOVES.has(m.id) || !f.ground || !(f === player || (TWO_P && f === fighters[1]))) return;
+  let best = null, bd = Infinity;
+  for (const t of fighters) { if (t === f || t.dead > 0 || t.out || t.grabbedBy || t.ledge) continue; const d = Math.hypot(t.x - f.x, t.z - f.z); if (d < bd) { bd = d; best = t; } }
+  if (!best) return;
+  const want = (m.def.reach * sz(f) + BODY_R * sz(best)) * HOME.ratio, need = bd - want;
+  if (need <= 0 || need > HOME.max) return;
+  const lead0 = m.def.startup + (m.su || 0), T = Math.max(lead0, Math.min(HOME.lead, need / HOME.v));
+  m.su = (m.su || 0) + (T - lead0);                                  // 起手拉長（最多到 0.3 秒）：滑到了才打
+  m.home = { t: best, want };
+  f.yaw = Math.atan2(best.x - f.x, best.z - f.z);
+}
+function homeStep(f, dt) {
+  const m = f.move, h = m && m.home; if (!h) return;
+  if (m.phase !== 'startup' || !f.ground || h.t.dead > 0 || h.t.out) { m.home = null; return; }
+  const dx = h.t.x - f.x, dz = h.t.z - f.z, d = Math.hypot(dx, dz); if (d < 0.01) return;
+  f.yaw = Math.atan2(dx, dz);
+  const need = d - h.want; if (need <= 0) return;
+  const rem = m.def.startup + (m.su || 0) - (m.pt - dt);              // 還剩多久出手（這一格之前）
+  const dd = Math.min(need, need * dt / Math.max(dt, rem));
+  f.x += dx / d * dd; f.z += dz / d * dd; f.vx *= 0.5; f.vz *= 0.5;   // 原本跑步的速度收掉一點，不會衝過頭
+}
 export function startMove(f, id) {
   const d = MOVES[id];
   f.move = { id, def: d, phase: 'startup', pt: 0, hit: false, charge: 0, queued: false, uid: ++S.moveSeq, ...moveTune(f, id) };
   assistAim(f);
+  homeStart(f);
   if (id === 'slam') { f.vy = 2.5; f.vx *= 0.4; f.vz *= 0.4; }
-  if (d.step && f.ground && !f.move.glide) { f.vx += Math.sin(f.yaw) * d.step; f.vz += Math.cos(f.yaw) * d.step; }
+  if (d.step && f.ground && !f.move.glide && !f.move.home) { f.vx += Math.sin(f.yaw) * d.step; f.vz += Math.cos(f.yaw) * d.step; }
 }
 function enterActive(f, c) {
   const m = f.move, d = m.def;
@@ -126,6 +152,7 @@ function releaseGrab(f) {
 export function stepMove(f, c, dt) {
   const m = f.move, d = m.def;
   m.pt += dt;
+  if (m.home) homeStep(f, dt);
   // 整段平順往前滑（鬥士四的 J3，2026-12-12 使用者：「很卡的瞬間往前位移，應該要流暢有全程」）：
   //   原本是出招第一格給一個速度（瞬間全速、之後慢慢停）＋打中時瞬間貼上去。改成從出招到打中後 glideAfter 秒，
   //   照 smoothstep 走完 glide 公尺：慢慢加速、出拳的時候最快、之後慢慢停
