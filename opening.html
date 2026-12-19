@@ -42,7 +42,7 @@
 <!-- 2026-12-18 使用者（展覽當天）：「地下室那段卡卡的」→ 走到遊戲機那段（地下室第 0.6～5.2 秒）改播錄好的影片（dev/_tools/rec_walk.mjs 逐格畫、每秒 60 格），
      走到機台前（鏡頭已停）再無縫換回 3D（交叉淡化 0.3 秒）；目前 ?walk=video 才用（影片錄好後改預設，?walk=3d＝原本即時畫） -->
 <video id="walk" playsinline muted preload="auto"></video>
-<script>{ const q = new URLSearchParams(location.search); window.SUMO_WALKVID = q.get('walk') === 'video' && !q.has('warn') && !q.has('draft');   // 影片還在錄：先用 ?walk=video 才開，錄好再改成預設
+<script>{ const q = new URLSearchParams(location.search); window.SUMO_WALKVID = q.get('walk') !== '3d' && !q.has('warn') && !q.has('draft');   // 2026-12-19 地下室走路改播錄好的影片（預設；電腦慢也不卡）；?walk=3d 換回即時畫；影片還沒載好也會自動退回即時畫
   if (window.SUMO_WALKVID) document.getElementById('walk').src = 'video/basement_walk.mp4?v=1'; }</script>
 <script>{ const d = new URLSearchParams(location.search).get('elevdim'); if (d !== '0') document.getElementById('elev').style.filter = d === '2' ? 'url(#elevHi2)' : 'url(#elevHi)'; }</script>
 <!-- 2026-12-08 使用者：電梯後接地下室遊戲機。影片最後鏡頭穿過打開的門、約 14.6 秒全黑；地下室也是從全黑開始（之後燈一盞盞通電）
@@ -54,11 +54,13 @@
      舊連結 index.html?char=…（以前首頁就是比賽）→ 直接轉到比賽頁 -->
 <script>if (new URLSearchParams(location.search).has('char')) location.replace('sumo.html' + location.search);
   window.SUMO_SELECT = !new URLSearchParams(location.search).has('menu');
+  // 2026-12-19 使用者：電梯的聲音改掉，選角音樂從電梯就開始放（很小聲 → 慢慢變大 → 選角畫面的音量）；?elevbgm=off 換回原本（見 audio/selectAudio.js 的 selBgmHost）
+  { const q = new URLSearchParams(location.search); window.SUMO_HOSTBGM = window.SUMO_SELECT && !q.has('warn') && !q.has('draft') && q.get('elevbgm') !== 'off' && q.get('selbgm') !== 'off'; }
   // 2026-12-18 跳過開場（見下面 skipToCab）：?skip=off 關；舊的警告卡開場（?warn）、撞擊草稿（?draft）不跳
   window.SUMO_SKIP = !['warn', 'draft'].some(k => new URLSearchParams(location.search).has(k)) && new URLSearchParams(location.search).get('skip') !== 'off';
   //   一開頁、主程式（下面的 module）還在載入時按的鍵先記著，載好就馬上跳（不然那一下會沒反應）
   if (window.SUMO_SKIP) addEventListener('keydown', function early(e) { if (e.repeat) return; window.SUMO_SKIP_EARLY = true; removeEventListener('keydown', early); });
-  document.getElementById('arr').src = 'scenes/arrival.html?wait&embed' + (window.SUMO_SELECT ? '&select' : '') + (new URLSearchParams(location.search).has('pop') ? '&pop=' + encodeURIComponent(new URLSearchParams(location.search).get('pop')) : '') + (new URLSearchParams(location.search).has('selpr') ? '&selpr=' + encodeURIComponent(new URLSearchParams(location.search).get('selpr')) : '') + (new URLSearchParams(location.search).has('cpusel') ? '&cpusel=' + encodeURIComponent(new URLSearchParams(location.search).get('cpusel')) : '') + (new URLSearchParams(location.search).has('demo') ? '&demo' : '') + (new URLSearchParams(location.search).get('p2') === '1' ? '&p2=1' : '') + ['selbgm', 'selvol', 'selimp', 'order', 'fps'].map(k => new URLSearchParams(location.search).has(k) ? '&' + k + '=' + encodeURIComponent(new URLSearchParams(location.search).get(k)) : '').join('') + (window.SUMO_SKIP ? '' : '&skip=off');   // 2026-12-15 選角聲音的開關（audio/selectAudio.js）   // 2026-12-14 ?p2=1：選角右邊換成 2P（兩個人都選）   // 2026-12-14 電腦自動選角預設開，?cpusel=off 關（值要一起傳）；?demo：錄影用（自動按鍵、固定路線）   // ?pop=a／b／c：確定選角後的浮出特效（測試用，還沒定案）
+  document.getElementById('arr').src = 'scenes/arrival.html?wait&embed' + (window.SUMO_SELECT ? '&select' : '') + (new URLSearchParams(location.search).has('pop') ? '&pop=' + encodeURIComponent(new URLSearchParams(location.search).get('pop')) : '') + (new URLSearchParams(location.search).has('selpr') ? '&selpr=' + encodeURIComponent(new URLSearchParams(location.search).get('selpr')) : '') + (new URLSearchParams(location.search).has('cpusel') ? '&cpusel=' + encodeURIComponent(new URLSearchParams(location.search).get('cpusel')) : '') + (new URLSearchParams(location.search).has('demo') ? '&demo' : '') + (new URLSearchParams(location.search).get('p2') === '1' ? '&p2=1' : '') + ['selbgm', 'selvol', 'selimp', 'order', 'fps'].map(k => new URLSearchParams(location.search).has(k) ? '&' + k + '=' + encodeURIComponent(new URLSearchParams(location.search).get(k)) : '').join('') + (window.SUMO_SKIP ? '' : '&skip=off') + (window.SUMO_HOSTBGM ? '&hostbgm' : '');   // 2026-12-15 選角聲音的開關（audio/selectAudio.js）   // 2026-12-14 ?p2=1：選角右邊換成 2P（兩個人都選）   // 2026-12-14 電腦自動選角預設開，?cpusel=off 關（值要一起傳）；?demo：錄影用（自動按鍵、固定路線）   // ?pop=a／b／c：確定選角後的浮出特效（測試用，還沒定案）
   // 2026-12-13 使用者：選角時就先載入比賽（兩隻角色以外的東西先載）→ 一打開就在背景開比賽頁（看不見），電梯那十幾秒先載好
   //   ?prewarm=off：不預先載入（對照用：放大完才換頁，會看到原本的載入畫面）
   { const q = new URLSearchParams(location.search); if (window.SUMO_SELECT && q.get('prewarm') !== 'off') {
@@ -72,8 +74,9 @@
 </script>
 <script type="module">
   import { runOpening, DRAFT } from './ui/opening.js?v=20261203q';
-  import { selImpactHost } from './audio/selectAudio.js?v=2';   // 2026-12-15 選角確定後被吸進螢幕的重擊：由首頁播，換到比賽時不會被切斷、慢慢淡出
-  if (window.SUMO_SELECT) selImpactHost();   // 改了 opening.js 就換這個號碼，免得瀏覽器拿舊的快取
+  import { selImpactHost, selBgmHost } from './audio/selectAudio.js?v=4';   // 2026-12-15 選角確定後被吸進螢幕的重擊：由首頁播，換到比賽時不會被切斷、慢慢淡出
+  if (window.SUMO_SELECT) selImpactHost();
+  const BGMH = window.SUMO_HOSTBGM ? selBgmHost() : null;   // 2026-12-19 選角音樂從電梯就開始放（電梯影片一直靜音）   // 改了 opening.js 就換這個號碼，免得瀏覽器拿舊的快取
   const ev = document.getElementById('elev'), arr = document.getElementById('arr');
   // 2026-12-08 使用者：開門到地下室中間的黑盡量縮短
   //   影片：14.1 秒亮度已剩 4%（門框幾乎看不見）就切，不等到全黑（原 14.6，而且 timeupdate 一秒才報 4 次，實際常拖到 14.8）
@@ -89,13 +92,13 @@
     history.replaceState(null, '', M.url); };   // 之後重新整理＝直接開這場比賽
   addEventListener('message', e => {
     if (e.origin !== location.origin || !e.data) return; const d = e.data;
-    if (d.sumo === 'start-match' && typeof d.url === 'string') { const mm = d.url.match(/^sumo\.html\?char=(fighter\d)&foe=(fighter\d)(&p2=1)?$/); if (!mm) return;
+    if (d.sumo === 'start-match' && typeof d.url === 'string') { const mm = d.url.match(/^sumo\.html\?char=(fighter\d)&foe=(fighter\d)(&p2=1|&lv=[1-9])?$/);   // &lv：電腦等級（2026-12-19） if (!mm) return;
       if (!match) { location.href = d.url; return; }
       M.url = d.url; M.zoom = true; M.t = performance.now();
       // 放大完畫面已經全黑：地下室那頁（還在一直畫 3D）和電梯影片馬上拿掉，不跟比賽搶資源；
       //   原本等比賽淡入後才拿掉，拆掉的那一下卡約 1 秒，剛好落在開場動畫裡
-      arr.remove(); ev.remove(); walk.remove();
-      const sendSet = () => match.contentWindow.postMessage({ sumo: 'set-fighters', char: mm[1], foe: mm[2] }, location.origin);
+      arr.remove(); ev.remove(); walk.remove(); if (BGMH) BGMH.stop(0.3);   // 保險：選角頁應該已經叫停了
+      const sendSet = () => match.contentWindow.postMessage({ sumo: 'set-fighters', char: mm[1], foe: mm[2], lv: mm[3] && mm[3].startsWith('&lv=') ? +mm[3].slice(4) : 0 }, location.origin);
       if (M.reloaded && !M.pre) M.pendingSet = sendSet; else sendSet();   // 剛換成雙人／單人版、還沒載好：等它載好再叫它讀角色
       setTimeout(() => { if (!M.shown) location.href = d.url; }, 50000);   // 保險：比賽頁 50 秒都沒好 → 照舊換頁
       reveal(); }
@@ -133,6 +136,7 @@
   const Qo = new URLSearchParams(location.search), ARR_TEST = Qo.has('elevator') || (!Qo.has('warn') && !Qo.has('arcade') && !DRAFT);
   // ?arcade：跳過警告卡和電梯，直接從走到遊戲機開始（測試用）；有預先載入時先等比賽頁把角色以外的東西載好，走路才不會卡
   const ARC = new URLSearchParams(location.search).has('arcade');
+  if (ARC && BGMH) BGMH.start(CUT);   // ?arcade：從走到遊戲機開始，音樂從電梯結束那個大小開始
   if (ARC) { const go = () => { if (arr.contentWindow && arr.contentWindow.__arr && (!match || M.pre)) toArrival(); else setTimeout(go, 100); }; go(); }
   if (!ARR_TEST && !ARC) runOpening({ onDone: (black) => {
     if (panel) return panel.done();
@@ -158,7 +162,7 @@
   const skipToCab = () => { if (!window.SUMO_SKIP || skipping) return; skipping = true;
     fade.style.transition = 'opacity .18s'; fade.style.opacity = '1';
     const go = () => { if (!(arr.contentWindow && arr.contentWindow.__arr)) { setTimeout(go, 100); return; }   // 地下室還沒載好：黑著等
-      cut = true; ev.pause(); ev.style.visibility = 'hidden'; arr.style.visibility = 'visible';
+      cut = true; ev.pause(); ev.style.visibility = 'hidden'; arr.style.visibility = 'visible'; if (BGMH) BGMH.skip();
       if (walking) { walking = false; walk.pause(); walk.style.visibility = 'hidden'; }   // 地下室影片播到一半跳過
       arr.contentWindow.postMessage({ sumo: 'arrival-skip' }, location.origin); arr.focus();
       setTimeout(() => { fade.style.transition = 'opacity .45s'; fade.style.opacity = '0'; }, 120); };
@@ -172,8 +176,8 @@
       if (any && !was) skipToCab(); was = any; requestAnimationFrame(padSkip); })(); }
   if (ARR_TEST) { const t0 = performance.now();
     const go = () => { if (cut || skipping) return; if ((ev.readyState >= 3 && arr.contentWindow && arr.contentWindow.__arr) || performance.now() - t0 > 8000) {
-        ev.style.visibility = 'visible'; ev.muted = true; ev.play().catch(() => {}); } else setTimeout(go, 100); }; go();
-    const unmute = () => { if (!cut && !skipping) { ev.muted = false; ev.volume = 1; } removeEventListener('keydown', unmute); removeEventListener('pointerdown', unmute); };
+        ev.style.visibility = 'visible'; ev.muted = true; ev.play().catch(() => {}); if (BGMH) BGMH.start(); } else setTimeout(go, 100); }; go();
+    const unmute = () => { if (!cut && !skipping && !BGMH) { ev.muted = false; ev.volume = 1; } removeEventListener('keydown', unmute); removeEventListener('pointerdown', unmute); };
     addEventListener('keydown', unmute); addEventListener('pointerdown', unmute); }
 </script>
 </body>

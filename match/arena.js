@@ -33,6 +33,9 @@ export const renderer = new THREE.WebGLRenderer({ antialias: CANVAS_AA, powerPre
 //   超過 2：刻意用比螢幕更高的解析度來畫再縮小（超取樣），邊緣和細紋更細緻，但像素數是平方成長，非常吃顯示卡
 export const targetPR = () => P.resScale > 2 ? P.resScale : Math.min(devicePixelRatio, P.resScale);
 renderer.setPixelRatio(targetPR());
+// 2026-12-19 效能測試（展覽當天，使用者：遊戲內也要順）：?osort=depth 不透明物件改成由近到遠畫（three.js 預設照材質順序畫，後面的東西可能先整片算完才被前面蓋掉）
+//   深度測試會讓結果跟原本一樣，只是被擋住的像素不用算光影；先做成開關讓使用者在自己電腦上按 F 比每秒格數，確定有用再改預設
+if (new URLSearchParams(location.search).get('osort') === 'depth') renderer.setOpaqueSort((a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || a.z - b.z || a.id - b.id);
 renderer.shadowMap.enabled = true;
 // 診斷用：畫面異常時記下原因，顯示在右下角 FPS 旁邊（GL = 顯示卡的繪圖環境中斷；cam = 鏡頭數值壞掉後已自動重設；pos = 角色位置壞掉後已自動重設）
 export const diag = { gl: 0, cam: 0, pos: 0 };

@@ -267,7 +267,7 @@ import { S } from './game/state.js';
 import { animateBearers, bearerCorner, bearers, buildBearers, collapseTilt, cornerW, corners, giBear, hurtBearers, joltBearers, loadDone, resetBearers, sinkAt, stepBearers, updateGrip, bindBearers, initBearers } from './match/bearers.js';
 // 輸入：鍵盤、手把 → 玩家的控制器（和 CPU 用同一種控制器）；選單、暫停的按鍵 → game/input.js
 import { human, human2, keys, updateHuman, bindInput } from './game/input.js';
-import { TWO_P } from './game/params.js';   // 2026-12-11 雙人同機模式（?p2=1）
+import { TWO_P, cpuFromLv } from './game/params.js';   // 2026-12-11 雙人同機模式（?p2=1）
 import { bindRumble } from './game/rumble.js';   // 2026-12-11 手把震動
 import { bindSfx } from './audio/sfx.js';   // 2026-12-16 戰鬥音效（聽 game/events.js 的事件；?sfx=off 關）
 // 物理與戰鬥：出招、命中、擊飛、掛邊、平台傾斜、集滿演出（連打對決） → game/combat.js
@@ -397,7 +397,8 @@ if (PREWARM) {
     const d = e.data;
     if (d.sumo === 'set-fighters' && !PRE.set && CHAR_SPEC[d.char] && CHAR_SPEC[d.foe]) {
       PRE.set = true; loadDone.t0 = performance.now();
-      history.replaceState(null, '', 'sumo.html?char=' + d.char + '&foe=' + d.foe);   // 之後重新整理、比賽裡換角色都照一般網址
+      const lv = Number.isInteger(d.lv) && d.lv >= 1 && d.lv <= 9 ? d.lv : 0; if (lv) P.cpuLevel = cpuFromLv(lv);   // 2026-12-19 選角畫面選的電腦等級
+      history.replaceState(null, '', 'sumo.html?char=' + d.char + '&foe=' + d.foe + (lv ? '&lv=' + lv : ''));   // 之後重新整理、比賽裡換角色都照一般網址
       pickSel.char = d.char; pickSel.foe = d.foe;
       setFighters(d.char, d.foe);
     }

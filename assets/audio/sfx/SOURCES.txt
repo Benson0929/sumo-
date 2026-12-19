@@ -23,3 +23,9 @@ azra_lout.wav     AZRA 頁 2  Freesound 110564 "EMP Blast.wav"（加快 2 倍，
 azra_charge.wav   AZRA 頁 27 Freesound 9523 "cymbal-reversed-glassy-resonance.wav"（最大聲對準 1.75 秒，前段拉大聲）
 azra_land.wav     AZRA 頁 8  Freesound 653370 "DullThud.wav"
 kai_jhit.wav      KAI 頁 61  Freesound 512471 "Electric zap.wav"（普攻打中疊上去）
+
+2026-12-19 使用者在 dev/sfx_pick3.html 挑的（全部 CC0）：
+go.wav　1 開場 GO　1I　Freesound #699852「Go!.wav」by 8bitmyketison　https://freesound.org/s/699852/
+game_over.wav　2 結束 GAME OVER　2D　Freesound #435202「Game Over 02, Voices.wav」by LilMati　https://freesound.org/s/435202/
+../menu_move.wav　4 選單移動游標　4F　Freesound #528561「Soft UI Button Click」by Jummit　https://freesound.org/s/528561/
+../menu_confirm.wav　5 選單確定　5A　Freesound #150222「Menu Select」by pumodi　https://freesound.org/s/150222/

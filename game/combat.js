@@ -12,7 +12,7 @@ import { AIR_COUNTER_V, BODY_R, CLASH_NEED, CLASH_STARTUP, CLASH_STOP, CLASH_TIM
 import { S } from './state.js';
 import { ASSIST, ASSIST_MOVES, HOME, TWO_P, CHAR_SCALE as CS } from './params.js';
 import { makeController } from './controller.js';
-import { ai } from './ai.js';
+import { ai, lvv } from './ai.js';
 import { human, human2 } from './input.js';
 import { rumble, triggerRumble, ATK_K } from './rumble.js';   // 2026-12-11 手把震動
 import { impactFx, puff, spark } from '../fx/particles.js';
@@ -316,7 +316,7 @@ export function stepClash(dt) {
   let key = null;
   const hc = a === player ? human : TWO_P ? human2 : null;   // 雙人模式：2P 進攻時用第二支手把連打
   if (hc) key = hc.take('strong') ? 'A' : hc.take('atk') ? 'D' : null;
-  else { k.cpuT += dt * (4 + 2.5 * (P.cpuLevel - 1) / 8 - 0.7 * Math.max(0, 1 - (P.cpuLevel - 1) / 3)) * (0.7 + 0.6 * Math.random());   /* 新手等級按得比較慢，12 連擊不一定按得滿 */ if (k.cpuT >= 1) { k.cpuT -= 1; key = Math.random() < 0.5 ? 'A' : 'D'; } }
+  else { k.cpuT += dt * lvv('mash') * (0.7 + 0.6 * Math.random());   /* 2026-12-19 每秒按幾下照 game/ai.js 的等級表 */   /* 新手等級按得比較慢，12 連擊不一定按得滿 */ if (k.cpuT >= 1) { k.cpuT -= 1; key = Math.random() < 0.5 ? 'A' : 'D'; } }
   for (const n of ['jump', 'roll', 'taunt', 'lunge', 'strong', 'atk', 'parry']) { human.take(n); human2.take(n); }   // 其他按鍵（和被打的人的按鍵）都不算
   // 一拳「打到」的那一刻：算一下、對手被打歪、特效和停格。按下後先揮拳（起手很短），拳頭到位才觸發，停格才會停在打中的姿勢
   const dirx = dx / dist, dirz = dz / dist;
@@ -679,7 +679,7 @@ export function ko(f) {
     game.state = 'roundEnd'; game.t = 0; game.roundWinner = f.opp;
     S.slowT = 0.9; S.slowK = 0.3;
     game.finalKO = final;
-    if (final) { S.slowT = FINAL.slowT; S.slowK = FINAL.slowK; gameOverStamp(Math.max(0, S.hitStop) + 0.2); emit('matchEnd'); }   // matchEnd：最後一擊背景音樂就收掉（跟大亂鬥 GAME! 一樣）
+    if (final) { S.slowT = FINAL.slowT; S.slowK = FINAL.slowK; gameOverStamp(Math.max(0, S.hitStop) + 0.2); emit('gameOver', { delay: Math.max(0, S.hitStop) + 0.2 }); emit('matchEnd'); }   // matchEnd：最後一擊背景音樂就收掉（跟大亂鬥 GAME! 一樣）
   }
 }
 export function respawn(f) {}

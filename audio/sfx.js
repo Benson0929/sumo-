@@ -6,7 +6,8 @@
 //   網址：?lswap=off L／跳＋L 換回原本；?sfx=off 全部關掉；?sfxvol=0.8 總音量；?land=10d 一般落地改用 10D（使用者選單上也勾了 10D，兩個可以對照）
 //   瀏覽器規定：要先按過鍵盤或點過畫面才能出聲（只按手把，瀏覽器不算）
 import { on } from '../game/events.js';
-import { SETTINGS as BAKED, FILES } from './sfx_settings.js';   // 專案裡的音效設定（線上版用這一份）
+import { SETTINGS as BAKED, FILES } from './sfx_settings.js';
+import { ANN_KEY, ANN_NAMES, annSaved, annRender } from './announceFx.js?v=3';   // 2026-12-19 GO／GAME OVER 調音（工具頁 dev/announce_tune.html）   // 專案裡的音效設定（線上版用這一份）
 
 const Q = new URLSearchParams(location.search);
 const OFF = Q.get('sfx') === 'off';
@@ -15,7 +16,7 @@ const LAND = (Q.get('land') || '').toLowerCase() === '10d' ? 'land_10d' : 'land'
 // 2026-12-16 使用者：「跳加 L 跟 L 的音效互換」→ L 出手＝低音轟（17F）、跳＋L 砸地＝低沉咻（2G）；?lswap=off 換回原本
 const SWAP = Q.get('lswap') !== 'off';
 const L_SND = SWAP ? 'slam_land' : 'whiff_heavy', SLAM_SND = SWAP ? 'whiff_heavy' : 'slam_land';
-const NAMES = ['whiff_heavy', 'hit_light', 'hit_heavy', 'combo_fin', 'land', 'land_10d', 'slam_land', 'roll', 'collapse', 'kai_jump', 'kai_j', 'kai_charge', 'azra_j', 'azra_l', 'azra_charge', 'azra_land', 'azra_lout', 'kai_jhit'];
+const NAMES = ['go', 'game_over', 'whiff_heavy', 'hit_light', 'hit_heavy', 'combo_fin', 'land', 'land_10d', 'slam_land', 'roll', 'collapse', 'kai_jump', 'kai_j', 'kai_charge', 'azra_j', 'azra_l', 'azra_charge', 'azra_land', 'azra_lout', 'kai_jhit'];
 // 角色專屬（2026-12-16 使用者在 dev/sfx_kai.html 挑的；KAI＝fighter3）：
 //   跳、二段跳（上升技）＝29 號 Item Sparkle，9 kHz 以上壓 9 dB（使用者：「把最尖銳的地方修一下」）；二段跳音高高一點
 //   J（地面連段三下、空中 J）＝12 號 teleport，只留第一段（使用者：「只要前面那段，這個音效好像分成兩段」）
@@ -239,6 +240,22 @@ if (!BGM_OFF && !OFF) {
   on('matchEnd', () => { bgmWant = false; bgmStop(1.5); });
 }
 export const bgmState = () => ({ loaded: !!bgmBuf, playing: !!bgmNode, vol: BGM_V });
+// 2026-12-19 使用者在 dev/sfx_pick3.html 挑的（Freesound CC0）：開場 GO＝1I「Go!.wav」by 8bitmyketison #699852；結束 GAME OVER＝2D「Game Over 02, Voices」by LilMati #435202
+//   GO：毛筆 GO 一出來就喊（字 0.2 秒撞在一起，人聲稍微提早）；GAME OVER：跟毛筆字同時開始（等出局的定格結束）
+//   ?announce=off 兩個都關；?announcevol=0.9 音量
+const ANN_OFF = Q.get('announce') === 'off' || Q.has('view'), ANN_V = Math.max(0, Math.min(2, Q.get('announcevol') !== null && Number.isFinite(+Q.get('announcevol')) ? +Q.get('announcevol') : 0.9));
+// 2026-12-19 使用者：「go 跟 game over 的頻率太低，你可以做一個可以讓我調整的工具嗎」→ 調音工具頁存的數值（音高、低頻、低音、高音、音量）
+//   載入後先處理好一份（bufs['go_t']），工具頁按儲存時（storage 事件）重新處理；還沒處理好就先播原始的
+let ANN = annSaved();
+const annPrep = () => { for (const n of Object.keys(ANN_NAMES)) if (bufs[n]) annRender(bufs[n], ANN[n]).then(b => { bufs[n + '_t'] = b; }).catch(e => console.warn('[sfx] GO／GAME OVER 調音失敗', n, e)); };
+const annPlay = (n, when) => { CUR = null; CURCH = null; CURMV = ''; play(bufs[n + '_t'] ? n + '_t' : n, ANN_V * (ANN[n].vol ?? 1), 1, 0, { when }); };
+if (!ANN_OFF && !OFF) {
+  const iv = setInterval(() => { if (bufs.go && bufs.game_over) { clearInterval(iv); annPrep(); } }, 300);
+  addEventListener('storage', e => { if (e.key === ANN_KEY) { ANN = annSaved(); annPrep(); } });
+  on('go', () => annPlay('go', 0.08));
+  on('gameOver', ({ delay = 0 } = {}) => annPlay('game_over', delay + 0.1));
+}
+export const annState = () => ({ cfg: ANN, raw: Object.keys(ANN_NAMES).filter(n => bufs[n]), ready: Object.keys(ANN_NAMES).filter(n => bufs[n + '_t']) });
 
 // ===== 2026-12-17 角色配音（狀聲詞）：跟音效設定分開，不受管理頁存檔影響 =====
 //   使用者：「我想把這個聲音（配音 4 號）給 bulk」「基本上我只需要被打出去的叫聲跟續力的出招聲」「順便幫我加續力吼叫的聲音」

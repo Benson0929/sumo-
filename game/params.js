@@ -15,7 +15,7 @@ export const DEFAULTS = {
   gravity: 12.5, tiltGain: 0.05, tiltMax: 0.2, tiltStiff: 7, tiltDamp: 8, tiltKB: 1.5, tiltLook: 1.25, landKick: 0.22,
   bearPerEdge: 5, cornerHit: 60, collapseTime: 7, protectTime: 4, collapseAngle: 0.23, collapsePull: 12,
   kbScale: 1, kbLaunch: 1.2, kbOther: 0.6,   /* 2026-12-11 使用者：太容易打飛 → 打飛招 1.5 × 0.8 = 1.2 */ kbH: 1.2, kbV: 1.0,   /* 2026-12-11 使用者：J 前兩段、一般招式是累積傷害用的（維持原本力道）；J 第三段、L 重擊、12 連擊最後一擊才是打飛用的 → 這些 ×1.5（kbLaunch）；太難被擊飛、常被打很高又飛回擂台 → 水平 0.75→1.2、高度 1.2→1.0 */ dmgScale: 1, hitstunScale: 1, blastDist: 22, ledgeWait: 3, ledgeSlow: 0.5, roundsToWin: 2,
-  cpuLevel: 1,
+  cpuLevel: 2,   // 2026-12-19 改成畫面上的等級 1～9（第 2 級＝原本的電腦；每一級的參數在 game/ai.js 的 LVT）
   platW: 13.1, platD: 7.8, thick: 0.35, heriH: 0.03, tatamiWear: 0.14, tatamiMess: 0.6, matWave: 0.05, matDamage: 0.4,
   openDark: 0, openPop: 0.5, colFlash: 1, colLean: 1, koFx: 1, koFxN: 12000, koFxTime: 3.4, koFxSpread: 1, bibSway: 1, bibFreq: 2.2, bibDamp: 0.35, tailSway: 1, tailFreq: 1.6, tailDamp: 0.3, f1Spd: 0.9, f1JabSU: 2, f1Whiff: 3, f2JabSU: 4, skSway: 1, skFoot: 1, skFreq: 1.6, skDamp: 0.4, f1Oil: 0.12, f1Sss: 0.4, f1Sheen: 0.4, f1Leather: 0.35, f1Rim: 0.35, f1Fill: 0.35, f1Shadow: 0.65, f1Muscle: 1, f1Cav: 0.5, f1Env: 0.55, cvLight: 0.5, fxGrade: 1, fxSat: 0.91, fxCon: 1.27, fxBri: 1.08, fxHue: -7, tatamiBump: 1.1, tatamiTone: 0.52, rimLight: 0.4, haze: 0.1, dust: 0.05, hiGlow: 0.05, hiT: 1.5, ripple: 1, slash: 1, armGhost: 1, slashCol: '#ff7ab4', fxGrain: 0.04, fxVig: 0.25, f1HatRed: 1, f1Pinky: 1, f1PinkySpread: 0, f1PinkyLift: 1, f1Vein: 0, f1Pore: 0,   /* 鬥士材質的數值：2026-11-20 使用者在角色預覽裡親自調好的 */
   cineOn: 1, cineDist: 46, cineH: 4, cineKO: 0.55, koFocus: 2.0,
@@ -87,6 +87,11 @@ export const GROUPS = [
     matWave: ['草蓆波浪起伏的高度', 0, 0.1, 0.005], heriH: ['布邊凸起的高度', 0, 0.06, 0.002], tatamiWear: ['磨損的明顯程度（0 = 全新）', 0, 0.3, 0.01], tatamiMess: ['草蓆的雜亂程度（0 = 整齊平整）', 0, 1.5, 0.05], matDamage: ['每塊墊子平均幾處破損', 0, 4, 0.1] }],
 ];
 export const P = { ...DEFAULTS };
+// 2026-12-19 使用者：選角畫面調電腦強度（「目前的是 2，最強到 9」→ 選了「現在的強度叫第 2 級」）
+//   同一天使用者：「電腦太弱，每個分級的差距要再大，等級 9 要真的很強」→ cpuLevel 直接就是畫面上的等級，每一級的參數改成 game/ai.js 的等級表 LVT
+//   網址 ?lv=1～9（選角頁傳過來）；沒有就是第 2 級（＝原本的電腦）
+export const cpuFromLv = L => Math.max(1, Math.min(9, Math.round(L)));
+{ const lv = +new URLSearchParams(location.search).get('lv'); if (Number.isInteger(lv) && lv >= 1 && lv <= 9) P.cpuLevel = cpuFromLv(lv); }
 // 鬥士的材質預設是「自然」（接近 Mixamo 預覽：霧面、柔光、不額外加血管毛孔）—— 2026-11-21 使用者選定，三隻鬥士都一樣。
 // 網址加 ?look=tuned：改回之前在角色預覽裡手動調的那組（油光、亮光漆、輪廓光比較強）
 if (new URLSearchParams(location.search).get('look') === 'tuned') Object.assign(P, { f1Muscle: 3.1, f1Vein: 2, f1Pore: 1.55, f1Cav: 1.15, f1Oil: 0.35, f1Leather: 1.45, f1Sheen: 1.25, f1Sss: 0.65, f1Rim: 2.15, f1Fill: 0.55, f1Env: 1 });

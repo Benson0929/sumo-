@@ -126,7 +126,7 @@ export function updateGame(dt) {
     game.t += dt; showMsg('');
     const pullLen = rigAssets.clips.pull ? rigAssets.clips.pull.duration / INTRO.pullSpeed : 0.6;
     const done = fighters.every(f => f.ground && f.introT >= INTRO.smash + pullLen + INTRO.after);
-    if (done || game.t > INTRO.maxTime + P.openDark + (game.openCam ? OPEN.fallAt : 0)) { game.state = 'play'; game.goT = 0.5; goStamp(); }   // 2026-12-14：GO 換成毛筆字（ui/goBrush.js）
+    if (done || game.t > INTRO.maxTime + P.openDark + (game.openCam ? OPEN.fallAt : 0)) { game.state = 'play'; game.goT = 0.5; goStamp(); emit('go'); }   // 2026-12-14：GO 換成毛筆字（ui/goBrush.js）
   } else if (game.state === 'play' && game.goT > 0) {
     game.goT -= dt; showMsg('');
   } else if (game.state === 'count') {
