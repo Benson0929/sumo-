@@ -8,6 +8,7 @@
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
   #elev { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #000; visibility: hidden; }
   #imp { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #000; visibility: hidden; }
+  #walk { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #000; visibility: hidden; z-index: 2; }
   #arr { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: #000; visibility: hidden; }
   #match { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .5s; z-index: 5; }
 </style>
@@ -22,6 +23,11 @@
   <filter id="elevHi2" color-interpolation-filters="sRGB"><feComponentTransfer>
   <feFuncR type="table" tableValues="0 0.1 0.2 0.3 0.38 0.45 0.5 0.54 0.575 0.605 0.63"/><feFuncG type="table" tableValues="0 0.1 0.2 0.3 0.38 0.45 0.5 0.54 0.575 0.605 0.63"/><feFuncB type="table" tableValues="0 0.1 0.2 0.3 0.38 0.45 0.5 0.54 0.575 0.605 0.63"/></feComponentTransfer></filter></svg>
 <video id="elev" src="video/elevator_seedance.mp4" playsinline preload="auto"></video>
+<!-- 2026-12-18 使用者（展覽當天）：「地下室那段卡卡的」→ 走到遊戲機那段（地下室第 0.6～5.2 秒）改播錄好的影片（dev/_tools/rec_walk.mjs 逐格畫、每秒 60 格），
+     走到機台前（鏡頭已停）再無縫換回 3D（交叉淡化 0.3 秒）；目前 ?walk=video 才用（影片錄好後改預設，?walk=3d＝原本即時畫） -->
+<video id="walk" playsinline muted preload="auto"></video>
+<script>{ const q = new URLSearchParams(location.search); window.SUMO_WALKVID = q.get('walk') === 'video' && !q.has('warn') && !q.has('draft');   // 影片還在錄：先用 ?walk=video 才開，錄好再改成預設
+  if (window.SUMO_WALKVID) document.getElementById('walk').src = 'video/basement_walk.mp4?v=1'; }</script>
 <script>{ const d = new URLSearchParams(location.search).get('elevdim'); if (d !== '0') document.getElementById('elev').style.filter = d === '2' ? 'url(#elevHi2)' : 'url(#elevHi)'; }</script>
 <!-- 2026-12-08 使用者：電梯後接地下室遊戲機。影片最後鏡頭穿過打開的門、約 14.6 秒全黑；地下室也是從全黑開始（之後燈一盞盞通電）
      → 在全黑那一刻直接切過去，看起來是同一個鏡頭。地下室先在背後載好、停在第 0 秒等（?wait），不會卡 -->
@@ -36,7 +42,7 @@
   window.SUMO_SKIP = !['warn', 'draft'].some(k => new URLSearchParams(location.search).has(k)) && new URLSearchParams(location.search).get('skip') !== 'off';
   //   一開頁、主程式（下面的 module）還在載入時按的鍵先記著，載好就馬上跳（不然那一下會沒反應）
   if (window.SUMO_SKIP) addEventListener('keydown', function early(e) { if (e.repeat) return; window.SUMO_SKIP_EARLY = true; removeEventListener('keydown', early); });
-  document.getElementById('arr').src = 'scenes/arrival.html?wait&embed' + (window.SUMO_SELECT ? '&select' : '') + (new URLSearchParams(location.search).has('pop') ? '&pop=' + encodeURIComponent(new URLSearchParams(location.search).get('pop')) : '') + (new URLSearchParams(location.search).has('selpr') ? '&selpr=' + encodeURIComponent(new URLSearchParams(location.search).get('selpr')) : '') + (new URLSearchParams(location.search).has('cpusel') ? '&cpusel=' + encodeURIComponent(new URLSearchParams(location.search).get('cpusel')) : '') + (new URLSearchParams(location.search).has('demo') ? '&demo' : '') + (new URLSearchParams(location.search).get('p2') === '1' ? '&p2=1' : '') + ['selbgm', 'selvol', 'selimp'].map(k => new URLSearchParams(location.search).has(k) ? '&' + k + '=' + encodeURIComponent(new URLSearchParams(location.search).get(k)) : '').join('') + (window.SUMO_SKIP ? '' : '&skip=off');   // 2026-12-15 選角聲音的開關（audio/selectAudio.js）   // 2026-12-14 ?p2=1：選角右邊換成 2P（兩個人都選）   // 2026-12-14 電腦自動選角預設開，?cpusel=off 關（值要一起傳）；?demo：錄影用（自動按鍵、固定路線）   // ?pop=a／b／c：確定選角後的浮出特效（測試用，還沒定案）
+  document.getElementById('arr').src = 'scenes/arrival.html?wait&embed' + (window.SUMO_SELECT ? '&select' : '') + (new URLSearchParams(location.search).has('pop') ? '&pop=' + encodeURIComponent(new URLSearchParams(location.search).get('pop')) : '') + (new URLSearchParams(location.search).has('selpr') ? '&selpr=' + encodeURIComponent(new URLSearchParams(location.search).get('selpr')) : '') + (new URLSearchParams(location.search).has('cpusel') ? '&cpusel=' + encodeURIComponent(new URLSearchParams(location.search).get('cpusel')) : '') + (new URLSearchParams(location.search).has('demo') ? '&demo' : '') + (new URLSearchParams(location.search).get('p2') === '1' ? '&p2=1' : '') + ['selbgm', 'selvol', 'selimp', 'order', 'fps'].map(k => new URLSearchParams(location.search).has(k) ? '&' + k + '=' + encodeURIComponent(new URLSearchParams(location.search).get(k)) : '').join('') + (window.SUMO_SKIP ? '' : '&skip=off');   // 2026-12-15 選角聲音的開關（audio/selectAudio.js）   // 2026-12-14 ?p2=1：選角右邊換成 2P（兩個人都選）   // 2026-12-14 電腦自動選角預設開，?cpusel=off 關（值要一起傳）；?demo：錄影用（自動按鍵、固定路線）   // ?pop=a／b／c：確定選角後的浮出特效（測試用，還沒定案）
   // 2026-12-13 使用者：選角時就先載入比賽（兩隻角色以外的東西先載）→ 一打開就在背景開比賽頁（看不見），電梯那十幾秒先載好
   //   ?prewarm=off：不預先載入（對照用：放大完才換頁，會看到原本的載入畫面）
   { const q = new URLSearchParams(location.search); if (window.SUMO_SELECT && q.get('prewarm') !== 'off') {
@@ -72,16 +78,33 @@
       M.url = d.url; M.zoom = true; M.t = performance.now();
       // 放大完畫面已經全黑：地下室那頁（還在一直畫 3D）和電梯影片馬上拿掉，不跟比賽搶資源；
       //   原本等比賽淡入後才拿掉，拆掉的那一下卡約 1 秒，剛好落在開場動畫裡
-      arr.remove(); ev.remove();
-      match.contentWindow.postMessage({ sumo: 'set-fighters', char: mm[1], foe: mm[2] }, location.origin);
+      arr.remove(); ev.remove(); walk.remove();
+      const sendSet = () => match.contentWindow.postMessage({ sumo: 'set-fighters', char: mm[1], foe: mm[2] }, location.origin);
+      if (M.reloaded && !M.pre) M.pendingSet = sendSet; else sendSet();   // 剛換成雙人／單人版、還沒載好：等它載好再叫它讀角色
       setTimeout(() => { if (!M.shown) location.href = d.url; }, 50000);   // 保險：比賽頁 50 秒都沒好 → 照舊換頁
       reveal(); }
     if (match && e.source === match.contentWindow) {
-      if (d.sumo === 'match-preloaded') { M.pre = true; M.preT = performance.now(); }
+      if (d.sumo === 'match-preloaded') { M.pre = true; M.preT = performance.now(); if (M.pendingSet) { const f = M.pendingSet; M.pendingSet = null; f(); } }
       if (d.sumo === 'match-ready') { M.ready = true; M.readyT = performance.now(); reveal(); } } });
   window.__open = M;
-  let cut = false;
+  // 2026-12-18 選角時 2P 加入／退回 CPU（地下室頁傳 p2-mode）→ 背景預載的比賽頁換成雙人／單人版（比賽頁的雙人模式是開頁時決定的）
+  addEventListener('message', e => { if (e.origin !== location.origin || !e.data || e.data.sumo !== 'p2-mode' || !match || M.zoom) return;
+    const want = !!e.data.on; if (want === /[?&]p2=1/.test(match.src)) return;
+    M.pre = false; M.ready = false; M.reloaded = true; match.src = 'sumo.html?prewarm' + (want ? '&p2=1' : ''); });
+  let cut = false, walking = false;
+  const walk = document.getElementById('walk'), WALK_T0 = 0.6;   // 影片第 0 秒＝地下室第 0.6 秒（= ARR_T0）
+  //   影片剩最後 0.25 秒：3D 從同一個時間點開始畫（在影片底下）→ 影片播完淡出 0.3 秒 → 只剩 3D
+  const walkLive = () => { if (walk.__live) return; walk.__live = true;
+    arr.contentWindow.postMessage({ sumo: 'arrival-start', t: WALK_T0 + walk.currentTime }, '*'); arr.style.visibility = 'visible'; };
+  const walkEnd = () => { if (!walking) return; walking = false; walkLive(); arr.focus();
+    walk.style.transition = 'opacity .3s'; walk.style.opacity = '0';
+    setTimeout(() => { walk.style.visibility = 'hidden'; walk.pause(); walk.removeAttribute('src'); walk.load(); }, 400); };
+  walk.addEventListener('ended', walkEnd); walk.addEventListener('error', walkEnd);
+  const wchk = (_, m) => { if (!walking) return; if (walk.duration && m.mediaTime >= walk.duration - 0.25) walkLive(); else walk.requestVideoFrameCallback(wchk); };
   const toArrival = () => { if (cut) return; cut = true;
+    if (window.SUMO_WALKVID && walk.readyState >= 2) {   // 影片載好了才用（沒載好＝照舊即時畫）
+      walking = true; walk.style.visibility = 'visible'; ev.style.visibility = 'hidden'; ev.pause();
+      walk.play().catch(walkEnd); if (walk.requestVideoFrameCallback) walk.requestVideoFrameCallback(wchk); return; }
     arr.style.visibility = 'visible'; ev.style.visibility = 'hidden'; ev.pause();
     arr.contentWindow.postMessage({ sumo: 'arrival-start', t: ARR_T0 }, '*'); arr.focus(); };
   // 每一格都檢查（requestVideoFrameCallback），切點準到一格；不支援的瀏覽器退回 timeupdate
@@ -120,14 +143,15 @@
     fade.style.transition = 'opacity .18s'; fade.style.opacity = '1';
     const go = () => { if (!(arr.contentWindow && arr.contentWindow.__arr)) { setTimeout(go, 100); return; }   // 地下室還沒載好：黑著等
       cut = true; ev.pause(); ev.style.visibility = 'hidden'; arr.style.visibility = 'visible';
+      if (walking) { walking = false; walk.pause(); walk.style.visibility = 'hidden'; }   // 地下室影片播到一半跳過
       arr.contentWindow.postMessage({ sumo: 'arrival-skip' }, location.origin); arr.focus();
       setTimeout(() => { fade.style.transition = 'opacity .45s'; fade.style.opacity = '0'; }, 120); };
     setTimeout(go, 200); };
-  addEventListener('keydown', e => { if (!cut && !e.repeat) skipToCab(); });
+  addEventListener('keydown', e => { if ((!cut || walking) && !e.repeat) skipToCab(); });
   if (window.SUMO_SKIP_EARLY) skipToCab();   // 載入中就按過
   addEventListener('message', e => { if (e.origin === location.origin && e.source === arr.contentWindow && e.data && e.data.sumo === 'arrival-skip-req') skipToCab(); });
   if (window.SUMO_SKIP && navigator.getGamepads) { let was = true;   // 手把：電梯這段由這頁讀（地下室那段地下室頁自己讀）；一開頁就按住的鈕不算
-    (function padSkip() { if (cut || skipping) return; let any = false;
+    (function padSkip() { if ((cut && !walking) || skipping) return; let any = false;
       for (const p of navigator.getGamepads()) if (p && p.connected) for (const b of p.buttons) if (b.pressed) any = true;
       if (any && !was) skipToCab(); was = any; requestAnimationFrame(padSkip); })(); }
   if (ARR_TEST) { const t0 = performance.now();

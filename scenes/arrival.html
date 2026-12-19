@@ -437,8 +437,8 @@ const SEL = { on: QS0.has('select') || SELVIEW, sel: 0, t0: null, dur: 3.2, sw: 
 //   右邊的游標換成 2P（白框＋「2P」）：第二支連上的手把（跟比賽頁 padFor(1) 同一支）；鍵盤：方向鍵＋Enter。1P＝第一支手把＋WASD／J／空白鍵
 //   各自按確定＝鎖定（框閃），兩個人都鎖定才吸進螢幕；B 鈕＝取消自己的鎖定；不能兩個人選同一隻（對方鎖定的那隻按確定沒反應）
 //   比賽網址帶 &p2=1 → 比賽頁的雙人模式（兩支手把、1P／2P 標籤）
-const P2SEL = QS0.get('p2') === '1';
-const CPUSEL = P2SEL || QS0.get('cpusel') !== 'off' || QS0.has('demo'), DEMO = QS0.has('demo') && !P2SEL;
+let P2SEL = QS0.get('p2') === '1';   // 2026-12-18 可以在選角畫面上切換（見 setP2）
+let CPUSEL = P2SEL || QS0.get('cpusel') !== 'off' || QS0.has('demo'), DEMO = QS0.has('demo') && !P2SEL;
 const DEMO_PLAN = [[1.0, 'p', 0, 1], [1.7, 'c', 0, -1], [2.4, 'p', 1, 0], [3.1, 'c', -1, 0], [3.8, 'p', 0, -1], [4.5, 'c', 0, 1], [5.2, 'p', 0, 1], [6.4, 'c', 'ok'], [7.2, 'p', 'ok']];   // [秒（從選角畫面出現後 2.4 秒算）, 誰, 左右, 上下]
 // 2026-12-13 上線：影片從 dev/ 搬到 assets/ui/select/；RYZEN、BULK 還沒錄（之後錄好再加回：fighter2 ryzen_pick_intro/loop、fighter1 bulk_pick_intro/loop），先不讀，線上才不會一直 404
 // 2026-12-13 使用者換選角動作：KAI 一直跳舞（新的 Hip Hop Dancing）、CORVUS＝Idle 接站姿端詳一整套、RYZEN＝揮手不屑接伸展台扭身一整套 → 都只有 loop（錄第二輪，頭尾接得上）；
@@ -648,6 +648,10 @@ const cb = (w, h, d, x, y, z, m, rx = 0) => { const o = new THREE.Mesh(new THREE
             G.fillStyle = col; G.fillRect(x0, 0, w, h); G.fillStyle = '#0b0606'; G.textBaseline = 'middle'; G.textAlign = 'left'; G.fillText(s, x0 + pd, h * 0.54); G.restore(); };
           tag(SEL.sel, '1P', 'rgb(240,178,56)', false); tag(SEL.cpu, P2SEL ? '2P' : 'CPU', 'rgb(240,236,230)', true); }
       }
+      // 2026-12-18 選角時選人數：接了兩支手把才顯示提示（右邊預設 CPU；第二支手把按任何鈕＝2P 加入，2P 還沒確定前按 B＝退回 CPU）
+      if (SEL.npads >= 2 && !SEL.picked && !popOn) { const s = P2SEL ? (SEL.cpuPicked ? '' : '2P JOINED  ·  B = BACK TO CPU') : '2P: PRESS ANY BUTTON TO JOIN';
+        if (s) { const ax = W2 / (H2 * R); G.save(); G.font = `700 ${SH(13).toFixed(1)}px "Helvetica Neue", Arial, sans-serif`; G.translate(X(472), Y(556)); G.scale(ax, 1);
+          G.textAlign = 'center'; G.textBaseline = 'middle'; G.globalAlpha = P2SEL ? 0.6 : 0.45 + 0.4 * (0.5 + 0.5 * Math.sin(performance.now() / 320)); G.fillStyle = 'rgb(240,236,230)'; G.fillText(s, 0, 0); G.restore(); } }
       G = G0; SEL.popScan = 6 * Q / H2;   // 橫線間距（給浮出來的平面算還在玻璃上時的橫線）
       if (!SEL.noScan) for (let y = 0; y < H2; y += 6 * Q) { G.fillStyle = 'rgba(0,0,0,0.22)'; G.fillRect(0, y, W2, 2.4 * Q); G.fillStyle = 'rgba(255,255,255,0.03)'; G.fillRect(0, y + 3.5 * Q, W2, 1.2 * Q); }
       if (a < 0.999) { G.fillStyle = `rgba(0,0,0,${1 - a})`; G.fillRect(0, 0, W2, H2); }
@@ -821,12 +825,16 @@ if (QS0.get('cab') !== 'old') {
     gl.scene.traverse(o => { if (o.isMesh) { o.material.envMap = QS0.has('rustold') ? null : envRT.texture; o.material.envMapIntensity = 0.9; o.material.needsUpdate = true; if (!QS0.has('rustold')) unrust(o.material); } });   // 2026-12-08 亮銀要有反射（= 電梯）：吃環境反射   // 不吃環境反射：只被場景裡的燈照（燈管、螢幕、紅光）
     g.add(gl.scene);
     if (!QS0.has('keep7')) gl.scene.traverse(o => { if (o.isMesh && o.material.map) remove7(o); });
+    if (!QS0.has('order')) gl.scene.traverse(o => { if (o.isMesh && !o.material.transparent) o.renderOrder = -1; });   // 機台本體也先畫（見下面螢幕的說明）
   });
   // 螢幕：Tripo 的映像管往後仰約 8°、中間微凸 → 用一片有弧度的面貼在玻璃前 4mm
   const sg = new THREE.PlaneGeometry(0.29, 0.19, 24, 16), sp = sg.attributes.position;
   for (let i = 0; i < sp.count; i++) { const x = sp.getX(i), y = sp.getY(i); sp.setZ(i, 0.016 * (1 - (x / 0.145) ** 2) + 0.006 * (1 - (y / 0.095) ** 2)); }
   sg.computeVertexNormals();
-  const scr = new THREE.Mesh(sg, CAB.screen); scr.position.set(0, 0.681, -0.056); scr.rotation.x = -0.136; g.add(scr); CAB.scrMesh = scr; CAB.scrW = 0.29 * CABT.S; CAB.scrH = 0.19 * CABT.S;
+  const scr = new THREE.Mesh(sg, CAB.screen); scr.position.set(0, 0.681, -0.056); scr.rotation.x = -0.136; g.add(scr); CAB.scrMesh = scr;
+  // 2026-12-18 效能（展覽當天，使用者：選角卡）：three.js 不透明物件是照「材質建立順序」畫、不是由近到遠 → 走廊（牆、天花板、髒污、面光源）先整片算完才被螢幕蓋掉；
+  //   選角時螢幕佔滿整個畫面 → 等於整個走廊白算一遍。螢幕和機台改成最先畫：被擋住的部分深度測試直接跳過、不算光影，畫面完全一樣（?order=old 對照）
+  if (!QS0.has('order')) scr.renderOrder = -2; CAB.scrW = 0.29 * CABT.S; CAB.scrH = 0.19 * CABT.S;
   // 招牌：模型的招牌板（z 0.069）前面一片 LED
   const mq = new THREE.Mesh(new THREE.PlaneGeometry(0.40, 0.085), CAB.marq); mq.position.set(0, 0.92, 0.0715); g.add(mq);
   // 投幣燈：投幣門上兩個小方燈
@@ -1413,6 +1421,12 @@ const p2Confirm = () => { if (!P2SEL || !p2Ready() || SEL.cpuPicked || !SEL.char
 const p2Start = () => { if (SEL.p1Locked && SEL.cpuPicked && !SEL.picked) { SEL.picked = true; ZOOM.t0 = now(); } };
 const p1Cancel = () => { if (P2SEL && !SEL.picked) SEL.p1Locked = false; };
 const p2Cancel = () => { if (P2SEL && !SEL.picked) SEL.cpuPicked = false; };
+// 2026-12-18 使用者：「選角的時候就要選擇幾位玩家」→ 選角畫面上直接切換 CPU／2P：第二支手把按任何鈕＝2P 加入；2P 還沒確定時按 B＝退回 CPU（已確定＝先取消確定）
+//   鍵盤 2 也能切（要接著兩支手把：雙人比賽鍵盤停用）。切換時通知外層，把背景預載的比賽頁換成雙人／單人版
+const setP2 = on => { if (P2SEL === on || DEMO || CAB.mode !== 'select' || SEL.picked) return;
+  P2SEL = on; CPUSEL = true; SEL.cpuPicked = false; SEL.cpuNext = 0; SEL.p1Locked = false;
+  if (window.parent !== window) window.parent.postMessage({ sumo: 'p2-mode', on }, location.origin); };
+const p2Back = () => { if (!P2SEL || SEL.picked) return; if (SEL.cpuPicked) SEL.cpuPicked = false; else setP2(false); };
 const selGo = () => { const me = SEL.chars[SEL.sel], pool = ['fighter1', 'fighter2', 'fighter3', 'fighter4', 'fighter5'].filter(k => k !== me),   // 2026-12-13 對手也可能抽到 AZRA
    cf = CPUSEL ? SEL.chars[SEL.cpu] : null,   // ?cpusel：對手＝電腦選的（跟你同一隻就照舊隨機抽別隻）
    url = 'sumo.html?char=' + me + '&foe=' + (cf && cf !== me ? cf : pool[Math.floor(Math.random() * pool.length)]) + (P2SEL ? '&p2=1' : '');   // 雙人：比賽頁開雙人模式
@@ -1420,6 +1434,7 @@ const selGo = () => { const me = SEL.chars[SEL.sel], pool = ['fighter1', 'fighte
   if (QS0.has('nogo')) return;   // ?nogo：測試用，放大完不跳走
   if (window.parent !== window) window.parent.postMessage({ sumo: 'start-match', url }, '*'); else location.href = '../' + url; };
 const selKey = k => { if (CAB.mode === 'title') { selEnter(); return; }
+  if (k === '2' && (SEL.npads >= 2 || QS0.has('p2kb'))) { if (P2SEL) setP2(false); else if (p2Ready()) setP2(true); return; }   // ?p2kb：沒手把也能切（測試用）
   if (P2SEL) {   // 雙人：1P＝WASD＋J／空白鍵，2P＝方向鍵＋Enter
     const m1 = { a: [-1, 0], d: [1, 0], w: [0, -1], s: [0, 1] }[k.toLowerCase()], m2 = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k];
     if (m1) selMove(m1[0], m1[1]); else if (m2) cpuMove(m2[0], m2[1]); else if (k === 'j' || k === 'J' || k === ' ') selConfirm(); else if (k === 'Enter') p2Confirm();
@@ -1442,12 +1457,16 @@ const padDrive = (s, R, move, ok, back) => { const n = performance.now();
     if (s.ok && !R.ok) ok(); if (back && s.back && !R.back) back(); }
   R.any = s.any; R.lx = s.lx; R.ly = s.ly; R.ok = s.ok; R.back = s.back; };
 const selPad = () => { if (!SEL.on || !navigator.getGamepads) return;
-  const pads = [...navigator.getGamepads()].filter(p => p && p.connected);
+  const pads = [...navigator.getGamepads()].filter(p => p && p.connected); SEL.npads = pads.length;
+  // 2026-12-18 單人時第二支手把按任何鈕＝2P 加入（那一下不算確定／移動）
+  if (!P2SEL && pads[1] && CAB.mode === 'select') { const s2 = padState(pads[1]);
+    if (s2.any && !PAD2.any && p2Ready() && !DEMO) { setP2(true); if (P2SEL) { Object.assign(PAD2, s2); PAD2.rep = performance.now() + 380; return; } }
+    PAD2.any = s2.any; }
   if (P2SEL) {   // 雙人：第一支連上的手把＝1P、第二支＝2P（跟比賽頁一樣）
     padDrive(pads[0] ? padState(pads[0]) : NOPAD, PAD, selMove, selConfirm, p1Cancel);
-    padDrive(pads[1] ? padState(pads[1]) : NOPAD, PAD2, cpuMove, p2Confirm, p2Cancel); return; }
-  const m = { ...NOPAD };   // 單人：每支手把都能操作 1P
-  for (const p of pads) { const t = padState(p); m.any = m.any || t.any; m.lx = m.lx || t.lx; m.ly = m.ly || t.ly; m.ok = m.ok || t.ok; }
+    padDrive(pads[1] ? padState(pads[1]) : NOPAD, PAD2, cpuMove, p2Confirm, p2Back); return; }
+  const m = { ...NOPAD };   // 單人：每支手把都能操作 1P（選角畫面上第二支除外：它按了就是 2P 加入）
+  for (const p of pads) { if (CAB.mode === 'select' && p === pads[1]) continue; const t = padState(p); m.any = m.any || t.any; m.lx = m.lx || t.lx; m.ly = m.ly || t.ly; m.ok = m.ok || t.ok; }
   padDrive(m, PAD, selMove, selConfirm, null); };
 const startZoom = () => { if (free || ZOOM.t0 !== null || now() < TL.sign + 1.2) return; ZOOM.t0 = now(); };
 
@@ -1635,7 +1654,12 @@ addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; cam
 const ENVM = []; scene.traverse(o => { if (o.isMesh && o.material && o.material.envMap && !o.material.userData.noEnvPower && !ENVM.includes(o.material)) { o.material.userData.envBase = o.material.envMapIntensity; ENVM.push(o.material); } });
 function envPower(v) { for (const m of ENVM) m.envMapIntensity = m.userData.envBase * v * 0.12; }   // 金屬倒影壓暗（幾乎全黑，只在招牌和燈附近讀得到金屬）
 const _p = new THREE.Vector3(), _q = new THREE.Quaternion();
+// 2026-12-18 ?fps：左上角顯示每秒格數（每 0.5 秒更新；給使用者在自己電腦上比較用）
+const FPSEL = QS0.has('fps') ? Object.assign(document.body.appendChild(document.createElement('div')), { style: 'position:fixed;left:8px;top:6px;z-index:99;font:12px/1.3 Menlo,monospace;color:#7f7;background:rgba(0,0,0,.55);padding:2px 6px;pointer-events:none' }) : null;
+const FPSS = { n: 0, t: 0, w: 0, l: performance.now() };
 (function frame() { const t = now();
+  if (FPSEL) { const n = performance.now(), d = n - FPSS.l; FPSS.l = n; FPSS.n++; FPSS.t += d; FPSS.w = Math.max(FPSS.w, d);
+    if (FPSS.t >= 500) { FPSEL.textContent = `${Math.round(FPSS.n * 1000 / FPSS.t)} FPS　最慢 ${FPSS.w.toFixed(0)} ms　×${renderer.getPixelRatio()}`; FPSS.n = FPSS.t = FPSS.w = 0; } }
   envPower(sm(TL.power, TL.power + FIX.length * TL.step + 0.4, t));
   if (free) { _p.copy(camera.position); _q.copy(camera.quaternion); apply(t); camera.position.copy(_p); camera.quaternion.copy(_q); }
   else apply(t);
@@ -1646,6 +1670,7 @@ const _p = new THREE.Vector3(), _q = new THREE.Quaternion();
   if (!doneSent && !waiting && window.parent !== window && t > TL.done) { doneSent = true; window.parent.postMessage({ sumo: 'arrival-done' }, '*'); }
   requestAnimationFrame(frame); })();
 window.__arr = { ZOOM, SEL, CAB, selKey, setT: v => { fixedT = v; }, renderAt: v => { fixedT = v; envPower(sm(TL.power, TL.power + FIX.length * TL.step + 0.4, v)); apply(v); composer.render(); }, renderer, camera, scene, composer, THREE };   // renderAt：分頁在背景時也能出圖
+Object.defineProperty(window.__arr, 'p2', { get: () => P2SEL });   // 測試用：現在是不是 2P
 </script>
 </body>
 </html>
